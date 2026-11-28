@@ -1136,17 +1136,28 @@ const fabScrollDone = (async () => {
     if (element?.classList?.contains('nxtk-fab-anchor')) placements += 1;
     return computed(element, pseudo);
   };
-  w.NexusExt.UI.createSettingsFAB();
-  // Past the checks while the page settles (300 ms, 1.2 s); the next is at 3 s.
-  await new Promise((r) => setTimeout(r, 1400));
-  placements = 0;
-  for (let i = 0; i < 15; i += 1) {
-    w.dispatchEvent(new w.Event('scroll'));
-    await new Promise((r) => setTimeout(r, 25));
+  const timers = new Map();
+  let timerId = 0;
+  const { setTimeout: realTimeout, clearTimeout: realClearTimeout } = w;
+  w.setTimeout = (callback, delay) => {
+    timers.set(++timerId, { callback, delay });
+    return timerId;
+  };
+  w.clearTimeout = (id) => timers.delete(id);
+  try {
+    w.NexusExt.UI.createSettingsFAB();
+    timers.clear(); // Only the scroll debounce is exercised here.
+    for (let i = 0; i < 15; i += 1) w.dispatchEvent(new w.Event('scroll'));
+    assert.equal(placements, 0, 'not while the page scrolls');
+    assert.equal(timers.size, 1, 'each scroll event replaces the previous settlement timer');
+    const [{ callback, delay }] = timers.values();
+    assert.equal(delay, 120);
+    callback();
+  } finally {
+    w.setTimeout = realTimeout;
+    w.clearTimeout = realClearTimeout;
   }
-  assert.equal(placements, 0, 'not while the page scrolls');
   await waitForState(() => placements === 1, 'once the scroll has ended');
-  await new Promise((r) => setTimeout(r, 200));
   assert.equal(placements, 1, 'once');
   console.log('settings button scroll behavior OK');
 })();
