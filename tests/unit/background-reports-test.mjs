@@ -29,6 +29,29 @@ async function reportDetailsOpenInSourceWindow() {
     assert.equal(NXTK.errorReference(report), 'E-10pmb8w');
 
     attempts.length = 0;
+    const busyMessage = 'Tabs cannot be edited right now (user may be dragging a tab).';
+    chrome.tabs.create = (properties, callback) => {
+      attempts.push(properties);
+      if (attempts.length === 3) return callback({ id: 8 });
+      chrome.runtime.lastError = { message: busyMessage };
+      callback();
+      chrome.runtime.lastError = null;
+    };
+    assert.equal((await send()).ok, true, 'the report opens once Chromium allows tab edits');
+    assert.equal(attempts.length, 3);
+    assert.ok(attempts.every((attempt) => attempt.windowId === 2 && attempt.openerTabId === 7));
+
+    attempts.length = 0;
+    chrome.tabs.create = (properties, callback) => {
+      attempts.push(properties);
+      chrome.runtime.lastError = { message: busyMessage };
+      callback();
+      chrome.runtime.lastError = null;
+    };
+    assert.equal((await send()).ok, false, 'Chromium still refusing edits returns a failure');
+    assert.equal(attempts.length, 4, 'the same tab creation is retried a bounded number of times');
+
+    attempts.length = 0;
     chrome.tabs.create = (properties, callback) => {
       attempts.push(properties);
       if (properties.windowId === undefined) return callback({ id: 9 });

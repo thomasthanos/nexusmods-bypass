@@ -40,6 +40,9 @@ commits remain grouped by date with links to the corresponding changes. Pre-spli
 
 ## Unreleased
 
+- Keep the settings shortcut in the corner while scrolling past mod thumbnails.
+- Retry opening an extension tab when Chromium temporarily locks tab editing during a drag.
+
 <a id="release-4-1-3"></a>
 
 ## 4.1.3 — 2026-11-26

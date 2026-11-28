@@ -440,7 +440,12 @@ window.NexusExt = window.NexusExt || {};
         if (node.closest?.('#nxtk-extension-root, #nxtk-dropdown-portal, .nxtk-modal-backdrop, .nxtk-close-toast')) continue;
         if (node === document.body || node === document.documentElement) break;
         const control = node.closest?.(FAB_INTERACTIVE);
-        if (control && control.getBoundingClientRect().width > 0) return control;
+        if (!control) continue;
+        // Mod thumbnails duplicate the title link. Scrolling past one should not lift the
+        // shortcut by the height of the image. The title and card actions still count.
+        if (control.matches('.mods-grid a[href]:not([role="button"])') && control.querySelector('img')
+          && /\/mods\/\d+\/?$/.test(control.pathname)) continue;
+        if (control.getBoundingClientRect().width > 0) return control;
       }
     }
     return null;

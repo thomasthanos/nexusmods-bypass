@@ -1538,6 +1538,43 @@ test('info clicks do not re-place or flash the background NexusMods button while
   await page.close();
 });
 
+test('settings shortcut stays in the corner over Nexus mod grid thumbnails', async () => {
+  const url = 'https://www.nexusmods.com/games/dungeonsiegeii/mods';
+  const page = await context.newPage();
+  try {
+    await page.setViewportSize({ width: 1874, height: 802 });
+    await page.route(url, route => route.fulfill({ contentType: 'text/html', body: `<!doctype html>
+      <title>Dungeon Siege II Mods - Nexus Mods</title>
+      <main class="mods-grid" style="min-height:2000px">
+        <article style="position:absolute;top:750px;right:0;width:280px">
+          <a href="/dungeonsiegeii/mods/176" style="display:block">
+            <img alt="Mod preview" width="280" height="155" style="display:block">
+          </a>
+          <h2><a href="/dungeonsiegeii/mods/176">Example mod</a></h2>
+        </article>
+      </main>` }));
+    await page.goto(url);
+    const fab = page.locator('#nxtk-settings-fab');
+    await expect(fab).toBeVisible({ timeout: 20000 });
+    await page.mouse.move(10, 10);
+    await page.evaluate(() => window.scrollTo(0, 115));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(115);
+    const worker = await serviceWorker(context);
+    const [position] = await worker.evaluate(async (url) => {
+      const [tab] = await globalThis.chrome.tabs.query({ url });
+      return globalThis.chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => {
+        globalThis.NexusExt.UIKit.placeFab();
+        const button = document.getElementById('nxtk-settings-fab');
+        return button.style.bottom;
+      } });
+    }, url);
+    expect(position.result).toBe('');
+    await expect(fab).toBeVisible();
+  } finally {
+    await page.close();
+  }
+});
+
 test('settings shortcut does not reset its position on scroll when an overlapping control stays still', async () => {
   const page = await openPage('https://www.nexusmods.com/skyrimspecialedition/mods/1', 1280, 800, 1);
   const fab = page.locator('#nxtk-settings-fab');

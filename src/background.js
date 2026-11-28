@@ -753,6 +753,28 @@ async function searchRecentDownloads(now) {
   return results.flat();
 }
 
+const TAB_EDIT_IN_PROGRESS = /^Tabs cannot be edited right now\b/i;
+
+async function createBrowserTab(properties) {
+  const create = () => new Promise((resolve, reject) => {
+    chrome.tabs.create(properties, (tab) => {
+      const error = getRuntimeError();
+      if (error) reject(new Error(error));
+      else resolve(tab || null);
+    });
+  });
+  // Chromium temporarily rejects tab creation while a tab is being dragged.
+  for (const delay of [150, 350, 750]) {
+    try {
+      return await create();
+    } catch (error) {
+      if (!TAB_EDIT_IN_PROGRESS.test(error.message)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  return create();
+}
+
 // A tab opened for the person, beside the one that asked for it.
 function openTabBeside(url, sender) {
   const opener = sender?.tab;
@@ -761,15 +783,11 @@ function openTabBeside(url, sender) {
   if (Number.isInteger(opener?.windowId) && opener.windowId >= 0) properties.windowId = opener.windowId;
   if (Number.isInteger(opener?.index) && opener.index >= 0) properties.index = opener.index + 1;
   if (Number.isInteger(opener?.id) && opener.id >= 0) properties.openerTabId = opener.id;
-  const create = (props) => new Promise((resolve, reject) => {
-    chrome.tabs.create(props, (tab) => {
-      const error = getRuntimeError();
-      if (error) reject(new Error(error));
-      else resolve(tab || null);
-    });
-  });
   // The opener's window or place can be gone by now (closed, or the tab moved): a plain new tab then.
-  return create(properties).catch(() => create({ url, active: true }));
+  return createBrowserTab(properties).catch((error) => {
+    if (TAB_EDIT_IN_PROGRESS.test(error.message)) throw error;
+    return createBrowserTab({ url, active: true });
+  });
 }
 
 const DOWNLOAD_HANDLERS = {
@@ -3783,15 +3801,12 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     const url = typeof msg.url === 'string' && msg.url.startsWith(NXTK.ISSUE_NEW_URL)
       ? msg.url
       : NXTK.REPORT_ISSUE_URL;
-    chrome.tabs.create({ url }, (tab) => {
-      const error = getRuntimeError();
-      if (error) {
-        recordBackgroundError('OPEN_REPORT_ISSUE', error);
-        sendResponse({ ok: false, error });
-        return;
-      }
-      sendResponse({ ok: true, tabId: tab?.id || null });
-    });
+    createBrowserTab({ url })
+      .then((tab) => sendResponse({ ok: true, tabId: tab?.id || null }))
+      .catch((error) => {
+        recordBackgroundError('OPEN_REPORT_ISSUE', error.message);
+        sendResponse({ ok: false, error: error.message });
+      });
     return true;
   }
 
@@ -3841,10 +3856,8 @@ chrome.runtime.onInstalled.addListener((details) => {
   syncDownloadUi({ immediate: true });
   if (details?.reason === 'update') armAutoReportPrompt().catch(() => undefined);
   if (details?.reason === 'install') {
-    chrome.tabs.create({ url: chrome.runtime.getURL('onboarding/welcome.html') }, () => {
-      const error = getRuntimeError();
-      if (error) recordBackgroundError('onInstalled welcome', error);
-    });
+    createBrowserTab({ url: chrome.runtime.getURL('onboarding/welcome.html') })
+      .catch((error) => recordBackgroundError('onInstalled welcome', error.message));
   }
 
   try {
