@@ -17,6 +17,7 @@ commits remain grouped by date with links to the corresponding changes. Pre-spli
 
 <p align="center">
   <a href="https://github.com/thomasthanos/nexusmods-bypass/releases/latest"><kbd> Latest release ↗ </kbd></a>&ensp;·&ensp;
+  <a href="#release-4-1-4"><kbd> 4.1.4 </kbd></a>&ensp;·&ensp;
   <a href="#release-4-1-3"><kbd> 4.1.3 </kbd></a>&ensp;·&ensp;
   <a href="#release-4-1-2"><kbd> 4.1.2 </kbd></a>&ensp;·&ensp;
   <a href="#release-4-1-1"><kbd> 4.1.1 </kbd></a>&ensp;·&ensp;
@@ -40,8 +41,12 @@ commits remain grouped by date with links to the corresponding changes. Pre-spli
 
 ## Unreleased
 
-- Keep the settings shortcut in the corner while scrolling past mod thumbnails.
-- Retry opening an extension tab when Chromium temporarily locks tab editing during a drag.
+<a id="release-4-1-4"></a>
+
+## 4.1.4 — 2026-11-28
+
+- **Settings shortcut stays in the corner.** Scrolling past Nexus Mods thumbnails no longer pushes the settings shortcut up the page. It still moves clear of overlapping controls. [#54](https://github.com/thomasthanos/nexusmods-bypass/issues/54)
+- **Opening extension tabs recovers from a temporary Chromium lock.** If Chromium briefly refuses to open a tab while one is being dragged, the extension retries automatically.
 
 <a id="release-4-1-3"></a>
 
