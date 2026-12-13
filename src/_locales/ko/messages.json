@@ -635,6 +635,26 @@
   "setPauseBetweenModsDesc": {
     "message": "Vortex 전용입니다. 다음 파일을 보내기 전에 예상 다운로드 시간에 추가할 초 단위 대기 시간입니다. 0이면 추정을 생략하고 Vortex가 대기열을 관리합니다. 그래도 최소 2초 간격은 유지됩니다."
   },
+  "setBrowserQueuePauseLabel": {
+    "message": "브라우저 대기열의 파일 간 대기"
+  },
+  "setBrowserQueuePauseDesc": {
+    "message": "브라우저에서 컬렉션 또는 모드 목록의 다음 파일을 요청하기 전에 30~600초 동안 기다립니다. 0을 설정하면 대기 시간을 끕니다. Nexus Mods에서 더 긴 대기 시간을 요청하면 해당 시간을 따릅니다. 새 대기열에 적용됩니다."
+  },
+  "setShortBrowserQueuePause": {
+    "message": "새 대기열에 30~600초를 적용합니다. 0으로 끌 수 있습니다."
+  },
+  "logBrowserQueuePacing": {
+    "message": "다음 파일까지 $1…",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      }
+    }
+  },
+  "logBrowserQueuePacingDone": {
+    "message": "다음 파일을 요청할 준비가 되었습니다."
+  },
   "dlgHistoryTitle": {
     "message": "다운로드된 모드를 찾았습니다"
   },

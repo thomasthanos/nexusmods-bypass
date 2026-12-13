@@ -635,6 +635,26 @@
   "setPauseBetweenModsDesc": {
     "message": "Solo Vortex. Secondi extra aggiunti alla durata stimata prima di inviare il file successivo. Con 0 si salta la stima e Vortex gestisce la coda; rimane una pausa minima di 2 secondi."
   },
+  "setBrowserQueuePauseLabel": {
+    "message": "Pausa tra i file in coda nel browser"
+  },
+  "setBrowserQueuePauseDesc": {
+    "message": "Attendi da 30 a 600 secondi prima di richiedere il prossimo file di una raccolta o lista di mod nel browser. Imposta 0 per disattivare la pausa. La coda rispetta le attese più lunghe richieste da Nexus Mods. Si applica alle nuove code."
+  },
+  "setShortBrowserQueuePause": {
+    "message": "30–600 secondi per le nuove code. 0 disattiva la pausa."
+  },
+  "logBrowserQueuePacing": {
+    "message": "Prossimo file tra $1…",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      }
+    }
+  },
+  "logBrowserQueuePacingDone": {
+    "message": "Pronto per il prossimo file."
+  },
   "dlgHistoryTitle": {
     "message": "Trovate mod già scaricate"
   },

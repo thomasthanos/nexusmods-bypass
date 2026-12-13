@@ -207,6 +207,74 @@ async function classifiedRateLimitWaitsInsteadOfFailing() {
   }
 }
 
+async function browserQueuePacingRespectsTheServerCooldown() {
+  const savedFetch = context.fetch;
+  const savedDownloads = global.chrome.downloads;
+  const savedAlarms = global.chrome.alarms;
+  const savedSendMessage = global.chrome.tabs.sendMessage;
+  const rateLimitKey = 'nxtk_ndc_rate_limit';
+  const asked = [];
+  const alarms = [];
+  const events = [];
+  const items = [51, 52].map((fileId) => ({
+    fileId, gameId: '1704', name: `File ${fileId}.zip`,
+    pageUrl: `https://www.nexusmods.com/skyrimspecialedition/mods/${fileId}`
+  }));
+
+  try {
+    assert.equal(NXTK.normalizeSetting('BrowserQueuePauseSeconds', 5), 30);
+    assert.equal(NXTK.normalizeSetting('BrowserQueuePauseSeconds', 601), 600);
+    await storageSetLocal(NDC_JOBS_KEY, {});
+    await storageSetLocal(NXTK.SETTINGS_KEY, { BrowserQueuePauseSeconds: 30 });
+    await storageSetLocal(rateLimitKey, { until: 0 });
+    global.chrome.downloads = { ...savedDownloads, download: noop, search: (_query, cb) => cb([]) };
+    global.chrome.alarms = { create: (name, alarm) => alarms.push([name, alarm.when]), clear: noop };
+    global.chrome.tabs.sendMessage = (_tab, message, callback) => { events.push(message); callback?.(); };
+    context.fetch = async (url) => {
+      asked.push(String(url));
+      return { ok: false, status: 404, url: String(url), text: async () => '', headers: { get: () => '' } };
+    };
+    const before = Date.now();
+    const { jobId } = await NDC_QUEUE_HANDLERS.NDC_QUEUE_START({ gameId: '1704', collectionId: 'paced', items }, { tab: { id: 7 } });
+    let job = await readNdcJob(jobId);
+    assert.equal(job.browserQueuePauseSeconds, 30);
+    assert.deepEqual(asked, [items[0].pageUrl]);
+    assert.ok(job.pacingUntil >= before + 30000);
+    assert.equal(events.at(-1).reason, 'pacing');
+    assert.ok(alarms.some(([name, time]) => name === `nxtk-ndc-job:${jobId}` && time >= job.pacingUntil));
+
+    await NDC_QUEUE_HANDLERS.NDC_QUEUE_PAUSE({ jobId });
+    await storageSetLocal(NXTK.SETTINGS_KEY, { BrowserQueuePauseSeconds: 0 });
+    await NDC_QUEUE_HANDLERS.NDC_QUEUE_RESUME({ jobId });
+    assert.deepEqual(asked, [items[0].pageUrl], 'resuming preserves the running queue’s configured pause');
+
+    const cooldown = Date.now() + 120000;
+    await storageSetLocal(rateLimitKey, { until: cooldown });
+    await mutateNdcJob(jobId, current => { current.pacingUntil = Date.now() - 1; current.waitingUntil = 0; });
+    await processNdcJob(jobId);
+    job = await readNdcJob(jobId);
+    assert.equal(job.waitingUntil, cooldown, 'the longer Nexus cooldown takes precedence');
+    assert.equal(events.at(-1).reason, 'rate_limited');
+    assert.deepEqual(asked, [items[0].pageUrl]);
+
+    await storageSetLocal(rateLimitKey, { until: 0 });
+    await mutateNdcJob(jobId, current => { current.waitingUntil = Date.now() - 1; });
+    await processNdcJob(jobId);
+    job = await readNdcJob(jobId);
+    assert.equal(job.status, 'partial');
+    assert.equal(job.pacingUntil, 0, 'there is no wait after the last file');
+    assert.deepEqual(asked, items.map(item => item.pageUrl));
+  } finally {
+    context.fetch = savedFetch;
+    global.chrome.downloads = savedDownloads;
+    global.chrome.alarms = savedAlarms;
+    global.chrome.tabs.sendMessage = savedSendMessage;
+    await storageSetLocal(rateLimitKey, { until: 0 });
+    await storageSetLocal(NDC_JOBS_KEY, {});
+    await storageSetLocal(NXTK.SETTINGS_KEY, { ...NXTK.DEFAULTS });
+  }
+}
+
 // A challenge says nothing about this file's availability. Keep the very first protected item
 // pending instead of skipping it and probing more pages behind the same verification.
 async function firstCloudflareChallengeKeepsTheCurrentFile() {
@@ -1435,6 +1503,7 @@ Promise.resolve()
   .then(missingQueueItemsBehaviour)
   .then(reconnectScopeBehaviour)
   .then(classifiedRateLimitWaitsInsteadOfFailing)
+  .then(browserQueuePacingRespectsTheServerCooldown)
   .then(skippedModsDoNotStopTheQueue)
   .then(cloudflareCooldownSurvivesAReplacementRun)
   .then(checkPageOpensBesideTheCollection)

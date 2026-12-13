@@ -670,6 +670,26 @@
   "setPauseBetweenModsDesc": {
     "message": "仅适用于 Vortex。发送下一个文件前，在预计下载时间之外额外等待的秒数。设为 0 时不再估算，由 Vortex 管理队列，但仍保留至少 2 秒的间隔。"
   },
+  "setBrowserQueuePauseLabel": {
+    "message": "浏览器队列的文件间隔"
+  },
+  "setBrowserQueuePauseDesc": {
+    "message": "在请求浏览器中收藏集或模组列表的下一个文件前等待 30–600 秒。设为 0 可关闭暂停。若 Nexus Mods 要求等待更久，队列会遵守该等待时间。适用于新启动的队列。"
+  },
+  "setShortBrowserQueuePause": {
+    "message": "新队列等待 30–600 秒。设为 0 可关闭。"
+  },
+  "logBrowserQueuePacing": {
+    "message": "下一个文件将在 $1 后开始…",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      }
+    }
+  },
+  "logBrowserQueuePacingDone": {
+    "message": "已准备好请求下一个文件。"
+  },
   "dlgHistoryTitle": {
     "message": "发现已下载的模组"
   },

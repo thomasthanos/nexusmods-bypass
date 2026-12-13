@@ -1031,6 +1031,8 @@ window.NexusExt = window.NexusExt || {};
         let pollFailures = 0;
         let waitTimer = null;
         let waitRow = null;
+        let waitDeadline = 0;
+        let waitReason = '';
         const queueTotal = sizesKb.length || fallbackQueueTotal;
         let adopted = false;
         let eta = sizesKb.length
@@ -1041,30 +1043,38 @@ window.NexusExt = window.NexusExt || {};
           clearInterval(waitTimer);
           waitTimer = null;
           waitRow = null;
+          waitDeadline = 0;
+          waitReason = '';
         };
 
         // A silent pause of up to ten minutes reads as a hang, so the wait counts
-        // down in place the same way the Vortex run does. The worker waits for one of two
-        // reasons, a rate limit or a lost connection, and each is named as what it is.
+        // down in place the same way the Vortex run does, with the reason for the wait.
         const startWaitCountdown = (until, reason = 'rate_limited') => {
+          if (until === waitDeadline && reason === waitReason) return;
           stopWaitCountdown();
           const network = reason === 'network';
+          const pacing = reason === 'pacing';
           if (!until || until <= Date.now()) {
-            if (!network) {
+            if (!network && !pacing) {
               this.ui.logText(T('logQueueRateLimited',
                 'Nexus Mods rate limit reached. The background queue will resume automatically.'), 'info');
             }
             return;
           }
+          waitDeadline = until;
+          waitReason = reason;
           const left = () => Math.max(0, Math.round((until - Date.now()) / 1000));
-          const waiting = () => (network
-            ? TS('logConnectionWaiting', [formatDuration(left())],
-              `Cannot reach Nexus Mods. Trying again in ${formatDuration(left())}...`)
-            : TS('logRateLimitWaiting', [formatDuration(left())],
-              `Nexus Mods is rate limiting requests. Waiting ${formatDuration(left())}...`));
-          const done = () => (network
-            ? T('logConnectionRetrying', 'Trying to reach Nexus Mods again.')
-            : T('logRateLimitCleared', 'Rate limit cleared. Resuming downloads.'));
+          const waiting = () => {
+            const duration = formatDuration(left());
+            if (pacing) return TS('logBrowserQueuePacing', [duration], `Next file in ${duration}...`);
+            if (network) return TS('logConnectionWaiting', [duration], `Cannot reach Nexus Mods. Trying again in ${duration}...`);
+            return TS('logRateLimitWaiting', [duration], `Nexus Mods is rate limiting requests. Waiting ${duration}...`);
+          };
+          const done = () => {
+            if (pacing) return T('logBrowserQueuePacingDone', 'Ready for the next file.');
+            if (network) return T('logConnectionRetrying', 'Trying to reach Nexus Mods again.');
+            return T('logRateLimitCleared', 'Rate limit cleared. Resuming downloads.');
+          };
           const text = () => (left() > 0 ? waiting() : done());
 
           waitRow = this.ui.logText(text(), 'info');
@@ -1159,6 +1169,10 @@ window.NexusExt = window.NexusExt || {};
           this.ui.setProgress?.(queueProgressBase + queueIndex, visibleTotal);
           if (snapshot.status === 'paused' || snapshot.status === 'running') {
             this.ui.setDownloadStatus?.(snapshot.status);
+            const pacingUntil = Number(snapshot.pacingUntil) || 0;
+            if (snapshot.status === 'running' && pacingUntil > Date.now() && snapshot.waitingUntil <= pacingUntil) {
+              startWaitCountdown(pacingUntil, 'pacing');
+            }
             return;
           }
           if (DECK_OUTCOMES.has(snapshot.status)) {

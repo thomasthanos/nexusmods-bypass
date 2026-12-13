@@ -705,6 +705,26 @@
   "setPauseBetweenModsDesc": {
     "message": "Nur Vortex. Zusätzliche Sekunden zur geschätzten Download-Dauer vor der nächsten Datei. Bei 0 entfällt die Schätzung und Vortex verwaltet die Warteschlange selbst; mindestens 2 Sekunden Abstand bleiben."
   },
+  "setBrowserQueuePauseLabel": {
+    "message": "Pause zwischen Dateien in der Browser-Warteschlange"
+  },
+  "setBrowserQueuePauseDesc": {
+    "message": "Vor der nächsten Datei einer Sammlung oder Modliste im Browser 30–600 Sekunden warten. 0 schaltet die Pause aus. Längere Wartezeiten von Nexus Mods werden eingehalten. Gilt für neue Durchläufe."
+  },
+  "setShortBrowserQueuePause": {
+    "message": "30–600 Sekunden für neue Durchläufe. 0 schaltet die Pause aus."
+  },
+  "logBrowserQueuePacing": {
+    "message": "Nächste Datei in $1…",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      }
+    }
+  },
+  "logBrowserQueuePacingDone": {
+    "message": "Bereit für die nächste Datei."
+  },
   "dlgHistoryTitle": {
     "message": "Heruntergeladene Mods gefunden"
   },

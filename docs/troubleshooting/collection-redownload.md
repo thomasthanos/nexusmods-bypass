@@ -25,3 +25,5 @@ Collection membership can be fixed to a published revision while its nested file
 After a partial run, choose **Skip Downloaded** to continue with files not recorded as completed. If files were deleted locally, use **Re-download All** instead. A genuine challenge requires verification before another attempt; the extension does not infer deletion from Cloudflare alone.
 
 A Vortex tab retains the full server-directed wait. Cooldowns shared from a page-driven run to the browser queue currently have a one-hour publishing bound; keep that tab open when it displays a longer wait.
+
+For new browser collection and modlist runs, **Settings → Downloads → Browser downloads → Pause between browser queue files** adds a 30–600 second pause before the extension requests the next file. Use `0` to leave the pause off. The queue also observes longer waits requested by Nexus Mods. The pause applies to requests made by the extension, including when it sends links to JDownloader.

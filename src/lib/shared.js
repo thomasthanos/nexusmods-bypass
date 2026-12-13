@@ -266,6 +266,7 @@
     CloseTabDelay: 3000,
     RequestTimeout: 30000,
     NDC_pauseBetweenDownload: 5,
+    BrowserQueuePauseSeconds: 0,
     NDC_downloadSpeed: 3.2,
     ForceEnglish: false,
     NDC_downloadMethod: 0,
@@ -289,6 +290,7 @@
     // takes that long, so a wait under 15 s is raised to 15 s, a stored one included (each request is).
     RequestTimeout: Object.freeze({ min: 15000, max: 120000, integer: true }),
     NDC_pauseBetweenDownload: Object.freeze({ min: 0, max: 600, integer: true }),
+    BrowserQueuePauseSeconds: Object.freeze({ min: 0, minPositive: 30, max: 600, integer: true }),
     NDC_downloadSpeed: Object.freeze({ min: 0.1, max: 1000 }),
     NDC_downloadMethod: Object.freeze({ min: 0, max: 1, integer: true }),
     DownloadFolder: Object.freeze({ maxLength: 100 })
@@ -311,7 +313,8 @@
       if (!Number.isFinite(value)) return undefined;
       if (!limits) return value;
       const rounded = limits.integer ? Math.round(value) : value;
-      return Math.min(Math.max(rounded, limits.min), limits.max);
+      const minimum = rounded > 0 ? limits.minPositive ?? limits.min : limits.min;
+      return Math.min(Math.max(rounded, minimum), limits.max);
     }
     if (typeof value === 'string' && limits?.maxLength) return value.slice(0, limits.maxLength);
     return value;

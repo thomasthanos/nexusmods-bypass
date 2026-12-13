@@ -635,6 +635,26 @@
   "setPauseBetweenModsDesc": {
     "message": "Tylko Vortex. Dodatkowe sekundy doliczane do szacowanego czasu pobierania przed kolejnym plikiem. Przy 0 szacowanie jest wyłączone, a Vortex sam zarządza kolejką; pozostaje co najmniej 2 sekundy odstępu."
   },
+  "setBrowserQueuePauseLabel": {
+    "message": "Przerwa między plikami w kolejce przeglądarki"
+  },
+  "setBrowserQueuePauseDesc": {
+    "message": "Przed pobraniem następnego pliku kolekcji lub listy modów w przeglądarce odczekaj 30–600 sekund. Ustaw 0, aby wyłączyć przerwę. Kolejka uwzględnia dłuższy czas oczekiwania wymagany przez Nexus Mods. Dotyczy nowych kolejek."
+  },
+  "setShortBrowserQueuePause": {
+    "message": "30–600 sekund dla nowych kolejek. 0 wyłącza przerwę."
+  },
+  "logBrowserQueuePacing": {
+    "message": "Następny plik za $1…",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      }
+    }
+  },
+  "logBrowserQueuePacingDone": {
+    "message": "Gotowe do pobrania następnego pliku."
+  },
   "dlgHistoryTitle": {
     "message": "Znaleziono pobrane mody"
   },

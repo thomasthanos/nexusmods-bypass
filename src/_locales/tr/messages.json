@@ -635,6 +635,26 @@
   "setPauseBetweenModsDesc": {
     "message": "Yalnızca Vortex. Sonraki dosyayı göndermeden önce tahmini indirme süresine eklenecek saniye. 0 ile tahmin kapatılır ve sırayı Vortex yönetir; en az 2 saniyelik aralık korunur."
   },
+  "setBrowserQueuePauseLabel": {
+    "message": "Tarayıcı kuyruğunda dosyalar arası bekleme"
+  },
+  "setBrowserQueuePauseDesc": {
+    "message": "Tarayıcıda bir koleksiyonun veya mod listesinin sonraki dosyasını istemeden önce 30–600 saniye bekleyin. Beklemeyi kapatmak için 0 girin. Nexus Mods daha uzun bir süre isterse kuyruk bu süreye uyar. Yeni kuyruklarda geçerlidir."
+  },
+  "setShortBrowserQueuePause": {
+    "message": "Yeni kuyruklar için 30–600 saniye. 0 beklemeyi kapatır."
+  },
+  "logBrowserQueuePacing": {
+    "message": "Sonraki dosyaya $1…",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      }
+    }
+  },
+  "logBrowserQueuePacingDone": {
+    "message": "Sonraki dosya için hazır."
+  },
   "dlgHistoryTitle": {
     "message": "İndirilmiş modlar bulundu"
   },

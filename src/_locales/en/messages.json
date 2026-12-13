@@ -886,6 +886,26 @@
     "message": "Vortex only. Extra seconds added to the estimated download time before sending the next file. With 0, skip that estimate and let Vortex queue files; a minimum 2-second gap remains.",
     "description": "Setting description."
   },
+  "setBrowserQueuePauseLabel": {
+    "message": "Pause between browser queue files"
+  },
+  "setBrowserQueuePauseDesc": {
+    "message": "Wait 30–600 seconds before requesting the next file in a browser collection or modlist. Set 0 to turn the pause off. The queue honours any longer wait requested by Nexus Mods. Applies to new runs."
+  },
+  "setShortBrowserQueuePause": {
+    "message": "30–600 seconds for new runs. 0 turns it off."
+  },
+  "logBrowserQueuePacing": {
+    "message": "Next file in $1...",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      }
+    }
+  },
+  "logBrowserQueuePacingDone": {
+    "message": "Ready for the next file."
+  },
   "dlgHistoryTitle": {
     "message": "Downloaded Mods Found",
     "description": "History decision dialog title."

@@ -635,6 +635,26 @@
   "setPauseBetweenModsDesc": {
     "message": "Vortex のみ。次のファイルを送る前に、推定ダウンロード時間に追加する秒数です。0 にすると推定を省略し、キュー管理を Vortex に任せます。それでも最低 2 秒の間隔は残ります。"
   },
+  "setBrowserQueuePauseLabel": {
+    "message": "ブラウザーのキューでファイル間に待機"
+  },
+  "setBrowserQueuePauseDesc": {
+    "message": "ブラウザーのコレクションや MOD リストで次のファイルを要求する前に、30～600 秒待機します。0 にすると無効になります。Nexus Mods がより長い待機時間を指定した場合は、その時間に従います。新しいキューに適用されます。"
+  },
+  "setShortBrowserQueuePause": {
+    "message": "新しいキューに 30～600 秒の待機を適用します。0 で無効になります。"
+  },
+  "logBrowserQueuePacing": {
+    "message": "次のファイルまで $1…",
+    "placeholders": {
+      "a": {
+        "content": "$1"
+      }
+    }
+  },
+  "logBrowserQueuePacingDone": {
+    "message": "次のファイルの準備ができました。"
+  },
   "dlgHistoryTitle": {
     "message": "ダウンロード済みの MOD が見つかりました"
   },

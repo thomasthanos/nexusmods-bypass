@@ -1773,6 +1773,12 @@ function idleOnItem(index) {
     && Number(current.index || 0) === index;
 }
 
+function moveToNextNdcItem(job) {
+  job.index = Number(job.index || 0) + 1;
+  const pause = NXTK.normalizeSetting('BrowserQueuePauseSeconds', job.browserQueuePauseSeconds) || 0;
+  job.pacingUntil = pause && job.index < ndcJobItemCount(job) ? Date.now() + pause * 1000 : 0;
+}
+
 function hasJDownloaderHandoff(index) {
   return (current) => ndcJobIsActive(current) && current.jd === true
     && current.index === index && current.jdHandoffIndex === index;
@@ -1867,20 +1873,22 @@ async function advanceNdcJob(jobId) {
     }
 
     const sharedUntil = await readSharedRateLimitUntil();
-    if (sharedUntil > Date.now()) {
+    const pacingUntil = Number(job.pacingUntil) || 0;
+    const waitUntil = Math.max(sharedUntil, pacingUntil);
+    if (waitUntil > Date.now()) {
       const waitingIndex = Number(job.index || 0);
       const transition = await mutateNdcJobIf(
         job.id,
         idleOnItem(waitingIndex),
-        (current) => { current.waitingUntil = sharedUntil; }
+        (current) => { current.waitingUntil = waitUntil; }
       );
       if (!transition.applied) return null;
       job = transition.job;
-      scheduleNdcJobAlarm(job.id, sharedUntil);
+      scheduleNdcJobAlarm(job.id, waitUntil);
       notifyNdcJob(job, 'NXT_NDC_WAITING', {
         itemName: items[waitingIndex]?.name || '',
-        until: sharedUntil,
-        reason: 'rate_limited'
+        until: waitUntil,
+        reason: pacingUntil > sharedUntil ? 'pacing' : 'rate_limited'
       });
       return null;
     }
@@ -1949,7 +1957,7 @@ async function advanceNdcJob(jobId) {
               ? Number(current.cloudflareStrikes || 0) + 1
               : 0;
             current.resolveAttempts = 0;
-            current.index = Number(current.index || 0) + 1;
+            moveToNextNdcItem(current);
           }
         );
         if (!transition.applied) return null;
@@ -2016,7 +2024,7 @@ async function advanceNdcJob(jobId) {
           recordJobFailure(current, { fileId: item.fileId, code: failureCode });
           current.resolveAttempts = 0;
           current.cloudflareStrikes = 0;
-          current.index = Number(current.index || 0) + 1;
+          moveToNextNdcItem(current);
         }
       );
       if (!transition.applied) return null;
@@ -2060,7 +2068,7 @@ async function advanceNdcJob(jobId) {
         hasJDownloaderHandoff(startIndex),
         (current) => {
           delete current.jdHandoffIndex;
-          current.index = Number(current.index || 0) + 1;
+          moveToNextNdcItem(current);
           current.rateLimitStrikes = 0;
           current.cloudflareStrikes = 0;
           current.waitingUntil = 0;
@@ -2103,7 +2111,7 @@ async function advanceNdcJob(jobId) {
           current.rateLimitStrikes = 0;
           current.waitingUntil = 0;
           current.resolveAttempts = 0;
-          current.index = Number(current.index || 0) + 1;
+          moveToNextNdcItem(current);
         }
       );
       if (!transition.applied) return null;
@@ -2976,7 +2984,7 @@ async function applyNdcDownloadTerminal(job, downloadId, state, error) {
       if (plannedOutcome === 'complete') {
         current.completed = Number(current.completed || 0) + 1;
         current.transferAttempts = 0;
-        current.index = Number(current.index || 0) + 1;
+        moveToNextNdcItem(current);
         if (landedIn) current.landedIn = landedIn;
       } else if (plannedOutcome === 'retrying') {
         current.transferAttempts = Number(current.transferAttempts || 0) + 1;
@@ -2989,7 +2997,7 @@ async function applyNdcDownloadTerminal(job, downloadId, state, error) {
       } else {
         recordJobFailure(current, { fileId: item.fileId, code: effectiveError || 'interrupted' });
         current.transferAttempts = 0;
-        current.index = Number(current.index || 0) + 1;
+        moveToNextNdcItem(current);
       }
     }
   );
@@ -3365,6 +3373,7 @@ const NDC_QUEUE_HANDLERS = {
         ? collectionDownloadFolder(payload.collectionFolder, collectionId)
         : downloadSubfolder(payload?.folder),
       requestTimeout: NXTK.normalizeSetting('RequestTimeout', Number(payload?.requestTimeout) || NXTK.DEFAULTS.RequestTimeout),
+      browserQueuePauseSeconds: NXTK.normalizeSetting('BrowserQueuePauseSeconds', jobSettings?.BrowserQueuePauseSeconds) ?? NXTK.DEFAULTS.BrowserQueuePauseSeconds,
       // Fixed for this job like the folder: links go to JDownloader instead of the browser.
       jd: jobSettings?.JDownloaderEnabled === true,
       // JDownloader package name: the collection's name and revision, as the collection folder is named.
@@ -3411,6 +3420,7 @@ const NDC_QUEUE_HANDLERS = {
       skippedCount: jobSkipCount(job),
       skipped: jobSkippedList(job),
       waitingUntil: Number(job.waitingUntil) || 0,
+      pacingUntil: Number(job.pacingUntil) || 0,
       lastError: String(job.lastError || ''),
       checkPageUrl: job.status === 'error' && job.lastError === 'cloudflare' ? String(job.checkPageUrl || '') : ''
     };
