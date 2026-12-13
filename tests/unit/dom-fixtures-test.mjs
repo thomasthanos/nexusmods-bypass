@@ -328,7 +328,8 @@ const browserDownloadLabelsDone = (async () => {
 // 4.1.1 reported only "chrome.downloads did not start the resolved file": the worker's own answer went to
 // the console and the report could not tell a refused filename from a worker that was not there.
 const refusedStartSaysWhyDone = (async () => {
-  for (const [workerError, expected] of [['Invalid filename', 'request_failed'], ['jdownloader_unreachable', 'jdownloader_unreachable']]) {
+  for (const [workerError, expected] of [['Invalid filename', 'request_failed'], ['jdownloader_unreachable', 'jdownloader_unreachable'],
+    ['jdownloader_permission', 'jdownloader_permission']]) {
     const w = load('file-page-signed-in.html');
     const recorded = [];
     w.NXTK.recordError = (error) => { recorded.push(error); };
@@ -357,6 +358,44 @@ const refusedStartSaysWhyDone = (async () => {
   }
   console.log('refused browser start reason OK');
 })();
+
+// --- A worker that went away mid-answer is asked once more (diagnostics #24, 4.1.4) -------------------------
+// "A listener indicated an asynchronous response by returning true, but the message channel closed before a
+// response was received" said nothing about whether the file started. The worker de-duplicates a second ask.
+async function closedDownloadChannel(jdownloader) {
+  const w = load('file-page-signed-in.html');
+  const recorded = [];
+  const starts = [];
+  w.NXTK.recordError = (error) => { recorded.push(error); };
+  w.fetch = async (url) => {
+    const generator = String(url).includes('GenerateDownloadUrl');
+    const body = generator ? JSON.stringify({ url: 'https://cf-files.nexus-cdn.com/1704/12604/SkyUI_5_2_SE-12604-5-2SE.7z?md5=a&expires=1' }) : '';
+    return { ok: generator, status: generator ? 200 : 404, url: String(url), text: async () => body, headers: { get: () => '' } };
+  };
+  w.NexusExt.Storage = {
+    getSettings: async () => ({ ...w.NXTK.DEFAULTS, AutoStartDownload: false, UseOfficialApi: false,
+      NDC_downloadMethod: 1, JDownloaderEnabled: jdownloader }),
+    sendDownloadCommand: async (type) => {
+      if (type !== 'DOWNLOAD_START') return { ok: true, value: {} };
+      starts.push(type);
+      return starts.length === 1
+        ? { ok: false, error: 'A listener indicated an asynchronous response by returning true, but the message channel closed before a response was received' }
+        : { ok: true, value: { downloadId: 7, duplicate: true } };
+    }
+  };
+  for (const file of ['src/lib/download-url-parser.js', 'src/content/nnw.js']) w.eval(fs.readFileSync(path.join(root, file), 'utf8'));
+  await w.NexusExt.NNW.init();
+  w.document.getElementById('slowDownloadButton').dispatchEvent(new w.MouseEvent('click', { bubbles: true, composed: true, cancelable: true, button: 0 }));
+  if (jdownloader) {
+    await waitForState(() => recorded.some((error) => error.code === 'jdownloader_unreachable'), 'an unconfirmed JDownloader handoff');
+    assert.equal(starts.length, 1, 'an unconfirmed JDownloader handoff is never sent twice');
+  } else {
+    await waitForState(() => starts.length === 2, 'a browser download retries a closed worker channel');
+    assert.deepEqual(recorded.map((e) => e.code), [], 'a browser download already in progress is not a failure');
+  }
+}
+const closedChannelIsAskedAgainDone = Promise.all([closedDownloadChannel(false), closedDownloadChannel(true)])
+  .then(() => console.log('closed worker channel download handling OK'));
 
 // --- Nexus's resumable downloads (beta, files over 500 MB; seen live 2026-10-30) ---------------------------
 // "Slow download" on a large file opens a Standard-or-Resumable chooser, and a resumable download gets
@@ -1253,6 +1292,7 @@ const fabScrollDone = (async () => {
   await bodylessStartupDone;
   await browserDownloadLabelsDone;
   await refusedStartSaysWhyDone;
+  await closedChannelIsAskedAgainDone;
   await resumableDownloadsDone;
   await largeFileLinksDone;
   await adblockNoticeDone;

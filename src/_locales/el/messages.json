@@ -2475,5 +2475,26 @@
   },
   "errJdownloaderUnreachableFix": {
     "message": "Check the LinkGrabber and Downloads lists in JDownloader before retrying. Start JDownloader, enable its External Interface, and approve NexusMods Bypass when prompted."
+  },
+  "jdAccessTitle": {
+    "message": "Επιτρέψτε στο NexusMods Bypass να επικοινωνεί με το JDownloader"
+  },
+  "jdAccessText": {
+    "message": "Για να στέλνει links στο JDownloader, η επέκταση χρειάζεται την άδειά σας για να το φτάνει σε αυτόν τον υπολογιστή (127.0.0.1, θύρα 9666). Τίποτα άλλο στον υπολογιστή ή στο δίκτυό σας δεν είναι προσβάσιμο με αυτήν."
+  },
+  "jdAccessButton": {
+    "message": "Επιτρέψτε την πρόσβαση στο JDownloader"
+  },
+  "jdAccessGranted": {
+    "message": "Έγινε. Τα links πηγαίνουν πλέον στο JDownloader. Μπορείτε να κλείσετε αυτή την καρτέλα και να ξεκινήσετε ξανά τη λήψη."
+  },
+  "jdAccessDenied": {
+    "message": "Δεν επιτράπηκε. Τα links δεν στέλνονται στο JDownloader μέχρι να το επιτρέψετε ή να απενεργοποιήσετε το \"Send browser downloads to JDownloader\"."
+  },
+  "errJdownloaderPermissionMsg": {
+    "message": "Το NexusMods Bypass χρειάζεται την άδειά σας για να στέλνει links στο JDownloader. Δεν στάλθηκε τίποτα."
+  },
+  "errJdownloaderPermissionFix": {
+    "message": "Επιλέξτε «Να επιτρέπεται» στη σελίδα που άνοιξε και δοκιμάστε ξανά. Ή απενεργοποιήστε το \"Send browser downloads to JDownloader\" στις Ρυθμίσεις."
   }
 }

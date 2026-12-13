@@ -966,6 +966,8 @@ window.NexusExt = window.NexusExt || {};
           modName: mod.file.mod.name,
           modId: mod.file.mod.modId,
           version: mod.file.version,
+          // The upload time, for Nexus's classic archive name in Firefox (NXTK.nexusArchiveBase).
+          date: mod.file.date,
           pageUrl: mod.file.url,
           sizeKb: mod.file.size,
           optional: mod.optional === true
@@ -1113,7 +1115,7 @@ window.NexusExt = window.NexusExt || {};
           }
           // A browser check stopped the run: the dialog links the page for it, which also opens by itself.
           const checkPage = code === 'cloudflare' ? NXTK.checkPageUrl?.(checkPageUrl) || '' : '';
-          if ((blocking || code === 'jdownloader_unreachable') && this.showAlertsOnError) {
+          if ((blocking || code === 'jdownloader_unreachable' || code === 'jdownloader_permission') && this.showAlertsOnError) {
             NexusExt.UI?.showError?.(Errors.normalize({ code }), checkPage
               ? { title: T('dlgDownloadPaused', 'Download paused'), filePageUrl: checkPage, method: 'browser' }
               : {});

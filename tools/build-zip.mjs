@@ -439,8 +439,9 @@ const EXPECTED_PERMISSIONS = ['storage', 'downloads', 'downloads.ui', 'scripting
 // Chromium-only: Firefox has no downloads.setUiOptions and rejects the unknown permission.
 const CHROME_ONLY_PERMISSIONS = ['downloads.ui'];
 const EXPECTED_HOST_PERMISSIONS = ['https://www.nexusmods.com/*'];
-// Reports use ordinary CORS, without additional host permissions.
-const EXPECTED_OPTIONAL_HOST_PERMISSIONS = [];
+// Reports use ordinary CORS, without additional host permissions. The one optional host is JDownloader's
+// local External Interface, asked for only when the person sends links to it (PRIVACY.md, issue #56).
+const EXPECTED_OPTIONAL_HOST_PERMISSIONS = ['http://127.0.0.1:9666/*'];
 
 function assertPermissions(source) {
   const same = (actual, expected) => JSON.stringify([...(actual || [])].sort()) === JSON.stringify([...expected].sort());

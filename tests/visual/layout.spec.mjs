@@ -384,7 +384,8 @@ test('reporting CORS: manual and background delivery work without relay host per
       catch (_) { blocked = true; }
       return { manifest, body: await response.json(), blocked };
     }, base);
-    expect(result.manifest.optional_host_permissions || []).toEqual([]);
+    // The one optional host is JDownloader's local interface (issue #56); reporting asks for none.
+    expect(result.manifest.optional_host_permissions || []).toEqual(['http://127.0.0.1:9666/*']);
     expect(result.manifest.host_permissions).toEqual(['https://www.nexusmods.com/*']);
     expect(result.body.ok).toBe(true);
     expect(result.blocked).toBe(true);

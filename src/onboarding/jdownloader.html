@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="jdAccessTitle">Allow NexusMods Bypass to reach JDownloader</title>
+  <link rel="stylesheet" href="welcome.css">
+</head>
+<body>
+  <div class="aura" aria-hidden="true"></div>
+
+  <main class="wrap">
+    <header class="hero">
+      <span class="hero-tile">
+        <img src="../icons/icon128.png" alt="" width="64" height="64">
+      </span>
+      <h1 data-i18n="jdAccessTitle">Allow NexusMods Bypass to reach JDownloader</h1>
+      <p class="hero-sub" data-i18n="jdAccessText">To send links to JDownloader, the extension needs your permission to reach it on this computer (127.0.0.1, port 9666). Nothing else on your computer or network is reachable with it.</p>
+      <div class="cta">
+        <button type="button" class="btn btn-primary" id="jdAllow" data-i18n="jdAccessButton">Allow access to JDownloader</button>
+      </div>
+      <p class="hero-sub" id="jdStatus" role="status" aria-live="polite"></p>
+    </header>
+  </main>
+
+  <script src="../lib/shared.js"></script>
+  <script src="jdownloader.js"></script>
+</body>
+</html>

@@ -39,6 +39,8 @@ global.chrome = {
     })()
   },
   tabs: { create: noop, remove: noop, sendMessage: noop },
+  // The optional JDownloader host permission (issue #56): granted unless a test says otherwise.
+  permissions: { contains: (_query, callback) => callback(true) },
   alarms: { create: noop, clear: noop }
 };
 

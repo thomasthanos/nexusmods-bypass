@@ -81,6 +81,10 @@ The `downloads` permission starts browser downloads and places files in the conf
 
 The `downloads.ui` permission (Chrome and Edge only; Firefox builds omit it) lets the extension hide the browser download bubble while a collection download is running and turn it back on when the run finishes, stops or fails. It grants no access to download data.
 
+## Optional JDownloader permission
+
+Only if you turn on **Send browser downloads to JDownloader**, the extension asks for one optional permission: to reach `http://127.0.0.1:9666`, JDownloader's External Interface on your own computer. It opens a page with an **Allow** button, and the browser asks you to confirm. The permission is used only to hand JDownloader a file's download link and name, and to read whether JDownloader accepted it. Nothing is sent anywhere else, and no other address on your computer or network is reachable with it. You can remove it at any time in the browser's extension settings; links are then not sent until you allow it again or turn the option off.
+
 ## Scripting permission
 
 The `scripting` permission lets the extension add parts of its own packaged code — the collection downloader, the settings dialog, the bug report builder and the Wabbajack importer — to a Nexus Mods page the first time that page needs them, instead of loading them into every page. It is used only on nexusmods.com and only with files inside the extension package. It gives the extension no access it did not already have there, and nothing is fetched from anywhere else.

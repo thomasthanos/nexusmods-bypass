@@ -186,6 +186,12 @@ window.NexusExt = window.NexusExt || {};
       recovery: 'Check the LinkGrabber and Downloads lists in JDownloader before retrying. Start JDownloader, enable its External Interface, and approve NexusMods Bypass when prompted.',
       retryable: true
     },
+    // The optional permission to reach JDownloader on 127.0.0.1 is not granted (issue #56). Nothing was sent.
+    jdownloader_permission: {
+      userMessage: 'NexusMods Bypass needs your permission to send links to JDownloader. Nothing was sent.',
+      recovery: 'Choose Allow on the page that opened, then try again. Or turn off "Send browser downloads to JDownloader" in Settings.',
+      retryable: true
+    },
     save_failed: {
       userMessage: 'The browser could not save the file: the disk may be full, or the download folder cannot be written to.',
       recovery: 'Free up disk space or pick another download folder in settings, then start the download again. Files already downloaded are kept.',

@@ -610,7 +610,7 @@ async function queuedBrowserRoutesResolveToFiles() {
       { name: 'a redirected file page is never the archive', finalUrl: `${item.pageUrl}?file_id=42`, body: signedIn + '<html>No file</html>', contentType: 'text/html', expected: { ok: false, code: 'no_download_url' } },
       { name: 'an unsafe final file host is never accepted', finalUrl: 'https://evil.example/wanted.7z', contentType: 'application/octet-stream', binary: true, cancel: 1, expected: { ok: false, code: 'no_download_url' } },
       { name: 'an HTML response from a CDN is not an archive', finalUrl: wanted, body: '<html>No file</html>', contentType: 'text/html', expected: { ok: false, code: 'no_download_url' } },
-      { name: 'an aborted route cannot become a file', abort: true, expected: { ok: false, code: 'no_download_url' } },
+      { name: 'an aborted route cannot become a file', abort: true, expected: { ok: false, code: 'network_error' } },
       { name: 'a generated Nexus page is not a file', page: signedIn, generated: JSON.stringify({ url: `${item.pageUrl}?file_id=42` }), calls: 2, expected: { ok: false, code: 'no_download_url' } },
       { name: 'a generated Nexus archive is still a file', generated: JSON.stringify({ url: 'https://files.nexusmods.com/wanted.7z' }), calls: 2, expected: { ok: true, url: 'https://files.nexusmods.com/wanted.7z' } }
     ]) {
@@ -673,8 +673,8 @@ async function queuedGeneratorNexusLinkIsFollowed() {
       { name: 'one that is throttled makes the run wait, with Nexus\'s Retry-After',
         answer: { status: 429, retryAfter: '90', contentType: 'text/html', body: '' }, expected: { ok: false, code: 'rate_limited', retryAfter: '90' } },
       { name: 'one that cannot be reached is noted, not taken for a file', calls: 4,
-        answer: { failure: true }, expected: { ok: false, code: 'no_download_url' },
-        detail: /\| generator link: Failed to fetch after \d+ms \| generator link without cookies: Failed to fetch after \d+ms$/ },
+        answer: { failure: true }, expected: { ok: false, code: 'network_error' },
+        detail: /\| generator link: Failed to fetch after \d+ms \| generator link retry: Failed to fetch after \d+ms$/ },
       // Issue #41 (Chromium, 2026-11-03): sent on with cookies to the CDN, which allows any origin, the
       // request is refused as if nothing answered. Without cookies the same signed link serves the file.
       { name: 'one refused with cookies is asked again without, and its file is taken', calls: 4,
@@ -689,6 +689,12 @@ async function queuedGeneratorNexusLinkIsFollowed() {
       { name: 'nor does a page at the same address: the browser gets the link', calls: 4,
         answer: { refusedWithCookies: true, contentType: 'text/html', body: '<!doctype html><html><body>Nexus</body></html>' },
         expected: { ok: true, url: offered } },
+      { name: 'refused with cookies and silent without: the queue gets a timeout', calls: 4, timeoutMs: 60,
+        answer: { refusedWithCookies: true, silentWithout: true }, expected: { ok: false, code: 'timeout' },
+        detail: /generator link retry: timed out/ },
+      { name: 'a verification response remains a verification response without cookies', calls: 4,
+        answer: { refusedWithCookies: true, status: 403, mitigated: 'challenge', contentType: 'text/html' },
+        expected: { ok: false, code: 'cloudflare' } },
       { name: 'a file page from the generator is still never asked', generated: `${item.pageUrl}&nmm=1`, calls: 2,
         expected: { ok: false, code: 'no_download_url' } }
     ]) {
@@ -704,10 +710,13 @@ async function queuedGeneratorNexusLinkIsFollowed() {
         if (target === offered) {
           const answer = test.answer;
           if (answer.failure || (answer.refusedWithCookies && options?.credentials === 'include')) throw new TypeError('Failed to fetch');
+          if (answer.silentWithout) {
+            return new Promise((_, reject) => options.signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError'))));
+          }
           const status = answer.status || 200;
           return {
             ok: status < 300, status, url: answer.finalUrl || offered,
-            headers: { get: (name) => ({ 'content-type': answer.contentType, 'retry-after': answer.retryAfter || '' })[name.toLowerCase()] || '' },
+            headers: { get: (name) => ({ 'content-type': answer.contentType, 'retry-after': answer.retryAfter || '', 'cf-mitigated': answer.mitigated })[name.toLowerCase()] || '' },
             text: async () => {
               if (answer.binary) throw new Error('must not buffer the archive body');
               return answer.body || '';
@@ -717,7 +726,7 @@ async function queuedGeneratorNexusLinkIsFollowed() {
         }
         return { ok: true, status: 200, url: target, headers: { get: () => '' }, text: async () => signedIn };
       };
-      const result = await context.resolveNdcBrowserUrl(item, 30000);
+      const result = await context.resolveNdcBrowserUrl(item, test.timeoutMs || 30000);
       assert.deepEqual(Object.fromEntries(Object.keys(test.expected).map((key) => [key, result[key]])), test.expected, test.name);
       assert.equal(asked.length, test.calls || 3, `${test.name}: the page, the generator and its link (twice when refused) at most`);
       assert.equal(canceled, test.cancel || 0, `${test.name}: an archive body is cancelled, not buffered`);

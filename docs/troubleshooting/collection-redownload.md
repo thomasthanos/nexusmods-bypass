@@ -10,6 +10,7 @@ An unavailable Nexus file, a Cloudflare check and a file deleted from your compu
 | Nexus returns HTTP 502/503/504 or a Cloudflare origin failure (520–524) without a challenge | Nexus or its origin is temporarily unavailable; this does not establish that a mod was deleted. | The queue waits and retries the same file with bounded backoff. If the outage persists, it stops on that file and retains completed-file history. |
 | A browser-downloaded archive was deleted locally | Saved history records an earlier completion, not the file's current presence on disk. | Choose **Re-download All** in the history dialog, or clear history and select the missing files. **Skip Downloaded** uses the saved history. |
 | A Vortex archive was deleted locally, or Vortex never received a link | The browser cannot inspect Vortex's download inventory. **Sent to Vortex** is separate from **Downloaded**. | Start Vortex, check its Downloads tab, and resend the missing files. Sent-only entries are not skipped on a later run; Vortex decides which archives it already has. |
+| JDownloader shows **Blocked by Cloudflare Site-Protection** | JDownloader received the link, then the file host required verification during the transfer. | Check or stop the affected transfer in JDownloader. In the extension's **Settings → Downloads**, turn off **Send browser downloads to JDownloader**, then open the affected file on Nexus Mods and download it in the browser. Complete any verification the site presents. |
 
 ## History and collection revisions
 

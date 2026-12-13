@@ -2475,5 +2475,26 @@
   },
   "errJdownloaderUnreachableFix": {
     "message": "Check the LinkGrabber and Downloads lists in JDownloader before retrying. Start JDownloader, enable its External Interface, and approve NexusMods Bypass when prompted."
+  },
+  "jdAccessTitle": {
+    "message": "Autoriser NexusMods Bypass à joindre JDownloader"
+  },
+  "jdAccessText": {
+    "message": "Pour envoyer des liens à JDownloader, l'extension a besoin de votre autorisation pour le joindre sur cet ordinateur (127.0.0.1, port 9666). Rien d'autre sur votre ordinateur ou votre réseau n'est accessible avec elle."
+  },
+  "jdAccessButton": {
+    "message": "Autoriser l'accès à JDownloader"
+  },
+  "jdAccessGranted": {
+    "message": "C'est fait. Les liens vont maintenant à JDownloader. Vous pouvez fermer cet onglet et relancer le téléchargement."
+  },
+  "jdAccessDenied": {
+    "message": "Non autorisé. Les liens ne sont pas envoyés à JDownloader tant que vous ne l'autorisez pas ou que vous ne désactivez pas « Send browser downloads to JDownloader »."
+  },
+  "errJdownloaderPermissionMsg": {
+    "message": "NexusMods Bypass a besoin de votre autorisation pour envoyer des liens à JDownloader. Rien n'a été envoyé."
+  },
+  "errJdownloaderPermissionFix": {
+    "message": "Choisissez Autoriser sur la page qui s'est ouverte, puis réessayez. Ou désactivez « Send browser downloads to JDownloader » dans les paramètres."
   }
 }

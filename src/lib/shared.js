@@ -329,6 +329,21 @@
     return new RegExp(`\\.(?:${DOWNLOAD_FILE_EXTENSIONS.join('|')})$`, 'i').test(name) ? name : '';
   }
 
+  // Nexus's classic archive name, "<file name>-<mod id>-<version>-<upload time>", as an older file's link
+  // still carries it ("Bruma Adventurer's Start Addon-145599-1-0-0-1743990939"). A newer file's link has no
+  // name, and Firefox names a download by its link alone, so the extension names it; "<mod name>-<file id>"
+  // was not recognised by mod managers such as Amethyst (Firefox report E-19dstk5, 2026-12-13). '' when the
+  // mod id or the upload time is unknown. The upload time is the API's date, in seconds.
+  function nexusArchiveBase({ name = '', modId = '', version = '', date = '' } = {}) {
+    const label = String(name || '').replace(/\s+/g, ' ').trim();
+    const mod = String(modId ?? '').trim();
+    let time = Number(date);
+    if (time > 1e12) time = Math.floor(time / 1000);
+    if (!label || !/^\d{1,12}$/.test(mod) || !Number.isSafeInteger(time) || time <= 0) return '';
+    const ver = String(version || '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+    return [label.slice(0, 120), mod, ver, String(time)].filter(Boolean).join('-');
+  }
+
   const RATE_LIMIT_BASE_SECONDS = 30;
   const RATE_LIMIT_MAX_SECONDS = 10 * 60;
   const RATE_LIMIT_MAX_STRIKES = 6;
@@ -1671,6 +1686,7 @@
     ARCHIVE_FILE_EXTENSIONS,
     DOWNLOAD_FILE_EXTENSIONS,
     downloadNameFromUrl,
+    nexusArchiveBase,
     RATE_LIMIT_MAX_SECONDS,
     RATE_LIMIT_MAX_STRIKES,
     parseRetryAfterSeconds,

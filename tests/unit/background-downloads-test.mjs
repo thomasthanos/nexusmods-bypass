@@ -333,6 +333,32 @@ async function jdownloaderModeHandsLinksOver() {
   assert.equal(down.job.status, 'error');
   assert.equal(down.job.lastError, 'jdownloader_unreachable');
   assert.equal(down.job.completed, 0);
+
+  // Issue #56: JDownloader answers without CORS headers, so without the optional host permission the browser
+  // hid an answer to a link it had accepted. Nothing is sent then: the page that asks for it opens instead,
+  // and the run stops on the same file.
+  const savedPermissions = global.chrome.permissions;
+  const savedCreate = global.chrome.tabs.create;
+  const opened = [];
+  global.chrome.permissions = { contains: (query, callback) => {
+    assert.deepEqual(query, { origins: ['http://127.0.0.1:9666/*'] });
+    callback(false);
+  } };
+  global.chrome.tabs.create = (properties, callback) => { opened.push(properties); callback?.({ id: 99 }); };
+  try {
+    const denied = await run('testjob-jd-permission', () => ({ ok: true, status: 200 }));
+    assert.equal(denied.posts.length, 0, 'nothing reaches JDownloader without the permission');
+    assert.equal(denied.browserStarts.length, 0);
+    assert.equal(denied.job.status, 'error');
+    assert.equal(denied.job.lastError, 'jdownloader_permission');
+    assert.equal(denied.job.index, 0, 'Start picks up the same file once it is allowed');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(opened.length, 1, 'the page that asks for it opens');
+    assert.match(opened[0].url, /onboarding\/jdownloader\.html$/);
+  } finally {
+    global.chrome.permissions = savedPermissions;
+    global.chrome.tabs.create = savedCreate;
+  }
 }
 
 // A file the browser refuses to start is one failed item, not a dead queue.
@@ -2092,10 +2118,10 @@ async function newerNexusFilesKeepTheirOwnName() {
     }
     return suggested;
   };
-  const single = (folder) => {
+  const single = (folder, extra = {}) => {
     context.__recentDownloadStarts.clear();
     return H.DOWNLOAD_START({ url: uuid, folder, filename: 'Animation Queue Fix-798212', fallbackExtension: '.zip', fileId: '798212',
-      gameId: '1704', modName: 'Animation Queue Fix', version: '1.0.2' },
+      gameId: '1704', modName: 'Animation Queue Fix', version: '1.0.2', ...extra },
     { url: 'https://www.nexusmods.com/skyrimspecialedition/mods/82395?tab=files&file_id=798212', tab: { id: 3 } });
   };
   const metas = () => started.filter((options) => options.filename?.endsWith('.meta'));
@@ -2188,6 +2214,32 @@ async function newerNexusFilesKeepTheirOwnName() {
     assert.equal(collectionInFirefox.folder, 'Collection (Rev 54)', 'the job knows where its .meta goes');
     await context.startNdcDownload({ id: 'job-uuid', folder: '' }, { fileId: '798212', name: 'Wabbajack file' }, uuid);
     assert.equal(started.at(-1).filename, 'd6879c21-5ebd-4d6f-b8cc-7756784d7d65.zip', 'with no mod name, the uuid keeps its place');
+
+    // Firefox report E-19dstk5 (2026-12-13): "<mod name>-<file id>" was not recognised by Amethyst, while an
+    // older file's own name, "<file name>-<mod id>-<version>-<upload time>", was. With the API's details the
+    // file gets that name; without them, the name above.
+    assert.equal(N.nexusArchiveBase({ name: 'Bruma Adventurer\'s Start Addon', modId: 145599, version: '1.0.0', date: 1743990939 }),
+      'Bruma Adventurer\'s Start Addon-145599-1-0-0-1743990939', 'the classic name, as an older file\'s link has it');
+    assert.equal(N.nexusArchiveBase({ name: 'Main', modId: '1', version: 'v2.0 beta', date: 1743990939000 }), 'Main-1-v2-0-beta-1743990939',
+      'a version is dashed, and a time in milliseconds read as seconds');
+    assert.equal(N.nexusArchiveBase({ name: 'Main', modId: '1', date: 1743990939 }), 'Main-1-1743990939');
+    for (const missing of [{ modId: '1', date: 1 }, { name: 'Main', date: 1 }, { name: 'Main', modId: '1' }, { name: 'Main', modId: 'x', date: 1 }]) {
+      assert.equal(N.nexusArchiveBase(missing), '', `not without name, mod id and time: ${JSON.stringify(missing)}`);
+    }
+    firstBytes = [0x50, 0x4b, 0x03, 0x04];
+    await single('', { archiveBase: 'Kaidan Revoiced - Community Expansion (KRCE)-135345-2-0-0-1751561820' });
+    assert.equal(started.at(-1).filename, 'Kaidan Revoiced - Community Expansion (KRCE)-135345-2-0-0-1751561820.zip',
+      'a single file in Firefox gets Nexus\'s classic name, with its real extension');
+    await context.startNdcDownload({ id: 'job-uuid', folder: collectionFolder },
+      { ...item, modId: '82395', version: '1.0.2', date: 1751561820 }, uuid);
+    assert.equal(started.at(-1).filename, 'Collection (Rev 54)/Animation Queue Fix-82395-1-0-2-1751561820.zip', 'and so does a collection file');
+
+    const urlEncodedArchive = 'void_Audi_RSQ%2027523%201.0.3%202026-08-12T12-51Z%20FKtYKraZp.zip';
+    context.fetch = async () => ({ ok: true, status: 200, headers: { get: (key) => key === 'Content-Disposition'
+      ? `attachment; filename="fallback.zip"; filename*=UTF-8''${urlEncodedArchive}` : '' } });
+    await context.startNdcDownload({ id: 'job-uuid', folder: collectionFolder }, item, uuid);
+    assert.equal(started.at(-1).filename, `Collection (Rev 54)/${decodeURIComponent(urlEncodedArchive)}`,
+      'Firefox keeps the published name even when the download URL contains only a UUID');
 
     // A first chunk shorter than the signature is read on until there are enough bytes.
     const chunks = [[0x37, 0x7a], [0xbc, 0xaf, 0x27], [0x1c, 0x00]];

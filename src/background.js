@@ -250,7 +250,7 @@ async function mutateHistory(payload, mutate) {
 
 const STORAGE_HANDLERS = {
   AUTO_REPORT_PROMPT_CLAIM: claimAutoReportPrompt,
-  async SETTINGS_PATCH(payload) {
+  async SETTINGS_PATCH(payload, sender) {
     const patch = payload?.patch;
     if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('invalid-settings-patch');
     const keys = Object.keys(patch);
@@ -279,6 +279,10 @@ const STORAGE_HANDLERS = {
         next.PrivateDiagnostics = false;
       }
       await storageSetLocal(NXTK.SETTINGS_KEY, next);
+      // Turned on: ask for the one permission it needs now, while the person is looking (issue #56).
+      if (normalized.JDownloaderEnabled === true && base.JDownloaderEnabled !== true) {
+        offerJDownloaderAccess(sender).catch(() => undefined);
+      }
       if (!next.AutoErrorReports || (base.AutoReportDiagnostics && !next.AutoReportDiagnostics)) {
         await Promise.all([autoReports.stop(), privateDiagnostics.stop()]);
       } else if (base.PrivateDiagnostics !== next.PrivateDiagnostics) {
@@ -541,16 +545,33 @@ const ARCHIVE_SIGNATURES = Object.freeze([
 const ARCHIVE_SIGNATURE_BYTES = Math.max(...ARCHIVE_SIGNATURES.map(({ bytes }) => bytes.length));
 const ARCHIVE_SNIFF_TIMEOUT_MS = 15000;
 
-// The extension of the archive a link serves, '' when it cannot tell. Only the first part of the answer
-// is read; the rest is never fetched. The CDN lets any origin read a file (Access-Control-Allow-Origin: *)
-// but not its Content-Disposition, which only a host permission would show (checked on 2026-11-03), and
-// such a read must carry no cookies, which a signed link does not need.
-async function sniffArchiveExtension(url) {
+function archiveNameFromDisposition(header) {
+  const disposition = String(header || '');
+  const valid = (name) => name && !/[\\/]/.test(name) && /\.(?:zip|7z|rar)$/i.test(name.trim());
+  const encoded = /;\s*filename\*\s*=\s*UTF-8'[^']*'([^;\s]+)/i.exec(disposition)?.[1];
+  if (encoded) {
+    try {
+      const name = decodeURIComponent(encoded);
+      if (valid(name)) return name.trim();
+    } catch (_) { }
+  }
+  const plain = /;\s*filename\s*=\s*(?:"([^"]*)"|([^;]*))/i.exec(disposition);
+  const name = plain?.[1] ?? plain?.[2];
+  return valid(name) ? name.trim() : '';
+}
+
+// Prefer the archive's published name when Nexus exposes it. Otherwise read only enough bytes
+// to identify the format and attach the right extension to the name from file metadata.
+async function sniffArchiveName(url, base) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ARCHIVE_SNIFF_TIMEOUT_MS);
   try {
     const response = await fetch(url, { method: 'GET', credentials: 'omit', cache: 'no-store', signal: controller.signal });
-    if (!response?.ok || !response.body?.getReader) return '';
+    if (!response?.ok) return '';
+    if (DOCUMENT_MIME_PATTERN.test(response.headers?.get?.('Content-Type') || '')) return '';
+    const name = archiveNameFromDisposition(response.headers?.get?.('Content-Disposition'));
+    if (name) return name;
+    if (!base || !response.body?.getReader) return '';
     // The first chunk can be shorter than a signature: read until there are enough bytes, or the file ends.
     const reader = response.body.getReader();
     const head = [];
@@ -562,7 +583,8 @@ async function sniffArchiveExtension(url) {
         head.push(byte);
       }
     }
-    return ARCHIVE_SIGNATURES.find(({ bytes }) => bytes.every((byte, index) => head[index] === byte))?.extension || '';
+    const extension = ARCHIVE_SIGNATURES.find(({ bytes }) => bytes.every((byte, index) => head[index] === byte))?.extension;
+    return extension ? `${base}.${extension}` : '';
   } catch (_) {
     return '';
   } finally {
@@ -575,17 +597,19 @@ async function sniffArchiveExtension(url) {
 // link, with no extension, so it could neither be opened nor told from the others. There the extension
 // names it as 3.3.7 did, "<mod name>-<file id>" (which Import recognizes), now with the extension its first
 // bytes show rather than ".zip" for every file. A file it cannot tell keeps Firefox's name, as before.
-async function namedDownloadPlan(url, folder, { writeMo2Meta = false, modName = '', fileId = '' } = {}) {
+// archiveBase: Nexus's classic name for the file (NXTK.nexusArchiveBase), when its details are known.
+async function namedDownloadPlan(url, folder, { writeMo2Meta = false, modName = '', fileId = '', archiveBase = '' } = {}) {
   const plan = downloadPlan(url, folder, { writeMo2Meta });
   if (plan.name || chrome.downloads?.onDeterminingFilename?.addListener) return plan;
   const mod = String(modName || '').trim();
   const file = String(fileId ?? '').trim();
-  let base = mod && /^\d{1,12}$/.test(file) ? `${mod}-${file}` : '';
+  const nexusName = String(archiveBase || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  let base = nexusName || (mod && /^\d{1,12}$/.test(file) ? `${mod}-${file}` : '');
   if (!base) {
     try { base = decodeURIComponent(new URL(url).pathname.split('/').pop() || ''); } catch (_) { }
   }
-  const extension = base ? await sniffArchiveExtension(url) : '';
-  return extension ? downloadPlan(url, folder, { writeMo2Meta, givenName: `${base}.${extension}` }) : plan;
+  const name = await sniffArchiveName(url, base);
+  return name ? downloadPlan(url, folder, { writeMo2Meta, givenName: name }) : plan;
 }
 
 // The extension's downloads whose names are not settled yet, by the link they were asked from: a file the
@@ -639,8 +663,48 @@ const JDOWNLOADER_ENDPOINT = 'http://127.0.0.1:9666/flashgot';
 // FlashGot identifies approved senders by source host. This app identifier is never fetched.
 const JDOWNLOADER_SOURCE = 'https://nexusmods-bypass.invalid/';
 const JDOWNLOADER_TIMEOUT_MS = 60 * 1000;
+// JDownloader answers without CORS headers. Without a host permission for it the browser hid every answer,
+// so a link JDownloader had accepted read as jdownloader_unreachable, a retry sent it again, and a collection
+// stopped at its first file (issue #56; Chromium, checked against a FlashGot stand-in). no-cors is no way
+// out: Chromium does not send a no-cors request to a local address at all. The permission is optional and
+// asked for on onboarding/jdownloader.html, since only a click on an extension page can grant it.
+const JDOWNLOADER_ORIGINS = ['http://127.0.0.1:9666/*'];
+const JDOWNLOADER_ACCESS_PAGE = 'onboarding/jdownloader.html';
+const JDOWNLOADER_ACCESS_REOPEN_MS = 60 * 1000;
+let jdownloaderAccessOpenedAt = 0;
 
-async function sendToJDownloader({ url, name = '', packageName = '', autostart = true }) {
+function hasJDownloaderAccess() {
+  return new Promise((resolve) => {
+    try {
+      chrome.permissions.contains({ origins: JDOWNLOADER_ORIGINS }, (granted) => {
+        void getRuntimeError();
+        resolve(granted === true);
+      });
+    } catch (_) {
+      resolve(false);
+    }
+  });
+}
+
+// Opens the page that asks for the permission, beside the tab that needs it, at most once a minute.
+async function offerJDownloaderAccess(sender = null, now = Date.now()) {
+  if (await hasJDownloaderAccess()) return false;
+  if (now - jdownloaderAccessOpenedAt < JDOWNLOADER_ACCESS_REOPEN_MS) return false;
+  jdownloaderAccessOpenedAt = now;
+  await openTabBeside(chrome.runtime.getURL(JDOWNLOADER_ACCESS_PAGE), sender).catch((error) => {
+    recordBackgroundError('JDownloader access page', error.message);
+  });
+  return true;
+}
+
+async function sendToJDownloader({ url, name = '', packageName = '', autostart = true, opener = null }) {
+  // Nothing is sent before the permission is there: sent without it, JDownloader adds the link and the
+  // extension cannot tell, so every try added it again.
+  if (!await hasJDownloaderAccess()) {
+    // The page opens beside the tab; the answer does not wait for it.
+    offerJDownloaderAccess(opener).catch(() => undefined);
+    throw new Error('jdownloader_permission');
+  }
   const fields = {
     urls: String(url),
     descriptions: String(name || 'NexusMods Bypass').replace(/[\r\n]+/g, ' ').slice(0, 300),
@@ -848,12 +912,14 @@ const DOWNLOAD_HANDLERS = {
           url: verdict.url,
           name: payload?.modName || urlName,
           packageName: payload?.modName,
-          autostart: settings.JDownloaderAutostart !== false
+          autostart: settings.JDownloaderAutostart !== false,
+          opener: sender
         });
         return { downloadId: null, jdownloader: true, filename: urlName };
       }
       const plan = await namedDownloadPlan(verdict.url, payload?.folder, {
-        writeMo2Meta: settings?.WriteMo2Meta === true, modName: payload?.modName, fileId: payload?.fileId
+        writeMo2Meta: settings?.WriteMo2Meta === true, modName: payload?.modName, fileId: payload?.fileId,
+        archiveBase: typeof payload?.archiveBase === 'string' ? payload.archiveBase : ''
       });
       let metaSaved = () => {};
       const downloadId = await startPlannedDownload(plan, (id) => {
@@ -1422,6 +1488,7 @@ async function resolveNdcBrowserUrl(item, timeoutMs) {
   if (direct) return { ok: true, url: direct };
 
   const routeDetails = [];
+  let connectionFailure = '';
   // The generator can also answer with a Nexus address that is neither a page the queue knows nor named
   // like a file (3.3.6 and 4.0.0 queue reports: "a usable link was in it (Nexus page)"). A single
   // download hands such a link to the browser, which follows it; the queue never asked it. It is asked
@@ -1431,6 +1498,7 @@ async function resolveNdcBrowserUrl(item, timeoutMs) {
     const sentOn = (answer) => (answer.url && answer.url !== found.url ? `; sent on to ${DOWNLOAD_PARSER.linkKind(answer.url)}` : '');
     if (response.status === 0) {
       routeDetails.push(connectionFailureDetail('generator link', response));
+      connectionFailure = connectionFailureCode(response);
       // Issue #41: the browser refuses a request with cookies that is sent on to a host the extension has
       // no permission for and that lets any origin read it (Access-Control-Allow-Origin: *, as the CDN
       // does): it fails as if nothing answered (checked in Chromium on 2026-11-03). The link is signed, as
@@ -1441,15 +1509,18 @@ async function resolveNdcBrowserUrl(item, timeoutMs) {
         const bareOutage = ndcOutageFailure(bare, 'generator link without cookies');
         if (bareOutage) return bareOutage;
         if (bare.fileUrl) return { ok: true, url: bare.fileUrl };
+        if (bare.status === 429) return ndcResolveFailure('rate_limited', bare);
+        if (classifyNexusResponse(bare, bare.text)?.code === 'cloudflare') return ndcResolveFailure('cloudflare', bare);
+        connectionFailure = bare.status === 0 ? connectionFailureCode(bare) : '';
         routeDetails.push(bare.status === 0
-          ? connectionFailureDetail('generator link without cookies', bare)
+          ? connectionFailureDetail('generator link retry', bare)
           : `generator link without cookies HTTP ${bare.status}${bare.text ? `: ${DOWNLOAD_PARSER.explainMissingLink(bare.text, { ...options, contentType: bare.contentType })}` : ''}${sentOn(bare)}`);
         // 4.0.2 reports (Chrome, Opera, Edge): refused with cookies, while without them the same address
         // answers with a page. So it is reachable, and it is the cookies' request that is sent on to the
         // file server and refused. The browser's own download sends the cookies, follows the address and
         // is not bound by that rule, as a single download does; verifyTransferSize then catches a page
         // saved in place of the file.
-        const handed = bare.status > 0 ? ndcBrowserFileUrl(found.url, { served: true }) : '';
+        const handed = bare.ok ? ndcBrowserFileUrl(found.url, { served: true }) : '';
         if (handed) return { ok: true, url: handed };
       }
     } else {
@@ -1475,11 +1546,12 @@ async function resolveNdcBrowserUrl(item, timeoutMs) {
   for (let step = 0; step < 2 && route && !visited.has(route.url); step += 1) {
     visited.add(route.url);
     const response = await fetchNdcResponse(route.url, { method: 'GET', credentials: 'include' }, timeoutMs, { probeDownload: true });
-    routeDetails.push(`route HTTP ${response.status}: ${DOWNLOAD_PARSER.explainMissingLink(response.text, { ...options, contentType: response.contentType })}`);
     if (response.status === 0) {
       routeDetails.push(connectionFailureDetail('route', response));
+      if (!connectionFailure || connectionFailureCode(response) === 'timeout') connectionFailure = connectionFailureCode(response);
       break;
     }
+    routeDetails.push(`route HTTP ${response.status}: ${DOWNLOAD_PARSER.explainMissingLink(response.text, { ...options, contentType: response.contentType })}`);
     const issue = classifyNexusResponse(response, response.text);
     if (issue) return ndcResolveFailure(issue.code, response);
     const routeOutage = ndcOutageFailure(response, 'route');
@@ -1500,7 +1572,7 @@ async function resolveNdcBrowserUrl(item, timeoutMs) {
   const settings = await storageGetLocal(NXTK.SETTINGS_KEY, null);
   return {
     ok: false,
-    code: 'no_download_url',
+    code: connectionFailure || 'no_download_url',
     detail: [
       `generator HTTP ${generated.status}: ${shape(generated)}`,
       `page HTTP ${page.status}: ${shape(page)}`,
@@ -1516,7 +1588,8 @@ async function ndcDownloadPlan(job, url, item = null) {
   const settings = await storageGetLocal(NXTK.SETTINGS_KEY, null);
   const writeMo2Meta = settings?.WriteMo2Meta === true;
   return item
-    ? namedDownloadPlan(url, job.folder, { writeMo2Meta, modName: item.modName, fileId: item.fileId })
+    ? namedDownloadPlan(url, job.folder, { writeMo2Meta, modName: item.modName, fileId: item.fileId,
+      archiveBase: NXTK.nexusArchiveBase({ name: item.name, modId: item.modId, version: item.version, date: item.date }) })
     : downloadPlan(url, job.folder, { writeMo2Meta });
 }
 
@@ -1705,8 +1778,7 @@ function hasJDownloaderHandoff(index) {
     && current.index === index && current.jdHandoffIndex === index;
 }
 
-async function stopUnconfirmedJDownloaderHandoff(job, item, detail) {
-  const code = 'jdownloader_unreachable';
+async function stopUnconfirmedJDownloaderHandoff(job, item, detail, code = 'jdownloader_unreachable') {
   const failed = await mutateNdcJobIf(job.id, hasJDownloaderHandoff(job.index), (current) => {
     delete current.jdHandoffIndex;
     recordJobFailure(current, { fileId: item.fileId, code });
@@ -1974,10 +2046,13 @@ async function advanceNdcJob(jobId) {
           url: resolved.url,
           name: item.name,
           packageName: job.jdPackage || job.label || item.modName,
-          autostart: job.jdAutostart !== false
+          autostart: job.jdAutostart !== false,
+          opener: { tab: { id: job.tabId } }
         });
       } catch (cause) {
-        await stopUnconfirmedJDownloaderHandoff(job, item, cause?.cause?.message || cause?.message);
+        // Without the permission nothing was sent, so the run stops for it and Start picks up the same file.
+        const code = cause?.message === 'jdownloader_permission' ? 'jdownloader_permission' : 'jdownloader_unreachable';
+        await stopUnconfirmedJDownloaderHandoff(job, item, cause?.cause?.message || cause?.message, code);
         return null;
       }
       const handed = await mutateNdcJobIf(
@@ -3728,7 +3803,7 @@ const TRUSTED_SENDER_URL = /^https:\/\/(?:[\w-]+\.)*nexusmods\.com\//i;
 // Answers, not faults: pausing or stopping when no queue is running is a normal
 // thing for a reader to do and must not fill the error log.
 // Answers the caller handles itself, not faults: nothing to act on, or a limit the user has reached.
-const EXPECTED_HANDLER_OUTCOMES = new Set(['job-not-found', 'history-too-large', 'previous_download_not_retired', 'jdownloader_unreachable']);
+const EXPECTED_HANDLER_OUTCOMES = new Set(['job-not-found', 'history-too-large', 'previous_download_not_retired', 'jdownloader_unreachable', 'jdownloader_permission']);
 
 function isTrustedSender(sender) {
   if (!sender || sender.id !== chrome.runtime.id) return false;

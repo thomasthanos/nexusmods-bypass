@@ -2391,5 +2391,26 @@
   },
   "errJdownloaderUnreachableFix": {
     "message": "Check the LinkGrabber and Downloads lists in JDownloader before retrying. Start JDownloader, enable its External Interface, and approve NexusMods Bypass when prompted."
+  },
+  "jdAccessTitle": {
+    "message": "NexusMods Bypass に JDownloader への接続を許可"
+  },
+  "jdAccessText": {
+    "message": "JDownloader にリンクを送るには、このコンピューター上の JDownloader（127.0.0.1、ポート 9666）に接続する許可が必要です。この許可で、コンピューターやネットワーク上の他のものには接続できません。"
+  },
+  "jdAccessButton": {
+    "message": "JDownloader へのアクセスを許可"
+  },
+  "jdAccessGranted": {
+    "message": "完了しました。リンクは JDownloader に送られます。このタブを閉じて、もう一度ダウンロードを始めてください。"
+  },
+  "jdAccessDenied": {
+    "message": "許可されていません。許可するか「Send browser downloads to JDownloader」をオフにするまで、リンクは JDownloader に送られません。"
+  },
+  "errJdownloaderPermissionMsg": {
+    "message": "JDownloader にリンクを送るには NexusMods Bypass への許可が必要です。何も送られていません。"
+  },
+  "errJdownloaderPermissionFix": {
+    "message": "開いたページで「許可」を選び、もう一度お試しください。または設定で「Send browser downloads to JDownloader」をオフにしてください。"
   }
 }

@@ -1451,6 +1451,9 @@ window.NexusExt = window.NexusExt || {};
 
   // { started } and, when it did not, the worker's answer: diagnostics #24 said only that the browser did
   // not start the file, since that answer went to the console alone.
+  const IS_FIREFOX = typeof navigator !== 'undefined' && /\bFirefox\//.test(String(navigator.userAgent || ''));
+  const CLOSED_CHANNEL = /message channel closed|message port closed|receiving end does not exist|could not establish connection/i;
+
   async function startManagedFileDownload(url, fileId, isCurrentPage = () => true) {
     try {
       const settings = await NexusExt.Storage.getSettings();
@@ -1464,7 +1467,19 @@ window.NexusExt = window.NexusExt || {};
         if (!isCurrentPage()) return { started: false, reason: 'page changed' };
         version = fileVersionOf(fileId);
       }
-      const reply = await NexusExt.Storage.sendDownloadCommand('DOWNLOAD_START', {
+      // Firefox names a download by its link alone, and a newer file's link has no name: the worker then names
+      // it. Nexus's classic name, from the API's entry for the file, is what mod managers recognise (Firefox
+      // report E-19dstk5: "<mod name>-<file id>" was not recognised by Amethyst).
+      let archiveBase = '';
+      if (IS_FIREFOX && !NXTK.downloadNameFromUrl(url) && !settings.JDownloaderEnabled) {
+        if (!apiFileEntry(fileId)) {
+          await loadApiFileList().catch((cause) => Logger.warn('Could not read the mod\'s file list:', cause));
+          if (!isCurrentPage()) return { started: false, reason: 'page changed' };
+        }
+        const entry = apiFileEntry(fileId);
+        archiveBase = NXTK.nexusArchiveBase({ name: entry?.name, modId: currentModId(), version: entry?.version, date: entry?.date });
+      }
+      const command = {
         url,
         // The worker names the file as its link does, or leaves the name to the browser (downloadPlan).
         folder: settings.DownloadFolder ?? '',
@@ -1473,8 +1488,20 @@ window.NexusExt = window.NexusExt || {};
         gameId: String(getGameId() || ''),
         // Labels for the Mod Organizer 2 .meta (WriteMo2Meta); the worker takes game and mod from this page.
         modName: currentModName(),
-        version
-      });
+        version,
+        archiveBase
+      };
+      let reply = await NexusExt.Storage.sendDownloadCommand('DOWNLOAD_START', command);
+      // Diagnostics #24 (4.1.4, Chrome): "the message channel closed before a response was received". The
+      // worker went away while it answered, so whether it started the file is unknown. Asked once more, it
+      // finds a transfer it did start (recent starts, then the browser's own list) and does not start a second.
+      if (!reply?.ok && CLOSED_CHANNEL.test(String(reply?.error || '')) && isCurrentPage()) {
+        // JDownloader's queue is outside the browser's download history. A lost reply leaves
+        // its handoff unconfirmed, so automatically sending it again could add a duplicate.
+        if (settings.JDownloaderEnabled) return { started: false, reason: 'jdownloader_unreachable' };
+        Logger.info(`The worker did not answer for file ${fileId}; asking again.`);
+        reply = await NexusExt.Storage.sendDownloadCommand('DOWNLOAD_START', command);
+      }
       if (reply?.ok && reply.value?.duplicate) Logger.info(`File ${fileId} is already downloading; not starting a second copy.`);
       if (reply?.ok) return { started: true, jdownloader: reply.value?.jdownloader === true };
       if (reply?.error) Logger.warn('Managed download failed:', reply.error);
@@ -1952,8 +1979,8 @@ window.NexusExt = window.NexusExt || {};
       const managed = await startManagedFileDownload(finalUrl, fileId, isCurrentPage);
       if (!managed.started) {
         if (!isCurrentPage()) return false;
-        const jdFailure = managed.reason === 'jdownloader_unreachable';
-        handleError(button, Errors.create(jdFailure ? 'jdownloader_unreachable' : 'request_failed', {
+        const jdFailure = ['jdownloader_unreachable', 'jdownloader_permission'].includes(managed.reason);
+        handleError(button, Errors.create(jdFailure ? managed.reason : 'request_failed', {
           context: jdFailure ? 'Sending link to JDownloader' : 'Starting browser download',
           technicalMessage: jdFailure ? '' : `chrome.downloads did not start the resolved file | worker: ${managed.reason}`
         }), { onRetry: () => runDownload(options) });
@@ -3717,12 +3744,17 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
 
   // The version Nexus lists for a file, for the same .meta: the API's file list, else the classic files
   // tab header; '' when neither says.
+  // This mod's API entry for a file, while the list loaded is this page's.
+  function apiFileEntry(fileId) {
+    const id = toFileId(fileId);
+    if (!id || apiFileList.key !== `${getGameDomainFromUrl()}:${currentModId()}`) return null;
+    return apiFileList.files.find((file) => toFileId(file?.fileId) === id) || null;
+  }
+
   function fileVersionOf(fileId) {
     const id = toFileId(fileId);
     if (!id) return '';
-    const listed = apiFileList.key === `${getGameDomainFromUrl()}:${currentModId()}`
-      ? apiFileList.files.find((file) => toFileId(file?.fileId) === id)?.version
-      : '';
+    const listed = apiFileEntry(id)?.version || '';
     const header = document.querySelector(`.file-expander-header[data-id="${id}"]`)?.dataset?.version;
     return String(listed || header || '').trim().slice(0, 40);
   }

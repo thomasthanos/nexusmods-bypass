@@ -1530,8 +1530,9 @@ async function apiFileMetadataNavigationTests() {
       ${extractFunction(nnw, 'loadApiFileList')}
       async ${extractFunction(nnw, 'fetchApiFileList')}
       ${extractFunction(nnw, 'apiFileIdForHeader')}
+      ${extractFunction(nnw, 'apiFileEntry')}
       ${extractFunction(nnw, 'fileVersionOf')}
-      return { loadApiFileList, apiFileIdForHeader, fileVersionOf };
+      return { loadApiFileList, apiFileIdForHeader, fileVersionOf, apiFileEntry };
     `)(() => api, () => true, () => route.modId, () => route.domain,
       async () => route.gameId, () => route.gameId, () => { applied++; }, String,
       { querySelector: () => null });

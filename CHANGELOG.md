@@ -41,6 +41,12 @@ commits remain grouped by date with links to the corresponding changes. Pre-spli
 
 ## Unreleased
 
+- **JDownloader works again ([#56](https://github.com/thomasthanos/nexusmods-bypass/issues/56)).** JDownloader answers without the headers a browser needs before an extension may read the answer. So even when JDownloader had accepted a link, the extension said it could not reach JDownloader, a retry sent the same link again, and a collection stopped at its first file. JDownloader now needs one optional permission, to reach `127.0.0.1:9666` on your own computer. A page with an **Allow** button opens when you turn the option on, or on the first download if it is already on. Nothing is sent until you allow it. Then the extension can see that JDownloader took the link.
+- **Collection download timeouts keep their cause (diagnostics #7).** When requests for a generated download link time out or receive no response, the queue waits on the affected file and retries it. The diagnostic keeps the connection failure instead of reporting a missing link.
+- **Nexus file names in Firefox (#60).** When the download address contains only an ID, Firefox uses the server's filename if Nexus exposes it. Otherwise the extension builds the archive name from the file's Nexus metadata and detects its format from the first bytes. This applies to individual files and collections.
+- **Development dependencies:** Updated minimatch, css-what and Wrangler, including the WebSocket dependency of Wrangler's local runtime.
+- **Browser downloads recover from a closed extension message channel (diagnostics #24).** The page asks the background once more, and the extension checks the browser's download list for a transfer that already started. An unconfirmed JDownloader handoff stays available for inspection in JDownloader.
+
 <a id="release-4-1-4"></a>
 
 ## 4.1.4 — 2026-11-28
