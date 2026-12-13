@@ -1405,6 +1405,7 @@ for (const [width, height] of [[1280, 800], [1366, 768], [360, 800]]) {
       await expect(modal.locator('.nxtk-settings-nav')).toBeVisible({ visible: width / zoom >= 760 });
       await expect(modal.locator('#nxtk-settings-category')).toBeVisible({ visible: width / zoom < 760 });
       await page.screenshot({ path: path.join(shotDir, `settings-basics-${width}x${height}-${zoom}.png`) });
+      const settingsCount = await modal.locator('[data-setting]').count();
       let reached = 0;
       for (const name of ['basics', 'downloads', 'collections', 'appearance', 'diagnostics', 'advanced']) {
         await settingsCategory(modal, name);
@@ -1428,11 +1429,12 @@ for (const [width, height] of [[1280, 800], [1366, 768], [360, 800]]) {
         const footerAfter = await modal.locator('.nxtk-modal-footer').boundingBox();
         expect(Math.abs(footerAfter.y - footer.y), 'footer does not move with the content').toBeLessThanOrEqual(1);
         if (name === 'downloads') {
+          await expect(panel.locator('[data-settings-details="browser"] [data-setting="BrowserQueuePauseSeconds"]')).toBeVisible();
           await modal.locator('.nxtk-modal-scroll').evaluate((el) => { el.scrollTop = 0; });
           await page.screenshot({ path: path.join(shotDir, `settings-downloads-${width}x${height}-${zoom}.png`) });
         }
       }
-      expect(reached, 'all settings remain reachable').toBe(27);
+      expect(reached, 'all settings remain reachable').toBe(settingsCount);
       await assertFits(page, '#nxtk-settings-modal .nxtk-modal-footer', 'footer stays reachable');
       await page.close();
     });
