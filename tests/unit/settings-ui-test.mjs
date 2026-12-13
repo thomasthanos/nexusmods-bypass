@@ -716,7 +716,7 @@ async function settingsRegressionTests() {
     await w.NexusExt.UIKit.settings.open();
     const groups = {
       basics: ['AutoStartDownload', 'SkipRequirements', 'ShowAlertsOnError'],
-      downloads: ['HandleArchivedFiles', 'JDownloaderEnabled', 'JDownloaderAutostart', 'DownloadFolder', 'UseCollectionFolder', 'WriteMo2Meta', 'AutoCloseTab', 'CheckVortexOpens', 'CloseTabDelay', 'NDC_downloadSpeed', 'NDC_pauseBetweenDownload'],
+      downloads: ['HandleArchivedFiles', 'JDownloaderEnabled', 'JDownloaderAutostart', 'DownloadFolder', 'UseCollectionFolder', 'BrowserQueuePauseSeconds', 'WriteMo2Meta', 'AutoCloseTab', 'CheckVortexOpens', 'CloseTabDelay', 'NDC_downloadSpeed', 'NDC_pauseBetweenDownload'],
       collections: ['WabbajackImport', 'HideDownloadPopup', 'NDC_smallestFirst', 'FollowUpdatePolicy', 'ShowModActions'],
       appearance: ['HidePremiumUpsells', 'ExpandRequirements', 'ForceEnglish'],
       diagnostics: ['AutoErrorReports', 'PrivateDiagnostics'],
@@ -728,11 +728,16 @@ async function settingsRegressionTests() {
       assert.deepEqual([...section.querySelectorAll('[data-setting]')].map((el) => el.dataset.setting), keys);
     }
     assert.equal(find('[data-settings-group="advanced"]').hidden, true);
-    assert.equal(modal().querySelectorAll('[data-setting]').length, 27, 'all settings appear exactly once');
-    assert.equal(new Set([...modal().querySelectorAll('[data-setting]')].map((el) => el.dataset.setting)).size, 27);
+    const shownKeys = [...modal().querySelectorAll('[data-setting]')].map((el) => el.dataset.setting);
+    assert.deepEqual(shownKeys.sort(), Object.values(groups).flat().sort(), 'all settings appear exactly once');
     for (const input of modal().querySelectorAll('[data-setting]')) {
       assert.ok(input.labels?.length || input.getAttribute('aria-labelledby'), `${input.dataset.setting} has an accessible label`);
     }
+    const browserQueuePause = find('[data-settings-details="browser"] [data-setting="BrowserQueuePauseSeconds"]');
+    assert.equal(browserQueuePause.value, '0', 'browser queue pacing starts off');
+    change('BrowserQueuePauseSeconds', '45');
+    await tick();
+    assert.equal(store.nxtk_settings.BrowserQueuePauseSeconds, 45, 'the browser queue pause saves in seconds');
 
     // Reporting belongs in Privacy & reports, leaving only reset and Done in the footer.
     const idea = find('[data-settings-group="diagnostics"] [data-suggest-idea]');
