@@ -83,7 +83,7 @@ The `downloads.ui` permission (Chrome and Edge only; Firefox builds omit it) let
 
 ## Optional JDownloader permission
 
-Only if you turn on **Send browser downloads to JDownloader**, the extension asks for one optional permission: to reach `http://127.0.0.1:9666`, JDownloader's External Interface on your own computer. It opens a page with an **Allow** button, and the browser asks you to confirm. The permission is used only to hand JDownloader a file's download link and name, and to read whether JDownloader accepted it. Nothing is sent anywhere else, and no other address on your computer or network is reachable with it. You can remove it at any time in the browser's extension settings; links are then not sent until you allow it again or turn the option off.
+Only if you turn on **Send browser downloads to JDownloader**, the extension opens a page with an **Allow** button and the browser asks you to confirm. Chromium grants access to `http://127.0.0.1:9666`; Firefox grants access to `http://127.0.0.1` because its host permissions cannot specify a port. In both browsers, the extension uses this permission solely to send file links and names to JDownloader's External Interface on port `9666` and read its acknowledgement. You can remove the permission in the browser's extension settings at any time.
 
 ## Scripting permission
 

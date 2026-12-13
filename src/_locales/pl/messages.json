@@ -2648,7 +2648,7 @@
     "message": "Zezwól NexusMods Bypass na łączenie z JDownloaderem"
   },
   "jdAccessText": {
-    "message": "Aby wysyłać linki do JDownloadera, rozszerzenie potrzebuje Twojej zgody na łączenie się z nim na tym komputerze (127.0.0.1, port 9666). Nic innego na Twoim komputerze ani w sieci nie jest dzięki niej dostępne."
+    "message": "Aby wysyłać linki do JDownloadera, rozszerzenie potrzebuje Twojej zgody na łączenie się z nim na tym komputerze (127.0.0.1, port 9666)."
   },
   "jdAccessButton": {
     "message": "Zezwól na dostęp do JDownloadera"

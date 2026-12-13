@@ -2480,7 +2480,7 @@
     "message": "Permitir que NexusMods Bypass se comunique con JDownloader"
   },
   "jdAccessText": {
-    "message": "Para enviar enlaces a JDownloader, la extensión necesita tu permiso para llegar a él en este equipo (127.0.0.1, puerto 9666). Con él no se puede llegar a nada más de tu equipo ni de tu red."
+    "message": "Para enviar enlaces a JDownloader, la extensión necesita tu permiso para llegar a él en este equipo (127.0.0.1, puerto 9666)."
   },
   "jdAccessButton": {
     "message": "Permitir el acceso a JDownloader"

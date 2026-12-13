@@ -2480,7 +2480,7 @@
     "message": "NexusMods Bypass'ın JDownloader'a erişmesine izin ver"
   },
   "jdAccessText": {
-    "message": "Bağlantıları JDownloader'a göndermek için uzantının, bu bilgisayardaki JDownloader'a (127.0.0.1, bağlantı noktası 9666) erişme izninize ihtiyacı var. Bu izinle bilgisayarınızdaki veya ağınızdaki başka hiçbir şeye erişilemez."
+    "message": "Bağlantıları JDownloader'a göndermek için uzantının, bu bilgisayardaki JDownloader'a (127.0.0.1, bağlantı noktası 9666) erişme izninize ihtiyacı var."
   },
   "jdAccessButton": {
     "message": "JDownloader erişimine izin ver"

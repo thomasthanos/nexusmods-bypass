@@ -2871,7 +2871,7 @@
     "description": "Title of the page that asks for permission to reach JDownloader."
   },
   "jdAccessText": {
-    "message": "To send links to JDownloader, the extension needs your permission to reach it on this computer (127.0.0.1, port 9666). Nothing else on your computer or network is reachable with it.",
+    "message": "To send links to JDownloader, the extension needs your permission to reach it on this computer (127.0.0.1, port 9666).",
     "description": "Explains the JDownloader permission. 127.0.0.1 and 9666 stay as they are."
   },
   "jdAccessButton": {

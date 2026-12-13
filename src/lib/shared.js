@@ -59,6 +59,11 @@
     return getStoreListing().reviewUrl;
   }
 
+  function jDownloaderPermissionOrigins() {
+    // Firefox match patterns cannot specify a port. The handoff still calls only port 9666.
+    return [getStoreListing() === STORE_LISTINGS.firefox ? 'http://127.0.0.1/*' : 'http://127.0.0.1:9666/*'];
+  }
+
   // Asked at download milestones rather than once and never again, because someone who has
   // used this a thousand times has more reason to say something than someone who has used it
   // twenty-five times. The gaps widen so it never becomes a nag, a dismissal only clears the
@@ -1666,6 +1671,7 @@
     newDiscussionUrl,
     getStoreReviewUrl,
     getStoreListing,
+    jDownloaderPermissionOrigins,
     dueRatingMilestone,
     ratingMilestoneDue,
     markRatingAsked,

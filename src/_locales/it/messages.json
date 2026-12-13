@@ -2480,7 +2480,7 @@
     "message": "Consenti a NexusMods Bypass di raggiungere JDownloader"
   },
   "jdAccessText": {
-    "message": "Per inviare link a JDownloader, l'estensione ha bisogno del tuo permesso per raggiungerlo su questo computer (127.0.0.1, porta 9666). Con esso non è raggiungibile nient'altro sul tuo computer o nella tua rete."
+    "message": "Per inviare link a JDownloader, l'estensione ha bisogno del tuo permesso per raggiungerlo su questo computer (127.0.0.1, porta 9666)."
   },
   "jdAccessButton": {
     "message": "Consenti l'accesso a JDownloader"

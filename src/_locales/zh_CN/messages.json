@@ -2396,7 +2396,7 @@
     "message": "允许 NexusMods Bypass 连接 JDownloader"
   },
   "jdAccessText": {
-    "message": "要把链接发送到 JDownloader，扩展程序需要你允许它连接此电脑上的 JDownloader（127.0.0.1，端口 9666）。此权限无法访问你电脑或网络中的其他任何内容。"
+    "message": "要把链接发送到 JDownloader，扩展程序需要你允许它连接此电脑上的 JDownloader（127.0.0.1，端口 9666）。"
   },
   "jdAccessButton": {
     "message": "允许访问 JDownloader"

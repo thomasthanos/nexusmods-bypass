@@ -2480,7 +2480,7 @@
     "message": "Autoriser NexusMods Bypass à joindre JDownloader"
   },
   "jdAccessText": {
-    "message": "Pour envoyer des liens à JDownloader, l'extension a besoin de votre autorisation pour le joindre sur cet ordinateur (127.0.0.1, port 9666). Rien d'autre sur votre ordinateur ou votre réseau n'est accessible avec elle."
+    "message": "Pour envoyer des liens à JDownloader, l'extension a besoin de votre autorisation pour le joindre sur cet ordinateur (127.0.0.1, port 9666)."
   },
   "jdAccessButton": {
     "message": "Autoriser l'accès à JDownloader"

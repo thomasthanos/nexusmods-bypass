@@ -442,6 +442,7 @@ const EXPECTED_HOST_PERMISSIONS = ['https://www.nexusmods.com/*'];
 // Reports use ordinary CORS, without additional host permissions. The one optional host is JDownloader's
 // local External Interface, asked for only when the person sends links to it (PRIVACY.md, issue #56).
 const EXPECTED_OPTIONAL_HOST_PERMISSIONS = ['http://127.0.0.1:9666/*'];
+const FIREFOX_OPTIONAL_HOST_PERMISSIONS = ['http://127.0.0.1/*'];
 
 function assertPermissions(source) {
   const same = (actual, expected) => JSON.stringify([...(actual || [])].sort()) === JSON.stringify([...expected].sort());
@@ -474,6 +475,7 @@ assertChromeManifest(manifest);
 function toFirefoxManifest(source) {
   const firefox = JSON.parse(JSON.stringify(source));
   firefox.permissions = (firefox.permissions || []).filter((name) => !CHROME_ONLY_PERMISSIONS.includes(name));
+  firefox.optional_host_permissions = [...FIREFOX_OPTIONAL_HOST_PERMISSIONS];
 
   firefox.browser_specific_settings = {
     gecko: {

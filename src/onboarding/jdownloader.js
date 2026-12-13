@@ -6,7 +6,7 @@
   'use strict';
 
   const NXTK = globalThis.NXTK;
-  const ORIGINS = ['http://127.0.0.1:9666/*'];
+  const ORIGINS = NXTK.jDownloaderPermissionOrigins();
   const t = (key, fallback) => NXTK?.t?.(key, null, fallback) || fallback;
   const button = document.getElementById('jdAllow');
   const status = document.getElementById('jdStatus');

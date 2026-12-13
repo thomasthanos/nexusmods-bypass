@@ -2396,7 +2396,7 @@
     "message": "NexusMods Bypass가 JDownloader에 연결하도록 허용"
   },
   "jdAccessText": {
-    "message": "JDownloader로 링크를 보내려면 이 컴퓨터의 JDownloader(127.0.0.1, 포트 9666)에 연결할 권한이 필요합니다. 이 권한으로는 컴퓨터나 네트워크의 다른 어떤 것에도 연결할 수 없습니다."
+    "message": "JDownloader로 링크를 보내려면 이 컴퓨터의 JDownloader(127.0.0.1, 포트 9666)에 연결할 권한이 필요합니다."
   },
   "jdAccessButton": {
     "message": "JDownloader 접근 허용"

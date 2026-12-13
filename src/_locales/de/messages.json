@@ -2480,7 +2480,7 @@
     "message": "NexusMods Bypass den Zugriff auf JDownloader erlauben"
   },
   "jdAccessText": {
-    "message": "Um Links an JDownloader zu senden, braucht die Erweiterung deine Erlaubnis, ihn auf diesem Computer zu erreichen (127.0.0.1, Port 9666). Nichts anderes auf deinem Computer oder in deinem Netzwerk ist damit erreichbar."
+    "message": "Um Links an JDownloader zu senden, braucht die Erweiterung deine Erlaubnis, ihn auf diesem Computer zu erreichen (127.0.0.1, Port 9666)."
   },
   "jdAccessButton": {
     "message": "Zugriff auf JDownloader erlauben"

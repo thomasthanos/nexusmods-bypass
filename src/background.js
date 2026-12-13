@@ -668,7 +668,7 @@ const JDOWNLOADER_TIMEOUT_MS = 60 * 1000;
 // stopped at its first file (issue #56; Chromium, checked against a FlashGot stand-in). no-cors is no way
 // out: Chromium does not send a no-cors request to a local address at all. The permission is optional and
 // asked for on onboarding/jdownloader.html, since only a click on an extension page can grant it.
-const JDOWNLOADER_ORIGINS = ['http://127.0.0.1:9666/*'];
+const JDOWNLOADER_ORIGINS = NXTK.jDownloaderPermissionOrigins();
 const JDOWNLOADER_ACCESS_PAGE = 'onboarding/jdownloader.html';
 const JDOWNLOADER_ACCESS_REOPEN_MS = 60 * 1000;
 let jdownloaderAccessOpenedAt = 0;
