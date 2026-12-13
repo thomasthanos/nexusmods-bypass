@@ -17,6 +17,7 @@ commits remain grouped by date with links to the corresponding changes. Pre-spli
 
 <p align="center">
   <a href="https://github.com/thomasthanos/nexusmods-bypass/releases/latest"><kbd> Latest release ↗ </kbd></a>&ensp;·&ensp;
+  <a href="#release-4-1-5"><kbd> 4.1.5 </kbd></a>&ensp;·&ensp;
   <a href="#release-4-1-4"><kbd> 4.1.4 </kbd></a>&ensp;·&ensp;
   <a href="#release-4-1-3"><kbd> 4.1.3 </kbd></a>&ensp;·&ensp;
   <a href="#release-4-1-2"><kbd> 4.1.2 </kbd></a>&ensp;·&ensp;
@@ -40,6 +41,10 @@ commits remain grouped by date with links to the corresponding changes. Pre-spli
 <a id="unreleased"></a>
 
 ## Unreleased
+
+<a id="release-4-1-5"></a>
+
+## 4.1.5 — 2026-12-13
 
 - **Optional pacing for browser collections and modlists.** Set a pause between files under **Settings → Downloads → Browser downloads**. The browser queue honours any longer wait requested by Nexus Mods. [Discussion #59](https://github.com/thomasthanos/nexusmods-bypass/discussions/59)
 - **JDownloader works again ([#56](https://github.com/thomasthanos/nexusmods-bypass/issues/56)).** JDownloader answers without the headers a browser needs before an extension may read the answer. So even when JDownloader had accepted a link, the extension said it could not reach JDownloader, a retry sent the same link again, and a collection stopped at its first file. JDownloader now needs one optional permission, to reach `127.0.0.1:9666` on your own computer. A page with an **Allow** button opens when you turn the option on, or on the first download if it is already on. Nothing is sent until you allow it. Then the extension can see that JDownloader took the link.
