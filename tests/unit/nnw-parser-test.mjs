@@ -1014,14 +1014,14 @@ async function autoCloseOnlyExtraTabsTests() {
   const page = 'https://www.nexusmods.com/newvegas/mods/100?tab=files&file_id=200&nmm=1';
   const nxm = `nxm://newvegas/mods/100/files/200?key=abc&expires=${Math.floor(Date.now() / 1000) + 3600}&user_id=7`;
   const card = `<!doctype html><html><body><section id="section"><mod-file-download file-id="200" user-is-logged-in="true" download-url="${nxm.replaceAll('&', '&amp;')}"></mod-file-download></section></body></html>`;
-  const run = async ({ historyLength, firstPage = null, check = true, opened = true }) => {
+  const run = async ({ historyLength, firstPage = null, check = true, opened = true, pages = [{ body: card }], fallback = true }) => {
     const data = new Map(firstPage ? [['nxtk_tab_first_page', JSON.stringify(firstPage)]] : []);
     const storage = { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)), removeItem: key => data.delete(key) };
-    const h = createHarness({ href: page, sectionGameId: '130', pages: [{ body: card }], sessionStorage: storage, history: { length: historyLength } });
+    const h = createHarness({ href: page, sectionGameId: '130', pages, sessionStorage: storage, history: { length: historyLength } });
     const sent = [];
     const send = h.context.chrome.runtime.sendMessage;
     h.context.chrome.runtime.sendMessage = (message, ...rest) => { sent.push(message.type); return send(message, ...rest); };
-    h.hooks.setConfig({ AutoStartDownload: true, AutoCloseTab: true, CloseTabDelay: 0, ShowAlertsOnError: false, CheckVortexOpens: check });
+    h.hooks.setConfig({ AutoStartDownload: true, AutoCloseTab: true, CloseTabDelay: 0, ShowAlertsOnError: false, CheckVortexOpens: check, CloudflareFallback: fallback });
     let watched = 0;
     h.context.NXTK.waitForProtocolHandoff = async () => { watched += 1; return opened; };
     h.context.NXTK.bumpTotalDownloads = () => {};
@@ -1032,6 +1032,12 @@ async function autoCloseOnlyExtraTabsTests() {
   };
   const fresh = await run({ historyLength: 1 });
   assert.equal(fresh.handed, true, 'the file is sent to Vortex');
+  // Issue #2 (Edge, 2.4.3): "No download, page closing" while Nexus answered with its Cloudflare check. A tab
+  // is closed only after its file went to Vortex, never after a download that did not start.
+  const challenge = '<!doctype html><html><head><title>Just a moment...</title></head><body><form id="challenge-form">Checking your browser</form></body></html>';
+  const challenged = await run({ historyLength: 1, fallback: false, pages: Array.from({ length: 6 }, () => ({ status: 403, body: challenge })) });
+  assert.equal(challenged.handed, false, 'nothing reaches Vortex past a Cloudflare check');
+  assert.equal(challenged.closed, false, 'and the tab stays open for the check');
   assert.equal(fresh.closed, true, 'a tab opened afresh on this file is closed, as before');
   assert.deepEqual({ ...fresh.first }, { page: '/newvegas/mods/100#200', fresh: true });
   const collection = await run({ historyLength: 2, firstPage: { page: '/games/witcher3/collections/osehn4#', fresh: true } });

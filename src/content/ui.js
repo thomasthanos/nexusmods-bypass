@@ -39,6 +39,8 @@ window.NexusExt = window.NexusExt || {};
   };
   const bundleLoads = new Map();
 
+  const WORKER_GONE = /message channel closed|message port closed|receiving end does not exist|could not establish connection/i;
+
   function requestBundle(name) {
     return new Promise((resolve, reject) => {
       chrome.runtime.sendMessage({ type: 'LOAD_BUNDLE', bundle: name }, (reply) => {
@@ -56,7 +58,16 @@ window.NexusExt = window.NexusExt || {};
     if (!bundleLoads.has(name)) {
       const pending = (async () => {
         for (const required of bundle.requires || []) await loadBundle(required);
-        await requestBundle(name);
+        try {
+          await requestBundle(name);
+        } catch (error) {
+          // Diagnostics #18 (4.1.5, Chrome): "the message channel closed before a response was received".
+          // The worker went away while it answered, so the files may have been added after all. If they
+          // were, the bundle is there; if not, it is asked for once more.
+          if (bundle.ready()) return;
+          if (!WORKER_GONE.test(String(error?.message || ''))) throw error;
+          await requestBundle(name);
+        }
         if (!bundle.ready()) throw new Error(`${name} was added to the page but did not register`);
       })();
       bundleLoads.set(name, pending);

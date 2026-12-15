@@ -1414,6 +1414,44 @@ function extensionErrorFilterTests() {
 // Most Nexus pages need neither the collection deck, the settings dialog, the modlist importer nor the bug
 // report, so those are bundles the worker adds to a page when it first asks. What every page loads must
 // not reach into them before they are there, and the worker must add nothing else.
+// Diagnostics #18 (4.1.5, Chrome): "Could not load settings: … the message channel closed before a response
+// was received". The worker went away while it answered: a bundle it did add is used, one it did not is asked
+// for once more, and any other failure is told as before.
+async function bundleLoadSurvivesAClosedWorkerChannel() {
+  const core = fs.readFileSync('src/content/ui.js', 'utf8');
+  const closed = 'A listener indicated an asynchronous response by returning true, but the message channel closed before a response was received';
+  const make = (answers, { addsAnyway = false } = {}) => {
+    const asked = [];
+    let registered = false;
+    const chrome = { runtime: { lastError: null, sendMessage: (message, callback) => {
+      asked.push(message.bundle);
+      const answer = answers[asked.length - 1] ?? { ok: true };
+      if (answer.ok || addsAnyway) registered = true;
+      chrome.runtime.lastError = answer.lastError ? { message: answer.lastError } : null;
+      callback(answer.lastError ? undefined : answer);
+      chrome.runtime.lastError = null;
+    } } };
+    const loadBundle = new Function('chrome', 'BUNDLES', 'bundleLoads', `
+      ${core.match(/const WORKER_GONE = .*;/)[0]}
+      ${extractFunction(core, 'requestBundle')}
+      ${extractFunction(core, 'loadBundle')}
+      return loadBundle;
+    `)(chrome, { settings: { ready: () => registered } }, new Map());
+    return { loadBundle, asked };
+  };
+  const retried = make([{ lastError: closed }, { ok: true }]);
+  await retried.loadBundle('settings');
+  assert.deepEqual(retried.asked, ['settings', 'settings'], 'asked once more after the channel closed');
+  const addedAnyway = make([{ lastError: closed }], { addsAnyway: true });
+  await addedAnyway.loadBundle('settings');
+  assert.deepEqual(addedAnyway.asked, ['settings'], 'a bundle the worker did add is not added again');
+  const refused = make([{ ok: false, error: "Could not load file: 'content/ui-settings.js'." }]);
+  await assert.rejects(refused.loadBundle('settings'), /Could not load settings: Could not load file/);
+  assert.deepEqual(refused.asked, ['settings'], 'a real refusal is not asked again');
+  const twice = make([{ lastError: closed }, { lastError: closed }]);
+  await assert.rejects(twice.loadBundle('settings'), /message channel closed/, 'and the second ask is the last');
+}
+
 function bundleBoundaryTests() {
   const core = fs.readFileSync('src/content/ui.js', 'utf8');
   for (const name of ['NDC_CONSTANTS', 'WabbajackImporter', 'function createControlDeck(', 'function bindDropdownToggle(',
@@ -1623,5 +1661,6 @@ modlistDeckTests();
 requestClassifierForwardingTests()
   .then(hiddenTabStartTests)
   .then(apiFileMetadataNavigationTests)
+  .then(bundleLoadSurvivesAClosedWorkerChannel)
   .then(() => console.log('content-script helper behavior OK'))
   .catch((error) => { console.error(error); process.exitCode = 1; });

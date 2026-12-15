@@ -43,6 +43,8 @@ commits remain grouped by date with links to the corresponding changes. Pre-spli
 ## Unreleased
 
 - **Firefox saves newer Nexus files under Nexus's own name ([#62](https://github.com/thomasthanos/nexusmods-bypass/issues/62), [#60](https://github.com/thomasthanos/nexusmods-bypass/issues/60)).** 4.1.5 read the name from the download server's answer, but that server does not let an extension see the header without a permission. So the name built from the file's details stood in: `void_Audi_RSQ-27523-1-0-3-1786539113.zip` instead of `void_Audi_RSQ 27523 1.0.3 2026-08-12T12-51Z FKtYKraZp.zip`, and a collection's manager reported the file missing. Firefox now asks once, on a page with an **Allow** button, for one optional permission: to read that name from `nexus-cdn.com`. Once allowed, files keep the names Nexus gives them. Without it, the built name stays. You can grant or remove it later in Firefox's add-on settings. Chrome, Edge and Opera already save the name Nexus gives and are not asked.
+- **Settings and other parts of the page load after an extension restart (diagnostics #18).** "Could not load settings: … the message channel closed before a response was received" ended the load while the extension's background was restarting. Now the page checks whether the part arrived anyway, and if it did not, asks once more. A real failure is still reported as before.
+- **Regression tests for older fixes:** a page with a Cloudflare check never closes its tab ([#2](https://github.com/thomasthanos/nexusmods-bypass/issues/2)), and Fallout: New Vegas files with ten-digit ids still find their download link ([#3](https://github.com/thomasthanos/nexusmods-bypass/issues/3)).
 
 <a id="release-4-1-5"></a>
 

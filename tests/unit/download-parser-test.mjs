@@ -340,7 +340,19 @@ const Parser = workerRunsEveryCase();
   assert.equal(Parser.findDownloadRoute(JSON.stringify({ fileId, downloadUrl: 'https://premium-files.nexus-cdn.com/a.zip' }), options), null);
   assert.equal(Parser.findDownloadRoute(VORTEX_URL, { ...options, mode: 'vortex' }), null, 'a signed nxm link is not an HTTP resolver');
 }
+// Issue #3 (Firefox, Amethyst, Fallout: New Vegas): file ids there have ten digits (1000160600). A link
+// is still found, for a browser download and for Vortex, and the file id is not cut short.
+function readsTenDigitFileIds(P) {
+  const options = { fileId: '1000160600', gameId: '130' };
+  const cdn = 'https://cf-files.nexus-cdn.com/130/90824/Some Mod-90824-1-0-1700000000.zip?md5=abc&expires=1800000000&user_id=1';
+  assert.equal(P.normalizeFileId('1000160600'), '1000160600');
+  assert.ok(P.findDownloadLink(JSON.stringify({ url: cdn }), { ...options, mode: 'browser' })?.url.startsWith('https://cf-files.nexus-cdn.com/130/90824/'),
+    'a browser link for a ten-digit file id');
+  const nxm = 'nxm://newvegas/mods/90824/files/1000160600?key=abc&expires=1800000000&user_id=1';
+  assert.equal(P.findDownloadLink(nxm, { ...options, mode: 'vortex' })?.url, nxm, 'and a Vortex link');
+}
 workerEdgeCases(Parser);
+readsTenDigitFileIds(Parser);
 readsFileUids(Parser);
 failsClosedWithoutShared();
 readsVortexLinksOnLegacyChromium();
