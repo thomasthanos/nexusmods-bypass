@@ -2511,6 +2511,21 @@
   "jdAccessDenied": {
     "message": "İzin verilmedi. İzin verene veya \"Send browser downloads to JDownloader\" seçeneğini kapatana kadar bağlantılar JDownloader'a gönderilmez."
   },
+  "fnAccessTitle": {
+    "message": "Nexus dosyalarını kendi adlarıyla kaydet"
+  },
+  "fnAccessText": {
+    "message": "Firefox bir indirmeyi yalnızca bağlantısına göre adlandırır ve yeni Nexus dosyalarının bağlantısında ad yoktur. Mod yöneticilerinin ve koleksiyonların beklediği gibi Nexus'un verdiği adla kaydetmek için uzantının bu adı Nexus'un indirme sunucusundan (nexus-cdn.com) okuması gerekir. Başka hiçbir şey okumaz ve hiçbir şey göndermez."
+  },
+  "fnAccessButton": {
+    "message": "Dosya adlarını okumaya izin ver"
+  },
+  "fnAccessGranted": {
+    "message": "Tamam. Bundan sonra indirdiğiniz dosyalar Nexus'un verdiği adı korur. Bu sekmeyi kapatabilirsiniz."
+  },
+  "fnAccessDenied": {
+    "message": "İzin verilmedi. Dosyalara Nexus'taki dosya bilgilerinden oluşturulan bir ad verilir. Daha sonra Firefox'un eklenti ayarlarında, İzinler bölümünden izin verebilirsiniz."
+  },
   "errJdownloaderPermissionMsg": {
     "message": "NexusMods Bypass'ın bağlantıları JDownloader'a göndermek için izninize ihtiyacı var. Hiçbir şey gönderilmedi."
   },

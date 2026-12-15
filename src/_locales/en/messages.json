@@ -2906,6 +2906,26 @@
     "message": "Not allowed. Links are not sent to JDownloader until you allow it, or turn off \"Send browser downloads to JDownloader\".",
     "description": "Shown when the JDownloader permission is refused. The quoted setting name must match setJDownloaderEnabledLabel."
   },
+  "fnAccessTitle": {
+    "message": "Save Nexus files under their own names",
+    "description": "Title of the Firefox page that asks to read file names from the download server."
+  },
+  "fnAccessText": {
+    "message": "Firefox names a download only by its link, and newer Nexus files have no name in theirs. To save them under the name Nexus gives them, as mod managers and collections expect, the extension needs to read that name from Nexus's download server (nexus-cdn.com). It reads nothing else and sends nothing.",
+    "description": "Explains the file-name permission. nexus-cdn.com stays as it is."
+  },
+  "fnAccessButton": {
+    "message": "Allow reading file names",
+    "description": "Button that opens the browser permission prompt."
+  },
+  "fnAccessGranted": {
+    "message": "Done. Files you download from now on keep the names Nexus gives them. You can close this tab.",
+    "description": "Shown after the file-name permission is granted."
+  },
+  "fnAccessDenied": {
+    "message": "Not allowed. Files get a name built from Nexus's file details. You can allow it later in Firefox's add-on settings, under Permissions.",
+    "description": "Shown when the file-name permission is refused."
+  },
   "errJdownloaderPermissionMsg": {
     "message": "NexusMods Bypass needs your permission to send links to JDownloader. Nothing was sent.",
     "description": "Error when the JDownloader permission is missing."

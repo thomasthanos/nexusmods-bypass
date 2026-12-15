@@ -2511,6 +2511,21 @@
   "jdAccessDenied": {
     "message": "No permitido. Los enlaces no se envían a JDownloader hasta que lo permitas o desactives \"Send browser downloads to JDownloader\"."
   },
+  "fnAccessTitle": {
+    "message": "Guardar los archivos de Nexus con su propio nombre"
+  },
+  "fnAccessText": {
+    "message": "Firefox nombra una descarga solo por su enlace, y los archivos más recientes de Nexus no llevan nombre en él. Para guardarlos con el nombre que les da Nexus, como esperan los gestores de mods y las colecciones, la extensión necesita leer ese nombre del servidor de descargas de Nexus (nexus-cdn.com). No lee nada más ni envía nada."
+  },
+  "fnAccessButton": {
+    "message": "Permitir leer nombres de archivo"
+  },
+  "fnAccessGranted": {
+    "message": "Listo. Los archivos que descargues desde ahora conservan el nombre que les da Nexus. Puedes cerrar esta pestaña."
+  },
+  "fnAccessDenied": {
+    "message": "No permitido. Los archivos reciben un nombre creado a partir de los datos del archivo en Nexus. Puedes permitirlo más tarde en la configuración del complemento en Firefox, en Permisos."
+  },
   "errJdownloaderPermissionMsg": {
     "message": "NexusMods Bypass necesita tu permiso para enviar enlaces a JDownloader. No se envió nada."
   },

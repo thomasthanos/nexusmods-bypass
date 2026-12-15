@@ -2234,6 +2234,36 @@ async function newerNexusFilesKeepTheirOwnName() {
       { ...item, modId: '82395', version: '1.0.2', date: 1751561820 }, uuid);
     assert.equal(started.at(-1).filename, 'Collection (Rev 54)/Animation Queue Fix-82395-1-0-2-1751561820.zip', 'and so does a collection file');
 
+    // Issue #62 (Firefox 4.1.5): the CDN exposes no Content-Disposition to the extension without a host
+    // permission (Access-Control-Allow-Origin: *, no Access-Control-Expose-Headers), so the published name
+    // below was never read and the classic name stood in. Firefox asks for the permission once, on a page of
+    // its own, and the download does not wait for the answer. Chromium names from the answer and never asks.
+    const savedPermissions = global.chrome.permissions;
+    const savedCreate = global.chrome.tabs.create;
+    const askedPages = [];
+    const asked = [];
+    global.chrome.permissions = { contains: (query, callback) => { asked.push(query); callback(false); } };
+    global.chrome.tabs.create = (properties, callback) => { askedPages.push(properties.url); callback?.({ id: 98 }); };
+    await storageSetLocal('nxtk_cdn_names_asked', 0);
+    try {
+      await single('');
+      await context.startNdcDownload({ id: 'job-uuid', folder: collectionFolder, tabId: 7 }, item, uuid);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      assert.equal(JSON.stringify(asked.at(-1)), JSON.stringify({ origins: ['https://*.nexus-cdn.com/*'] }));
+      assert.equal(askedPages.length, 1, 'the page that asks opens once, not on every download');
+      assert.match(askedPages[0], /onboarding\/file-names\.html$/);
+      assert.match(started.at(-1).filename, /^Collection \(Rev 54\)\/Animation Queue Fix-798212\.zip$/, 'meanwhile the download goes on under the built name');
+      global.chrome.downloads = chromium;
+      await storageSetLocal('nxtk_cdn_names_asked', 0);
+      await context.namedDownloadPlan(uuid, '', { modName: 'Animation Queue Fix', fileId: '798212' });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      assert.equal(askedPages.length, 1, 'Chromium is never asked');
+      global.chrome.downloads = firefox;
+    } finally {
+      global.chrome.permissions = savedPermissions;
+      global.chrome.tabs.create = savedCreate;
+    }
+
     const urlEncodedArchive = 'void_Audi_RSQ%2027523%201.0.3%202026-08-12T12-51Z%20FKtYKraZp.zip';
     context.fetch = async () => ({ ok: true, status: 200, headers: { get: (key) => key === 'Content-Disposition'
       ? `attachment; filename="fallback.zip"; filename*=UTF-8''${urlEncodedArchive}` : '' } });

@@ -85,6 +85,10 @@ The `downloads.ui` permission (Chrome and Edge only; Firefox builds omit it) let
 
 Only if you turn on **Send browser downloads to JDownloader**, the extension opens a page with an **Allow** button and the browser asks you to confirm. Chromium grants access to `http://127.0.0.1:9666`; Firefox grants access to `http://127.0.0.1` because its host permissions cannot specify a port. In both browsers, the extension uses this permission solely to send file links and names to JDownloader's External Interface on port `9666` and read its acknowledgement. You can remove the permission in the browser's extension settings at any time.
 
+## Optional file-name permission (Firefox)
+
+Firefox names a download only by its link, and a newer Nexus file's link has no name. The name Nexus gives the file arrives in the download server's answer, which the extension can read only with a permission for `https://*.nexus-cdn.com`. The first time Firefox downloads such a file, the extension opens a page with an **Allow** button once. If you allow it, the extension reads that name before the download starts and saves the file under it. It reads only the answer's headers and the first bytes, and sends nothing. Without the permission, files get a name built from Nexus's file details. You can grant or remove it at any time in Firefox's add-on settings. Chrome, Edge and Opera read the name themselves and never ask.
+
 ## Scripting permission
 
 The `scripting` permission lets the extension add parts of its own packaged code — the collection downloader, the settings dialog, the bug report builder and the Wabbajack importer — to a Nexus Mods page the first time that page needs them, instead of loading them into every page. It is used only on nexusmods.com and only with files inside the extension package. It gives the extension no access it did not already have there, and nothing is fetched from anywhere else.

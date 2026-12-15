@@ -545,6 +545,48 @@ const ARCHIVE_SIGNATURES = Object.freeze([
 const ARCHIVE_SIGNATURE_BYTES = Math.max(...ARCHIVE_SIGNATURES.map(({ bytes }) => bytes.length));
 const ARCHIVE_SNIFF_TIMEOUT_MS = 15000;
 
+// Issues #60 and #62 (Firefox): a newer Nexus file's link has no name, and Firefox names a download by its
+// link alone. Nexus's own name ("void_Audi_RSQ 27523 1.0.3 2026-08-12T12-51Z FKtYKraZp.zip", the one a
+// collection's manager expects) comes only in the CDN's Content-Disposition. The CDN lets any origin fetch
+// the file (Access-Control-Allow-Origin: *) but exposes no header beyond the safelisted ones (no
+// Access-Control-Expose-Headers, checked on 2026-12-15), so sniffArchiveName read no name and the classic
+// one stood in. With this optional host permission the extension's own request reads the header. It is asked
+// for once, on onboarding/file-names.html, since only a click on an extension page can grant it; Chromium
+// names the file from the answer itself and is never asked.
+const CDN_NAME_ORIGINS = ['https://*.nexus-cdn.com/*'];
+const CDN_NAME_ACCESS_PAGE = 'onboarding/file-names.html';
+const CDN_NAME_ASKED_KEY = 'nxtk_cdn_names_asked';
+let cdnNameOffer = null;
+
+function hasCdnNameAccess() {
+  return new Promise((resolve) => {
+    try {
+      chrome.permissions.contains({ origins: CDN_NAME_ORIGINS }, (granted) => {
+        void getRuntimeError();
+        resolve(granted === true);
+      });
+    } catch (_) {
+      resolve(false);
+    }
+  });
+}
+
+// Opens the page that asks for it beside the tab that needs it, once per install: the person can grant it
+// later in the add-on's permissions, and a page on every download would be a nag.
+function offerCdnNameAccess(opener = null) {
+  if (chrome.downloads?.onDeterminingFilename?.addListener) return Promise.resolve(false);
+  cdnNameOffer ||= (async () => {
+    if (await hasCdnNameAccess()) return false;
+    if (await storageGetLocal(CDN_NAME_ASKED_KEY, 0)) return false;
+    await storageSetLocal(CDN_NAME_ASKED_KEY, Date.now());
+    await openTabBeside(chrome.runtime.getURL(CDN_NAME_ACCESS_PAGE), opener).catch((error) => {
+      recordBackgroundError('File name access page', error.message);
+    });
+    return true;
+  })().finally(() => { cdnNameOffer = null; });
+  return cdnNameOffer;
+}
+
 function archiveNameFromDisposition(header) {
   const disposition = String(header || '');
   const valid = (name) => name && !/[\\/]/.test(name) && /\.(?:zip|7z|rar)$/i.test(name.trim());
@@ -598,9 +640,11 @@ async function sniffArchiveName(url, base) {
 // names it as 3.3.7 did, "<mod name>-<file id>" (which Import recognizes), now with the extension its first
 // bytes show rather than ".zip" for every file. A file it cannot tell keeps Firefox's name, as before.
 // archiveBase: Nexus's classic name for the file (NXTK.nexusArchiveBase), when its details are known.
-async function namedDownloadPlan(url, folder, { writeMo2Meta = false, modName = '', fileId = '', archiveBase = '' } = {}) {
+async function namedDownloadPlan(url, folder, { writeMo2Meta = false, modName = '', fileId = '', archiveBase = '', opener = null } = {}) {
   const plan = downloadPlan(url, folder, { writeMo2Meta });
   if (plan.name || chrome.downloads?.onDeterminingFilename?.addListener) return plan;
+  // Only Nexus's Content-Disposition has the file's own name (CDN_NAME_ORIGINS); this download does not wait.
+  offerCdnNameAccess(opener).catch(() => undefined);
   const mod = String(modName || '').trim();
   const file = String(fileId ?? '').trim();
   const nexusName = String(archiveBase || '').replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -919,7 +963,8 @@ const DOWNLOAD_HANDLERS = {
       }
       const plan = await namedDownloadPlan(verdict.url, payload?.folder, {
         writeMo2Meta: settings?.WriteMo2Meta === true, modName: payload?.modName, fileId: payload?.fileId,
-        archiveBase: typeof payload?.archiveBase === 'string' ? payload.archiveBase : ''
+        archiveBase: typeof payload?.archiveBase === 'string' ? payload.archiveBase : '',
+        opener: sender
       });
       let metaSaved = () => {};
       const downloadId = await startPlannedDownload(plan, (id) => {
@@ -1589,7 +1634,8 @@ async function ndcDownloadPlan(job, url, item = null) {
   const writeMo2Meta = settings?.WriteMo2Meta === true;
   return item
     ? namedDownloadPlan(url, job.folder, { writeMo2Meta, modName: item.modName, fileId: item.fileId,
-      archiveBase: NXTK.nexusArchiveBase({ name: item.name, modId: item.modId, version: item.version, date: item.date }) })
+      archiveBase: NXTK.nexusArchiveBase({ name: item.name, modId: item.modId, version: item.version, date: item.date }),
+      opener: { tab: { id: job.tabId } } })
     : downloadPlan(url, job.folder, { writeMo2Meta });
 }
 
@@ -3394,6 +3440,8 @@ const NDC_QUEUE_HANDLERS = {
       await haltNdcJob(job, { notifyTabIds: [tabId] });
       return { jobId: job.id, total: items.length, stopped: true };
     }
+    // Asked before the first file, so a collection's files can keep Nexus's names (issue #62; Firefox only).
+    if (!job.jd) offerCdnNameAccess(sender).catch(() => undefined);
     await processNdcJob(job.id);
     return { jobId: job.id, total: items.length, ...(job.jd === true ? { jdownloader: true } : {}) };
     } finally {

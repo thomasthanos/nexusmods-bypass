@@ -2427,6 +2427,21 @@
   "jdAccessDenied": {
     "message": "未允许。在你允许或关闭“Send browser downloads to JDownloader”之前，链接不会发送到 JDownloader。"
   },
+  "fnAccessTitle": {
+    "message": "用 Nexus 文件本来的名字保存"
+  },
+  "fnAccessText": {
+    "message": "Firefox 只根据链接给下载命名，而较新的 Nexus 文件链接里没有文件名。要像模组管理器和合集所要求的那样，用 Nexus 给的名字保存，扩展需要从 Nexus 的下载服务器（nexus-cdn.com）读取这个名字。它不读取其他任何内容，也不发送任何内容。"
+  },
+  "fnAccessButton": {
+    "message": "允许读取文件名"
+  },
+  "fnAccessGranted": {
+    "message": "完成。从现在起下载的文件会保留 Nexus 给的名字。你可以关闭此标签页。"
+  },
+  "fnAccessDenied": {
+    "message": "未允许。文件会使用根据 Nexus 文件信息生成的名字。之后可以在 Firefox 附加组件设置的“权限”中允许。"
+  },
   "errJdownloaderPermissionMsg": {
     "message": "NexusMods Bypass 需要你的许可才能把链接发送到 JDownloader。未发送任何内容。"
   },

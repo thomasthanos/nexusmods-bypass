@@ -2679,6 +2679,21 @@
   "jdAccessDenied": {
     "message": "Brak zgody. Linki nie są wysyłane do JDownloadera, dopóki na to nie zezwolisz albo nie wyłączysz „Send browser downloads to JDownloader”."
   },
+  "fnAccessTitle": {
+    "message": "Zapisuj pliki z Nexusa pod ich własnymi nazwami"
+  },
+  "fnAccessText": {
+    "message": "Firefox nadaje nazwę pobieranemu plikowi tylko na podstawie linku, a nowsze pliki z Nexusa nie mają w nim nazwy. Aby zapisywać je pod nazwą nadaną przez Nexusa, której oczekują menedżery modów i kolekcje, rozszerzenie musi odczytać tę nazwę z serwera pobierania Nexusa (nexus-cdn.com). Nie odczytuje niczego więcej i niczego nie wysyła."
+  },
+  "fnAccessButton": {
+    "message": "Zezwól na odczyt nazw plików"
+  },
+  "fnAccessGranted": {
+    "message": "Gotowe. Pliki pobierane od teraz zachowają nazwę nadaną przez Nexusa. Możesz zamknąć tę kartę."
+  },
+  "fnAccessDenied": {
+    "message": "Brak zgody. Pliki dostają nazwę utworzoną z danych pliku w Nexusie. Możesz na to zezwolić później w ustawieniach dodatku w Firefoksie, w sekcji Uprawnienia."
+  },
   "errJdownloaderPermissionMsg": {
     "message": "NexusMods Bypass potrzebuje Twojej zgody, aby wysyłać linki do JDownloadera. Nic nie zostało wysłane."
   },

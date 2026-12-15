@@ -1,0 +1,47 @@
+// Firefox only (issues #60, #62): asks for the optional host permission that lets the extension read the
+// name Nexus gives a newer file, which arrives only in the download server's Content-Disposition. The CDN
+// does not expose that header to other origins, and Firefox names a download by its link alone. A
+// permission prompt needs a click on an extension page; the worker opens this page once.
+(function () {
+  'use strict';
+
+  const NXTK = globalThis.NXTK;
+  const ORIGINS = ['https://*.nexus-cdn.com/*'];
+  const t = (key, fallback) => NXTK?.t?.(key, null, fallback) || fallback;
+  const button = document.getElementById('fnAllow');
+  const status = document.getElementById('fnStatus');
+  if (!button || !status) return;
+
+  const show = (granted) => {
+    status.textContent = granted
+      ? t('fnAccessGranted', 'Done. Files you download from now on keep the names Nexus gives them. You can close this tab.')
+      : t('fnAccessDenied', 'Not allowed. Files get a name built from Nexus\'s file details. You can allow it later in Firefox\'s add-on settings, under Permissions.');
+    button.hidden = granted;
+  };
+
+  try {
+    chrome.storage.local.get(NXTK.SETTINGS_KEY, (result) => {
+      void chrome.runtime.lastError;
+      const stored = result?.[NXTK.SETTINGS_KEY];
+      NXTK.setForceEnglish(stored ? stored.ForceEnglish : NXTK.DEFAULTS.ForceEnglish);
+      NXTK.applyI18nTo(document);
+    });
+  } catch (_) {
+  }
+
+  try {
+    chrome.permissions.contains({ origins: ORIGINS }, (granted) => {
+      void chrome.runtime.lastError;
+      if (granted) show(true);
+    });
+  } catch (_) {
+  }
+
+  button.addEventListener('click', () => {
+    // Called straight from the click: Firefox grants a prompt only inside the user's action.
+    chrome.permissions.request({ origins: ORIGINS }, (granted) => {
+      void chrome.runtime.lastError;
+      show(granted === true);
+    });
+  });
+})();

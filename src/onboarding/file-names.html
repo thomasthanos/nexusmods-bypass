@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title data-i18n="fnAccessTitle">Save Nexus files under their own names</title>
+  <link rel="stylesheet" href="welcome.css">
+</head>
+<body>
+  <div class="aura" aria-hidden="true"></div>
+
+  <main class="wrap">
+    <header class="hero">
+      <span class="hero-tile">
+        <img src="../icons/icon128.png" alt="" width="64" height="64">
+      </span>
+      <h1 data-i18n="fnAccessTitle">Save Nexus files under their own names</h1>
+      <p class="hero-sub" data-i18n="fnAccessText">Firefox names a download only by its link, and newer Nexus files have no name in theirs. To save them under the name Nexus gives them, as mod managers and collections expect, the extension needs to read that name from Nexus's download server (nexus-cdn.com). It reads nothing else and sends nothing.</p>
+      <div class="cta">
+        <button type="button" class="btn btn-primary" id="fnAllow" data-i18n="fnAccessButton">Allow reading file names</button>
+      </div>
+      <p class="hero-sub" id="fnStatus" role="status" aria-live="polite"></p>
+    </header>
+  </main>
+
+  <script src="../lib/shared.js"></script>
+  <script src="file-names.js"></script>
+</body>
+</html>

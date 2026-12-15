@@ -2427,6 +2427,21 @@
   "jdAccessDenied": {
     "message": "허용되지 않았습니다. 허용하거나 \"Send browser downloads to JDownloader\"을(를) 끌 때까지 링크는 JDownloader로 전송되지 않습니다."
   },
+  "fnAccessTitle": {
+    "message": "Nexus 파일을 원래 이름으로 저장"
+  },
+  "fnAccessText": {
+    "message": "Firefox는 다운로드 이름을 링크만 보고 정하는데, 최신 Nexus 파일은 링크에 이름이 없습니다. 모드 관리자와 컬렉션이 기대하는 대로 Nexus가 붙인 이름으로 저장하려면, 확장 프로그램이 Nexus 다운로드 서버(nexus-cdn.com)에서 그 이름을 읽어야 합니다. 그 외에는 아무것도 읽거나 보내지 않습니다."
+  },
+  "fnAccessButton": {
+    "message": "파일 이름 읽기 허용"
+  },
+  "fnAccessGranted": {
+    "message": "완료되었습니다. 이제부터 다운로드하는 파일은 Nexus가 붙인 이름을 유지합니다. 이 탭을 닫아도 됩니다."
+  },
+  "fnAccessDenied": {
+    "message": "허용되지 않았습니다. 파일 이름은 Nexus의 파일 정보로 만들어집니다. 나중에 Firefox 부가 기능 설정의 권한에서 허용할 수 있습니다."
+  },
   "errJdownloaderPermissionMsg": {
     "message": "JDownloader로 링크를 보내려면 NexusMods Bypass에 권한이 필요합니다. 아무것도 전송되지 않았습니다."
   },
