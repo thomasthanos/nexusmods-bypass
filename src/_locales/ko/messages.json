@@ -136,10 +136,10 @@
     "message": "인터넷에 다시 연결한 뒤 시도하세요."
   },
   "errNetworkErrorMsg": {
-    "message": "Nexus Mods에 대한 요청을 완료하지 못했습니다."
+    "message": "Nexus Mods에 연결할 수 없습니다."
   },
   "errNetworkErrorFix": {
-    "message": "연결을 확인하고 다시 시도하세요."
+    "message": "인터넷 연결을 확인한 뒤 다시 시도하세요."
   },
   "errRequiresLoginMsg": {
     "message": "Nexus Mods에 로그인되어 있지 않습니다."
@@ -169,16 +169,16 @@
     "message": "Nexus가 파일 페이지에 다음과 같이 표시합니다:"
   },
   "errRateLimitedMsg": {
-    "message": "Nexus Mods가 일시적으로 요청을 제한하고 있습니다."
+    "message": "Nexus Mods가 잠시 다운로드를 제한하고 있습니다."
   },
   "errRateLimitedFix": {
-    "message": "몇 분 기다린 뒤 다시 시도하세요."
+    "message": "짧은 시간에 요청이 너무 많았습니다. 몇 분 기다린 뒤 다시 시도하세요."
   },
   "errAccountSuspendedMsg": {
-    "message": "Nexus Mods가 추가 다운로드 요청을 일시적으로 중단했습니다."
+    "message": "Nexus Mods가 한동안 다운로드를 일시 중지했습니다."
   },
   "errAccountSuspendedFix": {
-    "message": "중단 기간이 늘어나지 않도록 잠시 기다린 뒤 시도하세요."
+    "message": "짧은 시간에 다운로드가 너무 많았습니다. 다시 시도하기 전에 기다리세요. 더 일찍 시도하면 중지가 길어집니다."
   },
   "errAccessDeniedMsg": {
     "message": "Nexus Mods가 이 다운로드에 대한 접근을 거부했습니다."
@@ -219,10 +219,10 @@
     "description": "Recovery advice for errCollectionUnavailableMsg."
   },
   "errServerErrorMsg": {
-    "message": "Nexus Mods에 서버 측 문제가 발생했습니다."
+    "message": "지금 Nexus Mods에 문제가 있습니다."
   },
   "errServerErrorFix": {
-    "message": "잠시 기다린 뒤 다시 시도하세요."
+    "message": "Nexus 쪽 문제입니다. 몇 분 기다린 뒤 다시 시도하세요."
   },
   "errInvalidResponseMsg": {
     "message": "Nexus Mods가 예상치 못한 응답을 반환했습니다."
@@ -231,7 +231,7 @@
     "message": "파일 페이지를 새로고침한 뒤 다시 시도하세요."
   },
   "errNoDownloadUrlMsg": {
-    "message": "Nexus Mods가 사용할 수 있는 다운로드 링크를 반환하지 않았습니다."
+    "message": "Nexus Mods가 이 파일의 다운로드 링크를 주지 않았습니다."
   },
   "errNoDownloadUrlFix": {
     "message": "파일 페이지를 열고 로그인 상태를 확인한 뒤 다시 시도하세요."
@@ -261,10 +261,10 @@
     "message": "파일이 모두 도착하기 전에 다운로드가 멈췄습니다."
   },
   "errNoNmmLinkMsg": {
-    "message": "Nexus Mods가 유효한 Vortex 링크를 반환하지 않았습니다."
+    "message": "Nexus Mods가 이 파일의 Vortex 링크를 주지 않았습니다."
   },
   "errNoNmmLinkFix": {
-    "message": "파일 페이지를 확인하고 다시 시도하거나 브라우저 다운로드로 전환하세요."
+    "message": "파일 페이지를 열고 다시 시도하거나, 브라우저 다운로드로 전환하세요."
   },
   "errAbortedMsg": {
     "message": "요청이 취소되었습니다."
@@ -2410,7 +2410,7 @@
     "message": "The extension could not confirm that JDownloader accepted the link."
   },
   "errJdownloaderUnreachableFix": {
-    "message": "Check the LinkGrabber and Downloads lists in JDownloader before retrying. Start JDownloader, enable its External Interface, and approve NexusMods Bypass when prompted."
+    "message": "JDownloader가 열려 있고 External Interface가 켜져 있는지 확인하세요. 다시 시도하기 전에 JDownloader의 LinkGrabber를 확인하세요. 링크가 이미 있을 수 있습니다."
   },
   "jdAccessTitle": {
     "message": "NexusMods Bypass가 JDownloader에 연결하도록 허용"
@@ -2441,6 +2441,9 @@
   },
   "fnAccessDenied": {
     "message": "허용되지 않았습니다. 파일 이름은 Nexus의 파일 정보로 만들어집니다. 나중에 Firefox 부가 기능 설정의 권한에서 허용할 수 있습니다."
+  },
+  "fnAccessWaiting": {
+    "message": "다운로드가 응답을 기다리고 있습니다. 선택하는 즉시 계속됩니다."
   },
   "setFileNamesLabel": {
     "message": "Nexus 파일 이름(Firefox)"

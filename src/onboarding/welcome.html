@@ -60,6 +60,14 @@
           <small id="setupFolderHint" data-i18n="setupFolderHint">Leave empty to save where your browser saves its own downloads.</small>
           <small class="setup-note" id="setupFolderOpera" role="status" hidden data-i18n="setDownloadFolderOpera">Opera saves files in a folder set here inside your system Downloads folder, not in the download location chosen in Opera. Leave this field empty to save where Opera saves its own downloads.</small>
         </label>
+        <div class="setup-q setup-field" id="setupFileNames" hidden>
+          <span data-i18n="setFileNamesLabel">Nexus file names (Firefox)</span>
+          <small data-i18n="noticeFileNamesDetail">Firefox can save Nexus files under the name Nexus gives them, as mod managers and collections expect. Allow it once, and your next downloads keep that name.</small>
+          <span class="setup-actions">
+            <button type="button" class="btn btn-secondary" id="setupFileNamesAllow" data-i18n="setFileNamesAllow">Allow</button>
+            <small class="setup-note" id="setupFileNamesStatus" role="status" aria-live="polite"></small>
+          </span>
+        </div>
         <label class="setup-q setup-check" id="setupCloseRow">
           <input type="checkbox" id="setupCloseTab" checked>
           <span data-i18n="setupQCloseTab">Close the extra Nexus tab after a file is sent to Vortex</span>

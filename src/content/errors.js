@@ -32,8 +32,8 @@ window.NexusExt = window.NexusExt || {};
       retryable: true
     },
     network_error: {
-      userMessage: 'The request to Nexus Mods could not be completed.',
-      recovery: 'Check your connection and retry.',
+      userMessage: 'Could not reach Nexus Mods.',
+      recovery: 'Check your internet connection, then try again.',
       retryable: true
     },
     requires_login: {
@@ -49,14 +49,14 @@ window.NexusExt = window.NexusExt || {};
       blocking: true
     },
     rate_limited: {
-      userMessage: 'Nexus Mods is temporarily rate limiting requests.',
-      recovery: 'Wait a few minutes before trying again.',
+      userMessage: 'Nexus Mods is limiting downloads for a moment.',
+      recovery: 'Too many requests in a short time. Wait a few minutes, then try again.',
       retryable: true,
       blocking: true
     },
     account_suspended: {
-      userMessage: 'Nexus Mods temporarily suspended further download requests.',
-      recovery: 'Wait before trying again to avoid extending the suspension.',
+      userMessage: 'Nexus Mods has paused your downloads for a while.',
+      recovery: 'Too many downloads in a short time. Wait before trying again: trying sooner makes the pause longer.',
       retryable: false,
       blocking: true
     },
@@ -102,8 +102,8 @@ window.NexusExt = window.NexusExt || {};
       retryable: false
     },
     server_error: {
-      userMessage: 'Nexus Mods is having a server-side problem.',
-      recovery: 'Wait a moment and retry.',
+      userMessage: 'Nexus Mods is having problems right now.',
+      recovery: "This is on Nexus's side. Wait a few minutes, then try again.",
       retryable: true
     },
     invalid_response: {
@@ -132,13 +132,13 @@ window.NexusExt = window.NexusExt || {};
       retryable: true
     },
     no_download_url: {
-      userMessage: 'Nexus Mods did not return a usable download link.',
+      userMessage: 'Nexus Mods did not give a download link for this file.',
       recovery: 'Open the file page, check that you are signed in, then retry.',
       retryable: true
     },
     no_nmm_link: {
-      userMessage: 'Nexus Mods did not return a valid Vortex link.',
-      recovery: 'Check the file page and retry, or switch to Browser Download.',
+      userMessage: 'Nexus Mods did not give a Vortex link for this file.',
+      recovery: 'Open the file page and try again, or switch to Browser Download.',
       retryable: true
     },
     aborted: {
@@ -183,7 +183,7 @@ window.NexusExt = window.NexusExt || {};
     },
     jdownloader_unreachable: {
       userMessage: 'The extension could not confirm that JDownloader accepted the link.',
-      recovery: 'Check the LinkGrabber and Downloads lists in JDownloader before retrying. Start JDownloader, enable its External Interface, and approve NexusMods Bypass when prompted.',
+      recovery: "Make sure JDownloader is open and its External Interface is on. Before trying again, look in JDownloader's LinkGrabber: the link may already be there.",
       retryable: true
     },
     // The optional permission to reach JDownloader on 127.0.0.1 is not granted (issue #56). Nothing was sent.

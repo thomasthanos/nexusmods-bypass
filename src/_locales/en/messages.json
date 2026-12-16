@@ -149,11 +149,11 @@
     "description": "Recovery advice for errOfflineMsg."
   },
   "errNetworkErrorMsg": {
-    "message": "The request to Nexus Mods could not be completed.",
+    "message": "Could not reach Nexus Mods.",
     "description": "Error message: generic network failure."
   },
   "errNetworkErrorFix": {
-    "message": "Check your connection and retry.",
+    "message": "Check your internet connection, then try again.",
     "description": "Recovery advice for errNetworkErrorMsg."
   },
   "errRequiresLoginMsg": {
@@ -193,19 +193,19 @@
     "description": "Error dialog: introduces the notice Nexus shows on the file's page in place of a download link, quoted below it in Nexus's own words."
   },
   "errRateLimitedMsg": {
-    "message": "Nexus Mods is temporarily rate limiting requests.",
+    "message": "Nexus Mods is limiting downloads for a moment.",
     "description": "Error message: HTTP 429 or equivalent."
   },
   "errRateLimitedFix": {
-    "message": "Wait a few minutes before trying again.",
+    "message": "Too many requests in a short time. Wait a few minutes, then try again.",
     "description": "Recovery advice for errRateLimitedMsg."
   },
   "errAccountSuspendedMsg": {
-    "message": "Nexus Mods temporarily suspended further download requests.",
+    "message": "Nexus Mods has paused your downloads for a while.",
     "description": "Error message: account throttled by Nexus."
   },
   "errAccountSuspendedFix": {
-    "message": "Wait before trying again to avoid extending the suspension.",
+    "message": "Too many downloads in a short time. Wait before trying again: trying sooner makes the pause longer.",
     "description": "Recovery advice for errAccountSuspendedMsg."
   },
   "errAccessDeniedMsg": {
@@ -257,11 +257,11 @@
     "description": "Recovery advice for errCollectionUnavailableMsg."
   },
   "errServerErrorMsg": {
-    "message": "Nexus Mods is having a server-side problem.",
+    "message": "Nexus Mods is having problems right now.",
     "description": "Error message: HTTP 5xx."
   },
   "errServerErrorFix": {
-    "message": "Wait a moment and retry.",
+    "message": "This is on Nexus's side. Wait a few minutes, then try again.",
     "description": "Recovery advice for errServerErrorMsg."
   },
   "errInvalidResponseMsg": {
@@ -273,7 +273,7 @@
     "description": "Recovery advice for errInvalidResponseMsg."
   },
   "errNoDownloadUrlMsg": {
-    "message": "Nexus Mods did not return a usable download link.",
+    "message": "Nexus Mods did not give a download link for this file.",
     "description": "Error message: no browser download URL."
   },
   "errNoDownloadUrlFix": {
@@ -313,11 +313,11 @@
     "description": "A queued download stopped before the whole file had arrived."
   },
   "errNoNmmLinkMsg": {
-    "message": "Nexus Mods did not return a valid Vortex link.",
+    "message": "Nexus Mods did not give a Vortex link for this file.",
     "description": "Error message: no nxm:// link. Vortex is a product name, keep it untranslated."
   },
   "errNoNmmLinkFix": {
-    "message": "Check the file page and retry, or switch to Browser Download.",
+    "message": "Open the file page and try again, or switch to Browser Download.",
     "description": "Recovery advice for errNoNmmLinkMsg."
   },
   "errAbortedMsg": {
@@ -2884,7 +2884,7 @@
     "message": "The extension could not confirm that JDownloader accepted the link."
   },
   "errJdownloaderUnreachableFix": {
-    "message": "Check the LinkGrabber and Downloads lists in JDownloader before retrying. Start JDownloader, enable its External Interface, and approve NexusMods Bypass when prompted."
+    "message": "Make sure JDownloader is open and its External Interface is on. Before trying again, look in JDownloader's LinkGrabber: the link may already be there."
   },
   "jdAccessTitle": {
     "message": "Allow NexusMods Bypass to reach JDownloader",
@@ -2925,6 +2925,10 @@
   "fnAccessDenied": {
     "message": "Not allowed. Files get a name built from Nexus's file details. You can allow it later in Firefox's add-on settings, under Permissions.",
     "description": "Shown when the file-name permission is refused."
+  },
+  "fnAccessWaiting": {
+    "message": "Your download is waiting for your answer. It goes on as soon as you choose.",
+    "description": "Shown on the file-name permission page when a download is waiting for the answer."
   },
   "setFileNamesLabel": {
     "message": "Nexus file names (Firefox)",

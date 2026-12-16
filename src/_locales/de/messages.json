@@ -136,10 +136,10 @@
     "message": "Stellen Sie die Internetverbindung wieder her und versuchen Sie es erneut."
   },
   "errNetworkErrorMsg": {
-    "message": "Die Anfrage an Nexus Mods konnte nicht abgeschlossen werden."
+    "message": "Nexus Mods ist nicht erreichbar."
   },
   "errNetworkErrorFix": {
-    "message": "Prüfen Sie Ihre Verbindung und versuchen Sie es erneut."
+    "message": "Prüfe deine Internetverbindung und versuche es dann erneut."
   },
   "errRequiresLoginMsg": {
     "message": "Sie sind nicht bei Nexus Mods angemeldet."
@@ -169,16 +169,16 @@
     "message": "Nexus zeigt auf der Seite der Datei:"
   },
   "errRateLimitedMsg": {
-    "message": "Nexus Mods drosselt derzeit die Anzahl der Anfragen."
+    "message": "Nexus Mods begrenzt Downloads gerade für einen Moment."
   },
   "errRateLimitedFix": {
-    "message": "Warten Sie einige Minuten, bevor Sie es erneut versuchen."
+    "message": "Zu viele Anfragen in kurzer Zeit. Warte ein paar Minuten und versuche es dann erneut."
   },
   "errAccountSuspendedMsg": {
-    "message": "Nexus Mods hat weitere Download-Anfragen vorübergehend gesperrt."
+    "message": "Nexus Mods hat deine Downloads für eine Weile pausiert."
   },
   "errAccountSuspendedFix": {
-    "message": "Warten Sie, bevor Sie es erneut versuchen, um die Sperre nicht zu verlängern."
+    "message": "Zu viele Downloads in kurzer Zeit. Warte, bevor du es erneut versuchst: Wer früher versucht, verlängert die Pause."
   },
   "errAccessDeniedMsg": {
     "message": "Nexus Mods hat den Zugriff auf diesen Download verweigert."
@@ -219,10 +219,10 @@
     "description": "Recovery advice for errCollectionUnavailableMsg."
   },
   "errServerErrorMsg": {
-    "message": "Bei Nexus Mods liegt ein serverseitiges Problem vor."
+    "message": "Nexus Mods hat gerade Probleme."
   },
   "errServerErrorFix": {
-    "message": "Warten Sie einen Moment und versuchen Sie es erneut."
+    "message": "Das liegt bei Nexus. Warte ein paar Minuten und versuche es dann erneut."
   },
   "errInvalidResponseMsg": {
     "message": "Nexus Mods hat eine unerwartete Antwort gesendet."
@@ -231,7 +231,7 @@
     "message": "Laden Sie die Dateiseite neu und versuchen Sie es erneut."
   },
   "errNoDownloadUrlMsg": {
-    "message": "Nexus Mods hat keinen nutzbaren Download-Link geliefert."
+    "message": "Nexus Mods hat für diese Datei keinen Download-Link geliefert."
   },
   "errNoDownloadUrlFix": {
     "message": "Öffnen Sie die Dateiseite, prüfen Sie Ihre Anmeldung und versuchen Sie es erneut."
@@ -261,10 +261,10 @@
     "message": "Der Download brach ab, bevor die Datei vollständig war."
   },
   "errNoNmmLinkMsg": {
-    "message": "Nexus Mods hat keinen gültigen Vortex-Link geliefert."
+    "message": "Nexus Mods hat für diese Datei keinen Vortex-Link geliefert."
   },
   "errNoNmmLinkFix": {
-    "message": "Prüfen Sie die Dateiseite und versuchen Sie es erneut, oder wechseln Sie zum Browser-Download."
+    "message": "Öffne die Dateiseite und versuche es erneut, oder wechsle zu Browser-Download."
   },
   "errAbortedMsg": {
     "message": "Die Anfrage wurde abgebrochen."
@@ -2494,7 +2494,7 @@
     "message": "The extension could not confirm that JDownloader accepted the link."
   },
   "errJdownloaderUnreachableFix": {
-    "message": "Check the LinkGrabber and Downloads lists in JDownloader before retrying. Start JDownloader, enable its External Interface, and approve NexusMods Bypass when prompted."
+    "message": "Stelle sicher, dass JDownloader läuft und sein External Interface aktiviert ist. Sieh vor einem neuen Versuch im LinkGrabber von JDownloader nach: Der Link ist vielleicht schon dort."
   },
   "jdAccessTitle": {
     "message": "NexusMods Bypass den Zugriff auf JDownloader erlauben"
@@ -2525,6 +2525,9 @@
   },
   "fnAccessDenied": {
     "message": "Nicht erlaubt. Dateien erhalten einen Namen aus den Dateiangaben von Nexus. Du kannst es später in den Add-on-Einstellungen von Firefox unter „Berechtigungen“ erlauben."
+  },
+  "fnAccessWaiting": {
+    "message": "Dein Download wartet auf deine Antwort. Er geht weiter, sobald du dich entscheidest."
   },
   "setFileNamesLabel": {
     "message": "Nexus-Dateinamen (Firefox)"

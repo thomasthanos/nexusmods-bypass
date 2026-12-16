@@ -136,10 +136,10 @@
     "message": "重新连接网络后重试。"
   },
   "errNetworkErrorMsg": {
-    "message": "无法完成对 Nexus Mods 的请求。"
+    "message": "无法连接 Nexus Mods。"
   },
   "errNetworkErrorFix": {
-    "message": "请检查网络连接后重试。"
+    "message": "请检查网络连接，然后重试。"
   },
   "errRequiresLoginMsg": {
     "message": "您尚未登录 Nexus Mods。"
@@ -169,16 +169,16 @@
     "message": "Nexus 在该文件的页面上显示："
   },
   "errRateLimitedMsg": {
-    "message": "Nexus Mods 正在临时限制请求频率。"
+    "message": "Nexus Mods 正在暂时限制下载。"
   },
   "errRateLimitedFix": {
-    "message": "请等待几分钟后重试。"
+    "message": "短时间内请求过多。请等几分钟再试。"
   },
   "errAccountSuspendedMsg": {
-    "message": "Nexus Mods 已暂时暂停后续下载请求。"
+    "message": "Nexus Mods 已暂时暂停你的下载。"
   },
   "errAccountSuspendedFix": {
-    "message": "请稍候再试，以免延长暂停时间。"
+    "message": "短时间内下载过多。请稍等再试：过早重试会让暂停更久。"
   },
   "errAccessDeniedMsg": {
     "message": "Nexus Mods 拒绝了此次下载的访问。"
@@ -219,10 +219,10 @@
     "description": "Recovery advice for errCollectionUnavailableMsg."
   },
   "errServerErrorMsg": {
-    "message": "Nexus Mods 服务器端出现问题。"
+    "message": "Nexus Mods 目前出现问题。"
   },
   "errServerErrorFix": {
-    "message": "请稍候后重试。"
+    "message": "这是 Nexus 那边的问题。请等几分钟再试。"
   },
   "errInvalidResponseMsg": {
     "message": "Nexus Mods 返回了意外的响应。"
@@ -231,7 +231,7 @@
     "message": "刷新文件页面后重试。"
   },
   "errNoDownloadUrlMsg": {
-    "message": "Nexus Mods 未返回可用的下载链接。"
+    "message": "Nexus Mods 没有提供此文件的下载链接。"
   },
   "errNoDownloadUrlFix": {
     "message": "打开文件页面，确认已登录后重试。"
@@ -261,10 +261,10 @@
     "message": "下载在文件传完之前就停止了。"
   },
   "errNoNmmLinkMsg": {
-    "message": "Nexus Mods 未返回有效的 Vortex 链接。"
+    "message": "Nexus Mods 没有提供此文件的 Vortex 链接。"
   },
   "errNoNmmLinkFix": {
-    "message": "请检查文件页面后重试，或改用浏览器下载。"
+    "message": "打开文件页面后重试，或改用浏览器下载。"
   },
   "errAbortedMsg": {
     "message": "请求已取消。"
@@ -2410,7 +2410,7 @@
     "message": "The extension could not confirm that JDownloader accepted the link."
   },
   "errJdownloaderUnreachableFix": {
-    "message": "Check the LinkGrabber and Downloads lists in JDownloader before retrying. Start JDownloader, enable its External Interface, and approve NexusMods Bypass when prompted."
+    "message": "请确认 JDownloader 已打开且其 External Interface 已启用。重试前请查看 JDownloader 的 LinkGrabber：链接可能已经在那里了。"
   },
   "jdAccessTitle": {
     "message": "允许 NexusMods Bypass 连接 JDownloader"
@@ -2441,6 +2441,9 @@
   },
   "fnAccessDenied": {
     "message": "未允许。文件会使用根据 Nexus 文件信息生成的名字。之后可以在 Firefox 附加组件设置的“权限”中允许。"
+  },
+  "fnAccessWaiting": {
+    "message": "你的下载正在等待你的回答。你一选择，它就会继续。"
   },
   "setFileNamesLabel": {
     "message": "Nexus 文件名（Firefox）"

@@ -50,11 +50,45 @@
     status.className = `setup-status${kind ? ` ${kind}` : ''}`;
   };
   const method = () => form.querySelector('input[name="method"]:checked')?.value || 'vortex';
+  // Firefox names a download by its link alone, and a newer Nexus file's link has no name: only with this
+  // optional permission does a browser download keep Nexus's own name (issue #62). Asked here, on install,
+  // for browser downloads, before any download needs it. Chromium never needs it.
+  const FILE_NAME_ORIGINS = ['https://*.nexus-cdn.com/*'];
+  const firefoxNames = !chrome.downloads?.onDeterminingFilename;
+  let fileNamesAllowed = false;
+  const showFileNames = () => {
+    $('setupFileNames').hidden = !firefoxNames || method() === 'vortex';
+    $('setupFileNamesAllow').hidden = fileNamesAllowed;
+    $('setupFileNamesStatus').textContent = fileNamesAllowed
+      ? t('setFileNamesAllowed', 'Allowed: newer files keep the names Nexus gives them.') : '';
+  };
+  if (firefoxNames) {
+    try {
+      chrome.permissions.contains({ origins: FILE_NAME_ORIGINS }, (granted) => {
+        void chrome.runtime.lastError;
+        fileNamesAllowed = granted === true;
+        showFileNames();
+      });
+    } catch (_) {
+    }
+    $('setupFileNamesAllow').addEventListener('click', () => {
+      // Straight from the click: Firefox grants a prompt only inside the user's action.
+      chrome.permissions.request({ origins: FILE_NAME_ORIGINS }, (granted) => {
+        void chrome.runtime.lastError;
+        fileNamesAllowed = granted === true;
+        showFileNames();
+        if (!fileNamesAllowed) {
+          $('setupFileNamesStatus').textContent = t('setFileNamesMissing', 'Not allowed: newer files get a name built from Nexus\'s file details.');
+        }
+      });
+    });
+  }
   const syncRows = () => {
     const vortex = method() === 'vortex';
     $('setupCloseRow').hidden = !vortex;
     $('setupFolderRow').hidden = vortex;
     $('setupTestVortex').hidden = !vortex;
+    showFileNames();
   };
   const editedFields = new Set();
   const markEdited = (event) => editedFields.add(event.target.name === 'method' ? 'method' : event.target.id);

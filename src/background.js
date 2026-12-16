@@ -580,7 +580,9 @@ function offerCdnNameAccess(opener = null, { force = false } = {}) {
     if (await hasCdnNameAccess()) return null;
     if (!force && await storageGetLocal(CDN_NAME_ASKED_KEY, 0)) return null;
     await storageSetLocal(CDN_NAME_ASKED_KEY, Date.now());
-    const tab = await openTabBeside(chrome.runtime.getURL(CDN_NAME_ACCESS_PAGE), opener).catch((error) => {
+    // Opened by a download, the page says that download is waiting for the answer.
+    const page = chrome.runtime.getURL(CDN_NAME_ACCESS_PAGE) + (force ? '' : '#waiting');
+    const tab = await openTabBeside(page, opener).catch((error) => {
       recordBackgroundError('File name access page', error.message);
       return null;
     });

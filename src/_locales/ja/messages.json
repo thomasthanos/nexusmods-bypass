@@ -136,10 +136,10 @@
     "message": "インターネットに再接続してから再試行してください。"
   },
   "errNetworkErrorMsg": {
-    "message": "Nexus Mods へのリクエストを完了できませんでした。"
+    "message": "Nexus Mods に接続できませんでした。"
   },
   "errNetworkErrorFix": {
-    "message": "接続を確認して再試行してください。"
+    "message": "インターネット接続を確認してから、もう一度お試しください。"
   },
   "errRequiresLoginMsg": {
     "message": "Nexus Mods にログインしていません。"
@@ -169,16 +169,16 @@
     "message": "Nexus はファイルのページにこう表示しています:"
   },
   "errRateLimitedMsg": {
-    "message": "Nexus Mods が一時的にリクエストを制限しています。"
+    "message": "Nexus Mods がしばらくダウンロードを制限しています。"
   },
   "errRateLimitedFix": {
-    "message": "数分待ってから再試行してください。"
+    "message": "短時間にリクエストが多すぎました。数分待ってから、もう一度お試しください。"
   },
   "errAccountSuspendedMsg": {
-    "message": "Nexus Mods が以降のダウンロード要求を一時的に停止しました。"
+    "message": "Nexus Mods がしばらくの間ダウンロードを一時停止しました。"
   },
   "errAccountSuspendedFix": {
-    "message": "停止期間が延びないよう、時間を置いてから再試行してください。"
+    "message": "短時間にダウンロードが多すぎました。時間をおいてからお試しください。早く試すと停止が長くなります。"
   },
   "errAccessDeniedMsg": {
     "message": "Nexus Mods がこのダウンロードへのアクセスを拒否しました。"
@@ -219,10 +219,10 @@
     "description": "Recovery advice for errCollectionUnavailableMsg."
   },
   "errServerErrorMsg": {
-    "message": "Nexus Mods 側でサーバーの問題が発生しています。"
+    "message": "Nexus Mods で現在問題が起きています。"
   },
   "errServerErrorFix": {
-    "message": "少し待ってから再試行してください。"
+    "message": "Nexus 側の問題です。数分待ってから、もう一度お試しください。"
   },
   "errInvalidResponseMsg": {
     "message": "Nexus Mods が予期しない応答を返しました。"
@@ -231,7 +231,7 @@
     "message": "ファイルページを再読み込みして再試行してください。"
   },
   "errNoDownloadUrlMsg": {
-    "message": "Nexus Mods から利用可能なダウンロードリンクが返されませんでした。"
+    "message": "Nexus Mods はこのファイルのダウンロードリンクを返しませんでした。"
   },
   "errNoDownloadUrlFix": {
     "message": "ファイルページを開き、ログイン状態を確認してから再試行してください。"
@@ -261,10 +261,10 @@
     "message": "ファイル全体が届く前にダウンロードが止まりました。"
   },
   "errNoNmmLinkMsg": {
-    "message": "Nexus Mods から有効な Vortex リンクが返されませんでした。"
+    "message": "Nexus Mods はこのファイルの Vortex リンクを返しませんでした。"
   },
   "errNoNmmLinkFix": {
-    "message": "ファイルページを確認して再試行するか、ブラウザーダウンロードに切り替えてください。"
+    "message": "ファイルページを開いてもう一度お試しいただくか、ブラウザーダウンロードに切り替えてください。"
   },
   "errAbortedMsg": {
     "message": "リクエストはキャンセルされました。"
@@ -2410,7 +2410,7 @@
     "message": "The extension could not confirm that JDownloader accepted the link."
   },
   "errJdownloaderUnreachableFix": {
-    "message": "Check the LinkGrabber and Downloads lists in JDownloader before retrying. Start JDownloader, enable its External Interface, and approve NexusMods Bypass when prompted."
+    "message": "JDownloader が起動していて External Interface がオンになっていることを確認してください。再試行の前に JDownloader の LinkGrabber を確認してください。リンクがすでに入っているかもしれません。"
   },
   "jdAccessTitle": {
     "message": "NexusMods Bypass に JDownloader への接続を許可"
@@ -2441,6 +2441,9 @@
   },
   "fnAccessDenied": {
     "message": "許可されていません。ファイルには Nexus のファイル情報から作った名前が付きます。あとで Firefox のアドオン設定の「権限」から許可できます。"
+  },
+  "fnAccessWaiting": {
+    "message": "ダウンロードはあなたの答えを待っています。選ぶとすぐに続きます。"
   },
   "setFileNamesLabel": {
     "message": "Nexus のファイル名（Firefox）"

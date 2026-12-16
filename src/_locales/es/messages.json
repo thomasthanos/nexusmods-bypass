@@ -136,10 +136,10 @@
     "message": "Vuelve a conectarte a internet y reinténtalo."
   },
   "errNetworkErrorMsg": {
-    "message": "No se pudo completar la solicitud a Nexus Mods."
+    "message": "No se pudo conectar con Nexus Mods."
   },
   "errNetworkErrorFix": {
-    "message": "Comprueba tu conexión y reinténtalo."
+    "message": "Revisa tu conexión a internet y vuelve a intentarlo."
   },
   "errRequiresLoginMsg": {
     "message": "No has iniciado sesión en Nexus Mods."
@@ -169,16 +169,16 @@
     "message": "Nexus muestra esto en la página del archivo:"
   },
   "errRateLimitedMsg": {
-    "message": "Nexus Mods está limitando temporalmente las solicitudes."
+    "message": "Nexus Mods está limitando las descargas por un momento."
   },
   "errRateLimitedFix": {
-    "message": "Espera unos minutos antes de volver a intentarlo."
+    "message": "Demasiadas solicitudes en poco tiempo. Espera unos minutos y vuelve a intentarlo."
   },
   "errAccountSuspendedMsg": {
-    "message": "Nexus Mods suspendió temporalmente más solicitudes de descarga."
+    "message": "Nexus Mods ha pausado tus descargas durante un tiempo."
   },
   "errAccountSuspendedFix": {
-    "message": "Espera antes de reintentar para no prolongar la suspensión."
+    "message": "Demasiadas descargas en poco tiempo. Espera antes de volver a intentarlo: si lo intentas antes, la pausa se alarga."
   },
   "errAccessDeniedMsg": {
     "message": "Nexus Mods denegó el acceso a esta descarga."
@@ -219,10 +219,10 @@
     "description": "Recovery advice for errCollectionUnavailableMsg."
   },
   "errServerErrorMsg": {
-    "message": "Nexus Mods tiene un problema en el servidor."
+    "message": "Nexus Mods tiene problemas en este momento."
   },
   "errServerErrorFix": {
-    "message": "Espera un momento y reinténtalo."
+    "message": "El problema es de Nexus. Espera unos minutos y vuelve a intentarlo."
   },
   "errInvalidResponseMsg": {
     "message": "Nexus Mods devolvió una respuesta inesperada."
@@ -231,7 +231,7 @@
     "message": "Actualiza la página del archivo y reinténtalo."
   },
   "errNoDownloadUrlMsg": {
-    "message": "Nexus Mods no devolvió un enlace de descarga utilizable."
+    "message": "Nexus Mods no dio un enlace de descarga para este archivo."
   },
   "errNoDownloadUrlFix": {
     "message": "Abre la página del archivo, comprueba que has iniciado sesión y reinténtalo."
@@ -261,10 +261,10 @@
     "message": "La descarga se detuvo antes de completar el archivo."
   },
   "errNoNmmLinkMsg": {
-    "message": "Nexus Mods no devolvió un enlace de Vortex válido."
+    "message": "Nexus Mods no dio un enlace de Vortex para este archivo."
   },
   "errNoNmmLinkFix": {
-    "message": "Revisa la página del archivo y reinténtalo, o cambia a descarga por navegador."
+    "message": "Abre la página del archivo y vuelve a intentarlo, o cambia a Descarga del navegador."
   },
   "errAbortedMsg": {
     "message": "La solicitud se canceló."
@@ -2494,7 +2494,7 @@
     "message": "The extension could not confirm that JDownloader accepted the link."
   },
   "errJdownloaderUnreachableFix": {
-    "message": "Check the LinkGrabber and Downloads lists in JDownloader before retrying. Start JDownloader, enable its External Interface, and approve NexusMods Bypass when prompted."
+    "message": "Asegúrate de que JDownloader esté abierto y su External Interface activado. Antes de reintentar, mira en el LinkGrabber de JDownloader: puede que el enlace ya esté ahí."
   },
   "jdAccessTitle": {
     "message": "Permitir que NexusMods Bypass se comunique con JDownloader"
@@ -2525,6 +2525,9 @@
   },
   "fnAccessDenied": {
     "message": "No permitido. Los archivos reciben un nombre creado a partir de los datos del archivo en Nexus. Puedes permitirlo más tarde en la configuración del complemento en Firefox, en Permisos."
+  },
+  "fnAccessWaiting": {
+    "message": "Tu descarga está esperando tu respuesta. Continúa en cuanto elijas."
   },
   "setFileNamesLabel": {
     "message": "Nombres de archivo de Nexus (Firefox)"

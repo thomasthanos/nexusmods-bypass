@@ -136,10 +136,10 @@
     "message": "İnternete yeniden bağlanıp tekrar deneyin."
   },
   "errNetworkErrorMsg": {
-    "message": "Nexus Mods'a yapılan istek tamamlanamadı."
+    "message": "Nexus Mods'a ulaşılamadı."
   },
   "errNetworkErrorFix": {
-    "message": "Bağlantınızı kontrol edip tekrar deneyin."
+    "message": "İnternet bağlantınızı kontrol edin, sonra yeniden deneyin."
   },
   "errRequiresLoginMsg": {
     "message": "Nexus Mods'ta oturum açmamışsınız."
@@ -169,16 +169,16 @@
     "message": "Nexus dosyanın sayfasında şunu gösteriyor:"
   },
   "errRateLimitedMsg": {
-    "message": "Nexus Mods geçici olarak istekleri sınırlıyor."
+    "message": "Nexus Mods indirmeleri kısa bir süre sınırlıyor."
   },
   "errRateLimitedFix": {
-    "message": "Tekrar denemeden önce birkaç dakika bekleyin."
+    "message": "Kısa sürede çok fazla istek. Birkaç dakika bekleyin, sonra yeniden deneyin."
   },
   "errAccountSuspendedMsg": {
-    "message": "Nexus Mods, sonraki indirme isteklerini geçici olarak durdurdu."
+    "message": "Nexus Mods indirmelerinizi bir süreliğine duraklattı."
   },
   "errAccountSuspendedFix": {
-    "message": "Sürenin uzamaması için tekrar denemeden önce bekleyin."
+    "message": "Kısa sürede çok fazla indirme. Yeniden denemeden önce bekleyin: erken denemek duraklamayı uzatır."
   },
   "errAccessDeniedMsg": {
     "message": "Nexus Mods bu indirmeye erişimi reddetti."
@@ -219,10 +219,10 @@
     "description": "Recovery advice for errCollectionUnavailableMsg."
   },
   "errServerErrorMsg": {
-    "message": "Nexus Mods tarafında bir sunucu sorunu var."
+    "message": "Nexus Mods şu anda sorun yaşıyor."
   },
   "errServerErrorFix": {
-    "message": "Biraz bekleyip tekrar deneyin."
+    "message": "Sorun Nexus tarafında. Birkaç dakika bekleyin, sonra yeniden deneyin."
   },
   "errInvalidResponseMsg": {
     "message": "Nexus Mods beklenmeyen bir yanıt döndürdü."
@@ -231,7 +231,7 @@
     "message": "Dosya sayfasını yenileyip tekrar deneyin."
   },
   "errNoDownloadUrlMsg": {
-    "message": "Nexus Mods kullanılabilir bir indirme bağlantısı döndürmedi."
+    "message": "Nexus Mods bu dosya için bir indirme bağlantısı vermedi."
   },
   "errNoDownloadUrlFix": {
     "message": "Dosya sayfasını açın, oturumunuzun açık olduğunu doğrulayın ve tekrar deneyin."
@@ -261,10 +261,10 @@
     "message": "İndirme, dosya tamamlanmadan durdu."
   },
   "errNoNmmLinkMsg": {
-    "message": "Nexus Mods geçerli bir Vortex bağlantısı döndürmedi."
+    "message": "Nexus Mods bu dosya için bir Vortex bağlantısı vermedi."
   },
   "errNoNmmLinkFix": {
-    "message": "Dosya sayfasını kontrol edip tekrar deneyin ya da tarayıcı indirmesine geçin."
+    "message": "Dosya sayfasını açıp yeniden deneyin ya da Tarayıcı indirmesine geçin."
   },
   "errAbortedMsg": {
     "message": "İstek iptal edildi."
@@ -2494,7 +2494,7 @@
     "message": "The extension could not confirm that JDownloader accepted the link."
   },
   "errJdownloaderUnreachableFix": {
-    "message": "Check the LinkGrabber and Downloads lists in JDownloader before retrying. Start JDownloader, enable its External Interface, and approve NexusMods Bypass when prompted."
+    "message": "JDownloader'ın açık ve External Interface'inin etkin olduğundan emin olun. Yeniden denemeden önce JDownloader'ın LinkGrabber'ına bakın: bağlantı zaten orada olabilir."
   },
   "jdAccessTitle": {
     "message": "NexusMods Bypass'ın JDownloader'a erişmesine izin ver"
@@ -2525,6 +2525,9 @@
   },
   "fnAccessDenied": {
     "message": "İzin verilmedi. Dosyalara Nexus'taki dosya bilgilerinden oluşturulan bir ad verilir. Daha sonra Firefox'un eklenti ayarlarında, İzinler bölümünden izin verebilirsiniz."
+  },
+  "fnAccessWaiting": {
+    "message": "İndirmeniz yanıtınızı bekliyor. Seçim yaptığınız anda devam eder."
   },
   "setFileNamesLabel": {
     "message": "Nexus dosya adları (Firefox)"

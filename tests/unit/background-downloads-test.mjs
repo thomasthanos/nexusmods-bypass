@@ -2265,7 +2265,7 @@ async function newerNexusFilesKeepTheirOwnName() {
       await tick();
       assert.equal(JSON.stringify(asked.at(-1)), JSON.stringify({ origins: ['https://*.nexus-cdn.com/*'] }));
       assert.equal(askedPages.length, 1, 'the page that asks opens');
-      assert.match(askedPages[0], /onboarding\/file-names\.html$/);
+      assert.match(askedPages[0], /onboarding\/file-names\.html#waiting$/, 'and says a download is waiting');
       assert.equal(started.length, before, 'and the download waits for the answer');
       granted = true;
       assert.equal(await H.CDN_NAME_ANSWER({}, { url: 'moz-extension://x/onboarding/file-names.html' }), true);
@@ -2293,6 +2293,7 @@ async function newerNexusFilesKeepTheirOwnName() {
         'the report and the settings can tell it was asked and not allowed');
       assert.equal(await H.OPEN_CDN_NAME_ACCESS({}, { tab: { id: 3 } }), true, 'asked from the settings, it opens again');
       assert.equal(askedPages.length, 3);
+      assert.match(askedPages[2], /onboarding\/file-names\.html$/, 'with no download waiting');
       for (const fn of removedListeners) fn(98);
 
       global.chrome.downloads = chromium;

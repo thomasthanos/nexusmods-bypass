@@ -136,10 +136,10 @@
     "message": "Συνδεθείτε ξανά στο διαδίκτυο και δοκιμάστε ξανά."
   },
   "errNetworkErrorMsg": {
-    "message": "Το αίτημα προς το Nexus Mods δεν ολοκληρώθηκε."
+    "message": "Δεν ήταν δυνατή η σύνδεση με το Nexus Mods."
   },
   "errNetworkErrorFix": {
-    "message": "Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά."
+    "message": "Ελέγξτε τη σύνδεσή σας στο internet και δοκιμάστε ξανά."
   },
   "errRequiresLoginMsg": {
     "message": "Δεν έχετε συνδεθεί στο Nexus Mods."
@@ -169,16 +169,16 @@
     "message": "Το Nexus δείχνει αυτό στη σελίδα του αρχείου:"
   },
   "errRateLimitedMsg": {
-    "message": "Το Nexus Mods περιορίζει προσωρινά τον αριθμό αιτημάτων."
+    "message": "Το Nexus Mods περιορίζει προσωρινά τις λήψεις."
   },
   "errRateLimitedFix": {
-    "message": "Περιμένετε μερικά λεπτά πριν δοκιμάσετε ξανά."
+    "message": "Πάρα πολλά αιτήματα σε λίγο χρόνο. Περιμένετε λίγα λεπτά και δοκιμάστε ξανά."
   },
   "errAccountSuspendedMsg": {
-    "message": "Το Nexus Mods ανέστειλε προσωρινά περαιτέρω αιτήματα λήψης."
+    "message": "Το Nexus Mods σταμάτησε προσωρινά τις λήψεις σας."
   },
   "errAccountSuspendedFix": {
-    "message": "Περιμένετε πριν δοκιμάσετε ξανά για να μην παραταθεί η αναστολή."
+    "message": "Πάρα πολλές λήψεις σε λίγο χρόνο. Περιμένετε πριν δοκιμάσετε ξανά: αν δοκιμάσετε νωρίτερα, η παύση μεγαλώνει."
   },
   "errAccessDeniedMsg": {
     "message": "Το Nexus Mods απέρριψε την πρόσβαση σε αυτή τη λήψη."
@@ -219,10 +219,10 @@
     "description": "Recovery advice for errCollectionUnavailableMsg."
   },
   "errServerErrorMsg": {
-    "message": "Το Nexus Mods αντιμετωπίζει πρόβλημα στον διακομιστή."
+    "message": "Το Nexus Mods έχει προβλήματα αυτή τη στιγμή."
   },
   "errServerErrorFix": {
-    "message": "Περιμένετε λίγο και δοκιμάστε ξανά."
+    "message": "Το πρόβλημα είναι στο Nexus. Περιμένετε λίγα λεπτά και δοκιμάστε ξανά."
   },
   "errInvalidResponseMsg": {
     "message": "Το Nexus Mods επέστρεψε μη αναμενόμενη απάντηση."
@@ -231,7 +231,7 @@
     "message": "Ανανεώστε τη σελίδα του αρχείου και δοκιμάστε ξανά."
   },
   "errNoDownloadUrlMsg": {
-    "message": "Το Nexus Mods δεν επέστρεψε αξιοποιήσιμο σύνδεσμο λήψης."
+    "message": "Το Nexus Mods δεν έδωσε σύνδεσμο λήψης για αυτό το αρχείο."
   },
   "errNoDownloadUrlFix": {
     "message": "Ανοίξτε τη σελίδα του αρχείου, βεβαιωθείτε ότι έχετε συνδεθεί και δοκιμάστε ξανά."
@@ -261,10 +261,10 @@
     "message": "Η λήψη σταμάτησε πριν έρθει ολόκληρο το αρχείο."
   },
   "errNoNmmLinkMsg": {
-    "message": "Το Nexus Mods δεν επέστρεψε έγκυρο σύνδεσμο Vortex."
+    "message": "Το Nexus Mods δεν έδωσε σύνδεσμο Vortex για αυτό το αρχείο."
   },
   "errNoNmmLinkFix": {
-    "message": "Ελέγξτε τη σελίδα του αρχείου και δοκιμάστε ξανά, ή αλλάξτε σε λήψη μέσω προγράμματος περιήγησης."
+    "message": "Ανοίξτε τη σελίδα του αρχείου και δοκιμάστε ξανά, ή αλλάξτε σε Browser Download."
   },
   "errAbortedMsg": {
     "message": "Το αίτημα ακυρώθηκε."
@@ -2494,7 +2494,7 @@
     "message": "The extension could not confirm that JDownloader accepted the link."
   },
   "errJdownloaderUnreachableFix": {
-    "message": "Check the LinkGrabber and Downloads lists in JDownloader before retrying. Start JDownloader, enable its External Interface, and approve NexusMods Bypass when prompted."
+    "message": "Βεβαιωθείτε ότι το JDownloader είναι ανοιχτό και ότι το External Interface του είναι ενεργό. Πριν δοκιμάσετε ξανά, κοιτάξτε στο LinkGrabber του JDownloader: ο σύνδεσμος μπορεί να είναι ήδη εκεί."
   },
   "jdAccessTitle": {
     "message": "Επιτρέψτε στο NexusMods Bypass να επικοινωνεί με το JDownloader"
@@ -2525,6 +2525,9 @@
   },
   "fnAccessDenied": {
     "message": "Δεν επιτράπηκε. Τα αρχεία παίρνουν όνομα από τα στοιχεία του αρχείου στο Nexus. Μπορείτε να το επιτρέψετε αργότερα στις ρυθμίσεις του πρόσθετου στον Firefox, στα Δικαιώματα."
+  },
+  "fnAccessWaiting": {
+    "message": "Η λήψη σας περιμένει την απάντησή σας. Συνεχίζει μόλις επιλέξετε."
   },
   "setFileNamesLabel": {
     "message": "Ονόματα αρχείων του Nexus (Firefox)"

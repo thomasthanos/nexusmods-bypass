@@ -136,10 +136,10 @@
     "message": "Reconnectez-vous à Internet, puis réessayez."
   },
   "errNetworkErrorMsg": {
-    "message": "La requête vers Nexus Mods n'a pas pu aboutir."
+    "message": "Impossible de joindre Nexus Mods."
   },
   "errNetworkErrorFix": {
-    "message": "Vérifiez votre connexion et réessayez."
+    "message": "Vérifiez votre connexion internet, puis réessayez."
   },
   "errRequiresLoginMsg": {
     "message": "Vous n'êtes pas connecté à Nexus Mods."
@@ -169,16 +169,16 @@
     "message": "Nexus affiche ceci sur la page du fichier :"
   },
   "errRateLimitedMsg": {
-    "message": "Nexus Mods limite temporairement le nombre de requêtes."
+    "message": "Nexus Mods limite les téléchargements pour un moment."
   },
   "errRateLimitedFix": {
-    "message": "Patientez quelques minutes avant de réessayer."
+    "message": "Trop de demandes en peu de temps. Attendez quelques minutes, puis réessayez."
   },
   "errAccountSuspendedMsg": {
-    "message": "Nexus Mods a temporairement suspendu les demandes de téléchargement."
+    "message": "Nexus Mods a mis vos téléchargements en pause pour un moment."
   },
   "errAccountSuspendedFix": {
-    "message": "Attendez avant de réessayer afin de ne pas prolonger la suspension."
+    "message": "Trop de téléchargements en peu de temps. Attendez avant de réessayer : réessayer plus tôt prolonge la pause."
   },
   "errAccessDeniedMsg": {
     "message": "Nexus Mods a refusé l'accès à ce téléchargement."
@@ -219,10 +219,10 @@
     "description": "Recovery advice for errCollectionUnavailableMsg."
   },
   "errServerErrorMsg": {
-    "message": "Nexus Mods rencontre un problème côté serveur."
+    "message": "Nexus Mods rencontre des problèmes en ce moment."
   },
   "errServerErrorFix": {
-    "message": "Patientez un instant et réessayez."
+    "message": "Le problème vient de Nexus. Attendez quelques minutes, puis réessayez."
   },
   "errInvalidResponseMsg": {
     "message": "Nexus Mods a renvoyé une réponse inattendue."
@@ -231,7 +231,7 @@
     "message": "Actualisez la page du fichier et réessayez."
   },
   "errNoDownloadUrlMsg": {
-    "message": "Nexus Mods n'a pas renvoyé de lien de téléchargement exploitable."
+    "message": "Nexus Mods n'a pas fourni de lien de téléchargement pour ce fichier."
   },
   "errNoDownloadUrlFix": {
     "message": "Ouvrez la page du fichier, vérifiez que vous êtes connecté, puis réessayez."
@@ -261,10 +261,10 @@
     "message": "Le téléchargement s’est arrêté avant la fin du fichier."
   },
   "errNoNmmLinkMsg": {
-    "message": "Nexus Mods n'a pas renvoyé de lien Vortex valide."
+    "message": "Nexus Mods n'a pas fourni de lien Vortex pour ce fichier."
   },
   "errNoNmmLinkFix": {
-    "message": "Vérifiez la page du fichier et réessayez, ou passez au téléchargement par navigateur."
+    "message": "Ouvrez la page du fichier et réessayez, ou passez au téléchargement par le navigateur."
   },
   "errAbortedMsg": {
     "message": "La requête a été annulée."
@@ -2494,7 +2494,7 @@
     "message": "The extension could not confirm that JDownloader accepted the link."
   },
   "errJdownloaderUnreachableFix": {
-    "message": "Check the LinkGrabber and Downloads lists in JDownloader before retrying. Start JDownloader, enable its External Interface, and approve NexusMods Bypass when prompted."
+    "message": "Vérifiez que JDownloader est ouvert et que son External Interface est activée. Avant de réessayer, regardez dans le LinkGrabber de JDownloader : le lien y est peut-être déjà."
   },
   "jdAccessTitle": {
     "message": "Autoriser NexusMods Bypass à joindre JDownloader"
@@ -2525,6 +2525,9 @@
   },
   "fnAccessDenied": {
     "message": "Non autorisé. Les fichiers reçoivent un nom construit à partir des informations du fichier sur Nexus. Vous pourrez l'autoriser plus tard dans les paramètres du module dans Firefox, sous Permissions."
+  },
+  "fnAccessWaiting": {
+    "message": "Votre téléchargement attend votre réponse. Il reprend dès que vous choisissez."
   },
   "setFileNamesLabel": {
     "message": "Noms de fichiers Nexus (Firefox)"

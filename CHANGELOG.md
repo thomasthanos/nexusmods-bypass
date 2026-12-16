@@ -45,6 +45,8 @@ commits remain grouped by date with links to the corresponding changes. Pre-spli
 
 - **Firefox file names keep working after you click Allow ([#62](https://github.com/thomasthanos/nexusmods-bypass/issues/62)).** In 4.1.6, the download that opened the Allow page was saved before you answered, so it kept the built name. Downloading it again within a minute was taken for the same download. So even after allowing, you still saw `void_Audi_RSQ-27523-1-0-3-…zip`. That download now waits for your answer, for up to 90 seconds or until the page is closed, and then keeps Nexus's own name.
 - **A way back to Nexus's file names (Firefox).** If the Allow page was closed or declined, **Settings → Downloads → Browser downloads** now shows whether file names are allowed, with an **Allow** button. A download saved under a built name also shows a short notice with the same button, at most once a day. Bug reports say whether the permission is allowed.
+- **Clearer Firefox file-name question.** The Allow page says when a download is waiting for your answer, and it stays awake while you read it. New Firefox installs can allow it on the welcome page, next to the other setup choices.
+- **Simpler error messages.** Six common messages are rewritten in plain words in all 13 languages, for example *Could not reach Nexus Mods*, *Nexus Mods is having problems right now* and *Nexus Mods has paused your downloads for a while*.
 
 <a id="release-4-1-6"></a>
 
