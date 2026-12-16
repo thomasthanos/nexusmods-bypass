@@ -17,6 +17,7 @@ commits remain grouped by date with links to the corresponding changes. Pre-spli
 
 <p align="center">
   <a href="https://github.com/thomasthanos/nexusmods-bypass/releases/latest"><kbd> Latest release ↗ </kbd></a>&ensp;·&ensp;
+  <a href="#release-4-1-7"><kbd> 4.1.7 </kbd></a>&ensp;·&ensp;
   <a href="#release-4-1-6"><kbd> 4.1.6 </kbd></a>&ensp;·&ensp;
   <a href="#release-4-1-5"><kbd> 4.1.5 </kbd></a>&ensp;·&ensp;
   <a href="#release-4-1-4"><kbd> 4.1.4 </kbd></a>&ensp;·&ensp;
@@ -42,6 +43,10 @@ commits remain grouped by date with links to the corresponding changes. Pre-spli
 <a id="unreleased"></a>
 
 ## Unreleased
+
+<a id="release-4-1-7"></a>
+
+## 4.1.7 — 2026-12-16
 
 - **Firefox file names keep working after you click Allow ([#62](https://github.com/thomasthanos/nexusmods-bypass/issues/62)).** In 4.1.6, the download that opened the Allow page was saved before you answered, so it kept the built name. Downloading it again within a minute was taken for the same download. So even after allowing, you still saw `void_Audi_RSQ-27523-1-0-3-…zip`. That download now waits for your answer, for up to 90 seconds or until the page is closed, and then keeps Nexus's own name.
 - **A way back to Nexus's file names (Firefox).** If the Allow page was closed or declined, **Settings → Downloads → Browser downloads** now shows whether file names are allowed, with an **Allow** button. A download saved under a built name also shows a short notice with the same button, at most once a day. Bug reports say whether the permission is allowed.
