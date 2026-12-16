@@ -42,6 +42,11 @@
     chrome.permissions.request({ origins: ORIGINS }, (granted) => {
       void chrome.runtime.lastError;
       show(granted === true);
+      // A download waiting for this answer goes on now (background.js awaitCdnNameAnswer).
+      try {
+        chrome.runtime.sendMessage({ type: 'CDN_NAME_ANSWER' }, () => void chrome.runtime.lastError);
+      } catch (_) {
+      }
     });
   });
 })();

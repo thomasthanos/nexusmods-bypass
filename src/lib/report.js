@@ -323,6 +323,35 @@
     return marker ? `on · used on this page (${marker})` : 'on · not needed on this page';
   }
 
+  // Firefox only (issue #62): whether a newer Nexus file can keep Nexus's own name, which needs the optional
+  // permission to read it from nexus-cdn.com. A report that said nothing about it could not tell a declined
+  // permission from a fault. '' where the browser names files itself.
+  function describeFileNames() {
+    return new Promise((resolve) => {
+      // A worker that does not answer must not hold the report back.
+      const timer = setTimeout(() => resolve(''), 1500);
+      const done = (value) => { clearTimeout(timer); resolve(value); };
+      try {
+        if (!chrome?.runtime?.id) {
+          done('');
+          return;
+        }
+        chrome.runtime.sendMessage({ type: 'CDN_NAME_STATUS' }, (reply) => {
+          void chrome.runtime.lastError;
+          const status = reply?.ok ? reply.value : null;
+          if (!status?.needed) {
+            done('');
+            return;
+          }
+          const asked = Number(status.askedAt) > 0 ? `asked ${new Date(Number(status.askedAt)).toISOString().slice(0, 10)}` : 'not asked yet';
+          done(status.granted ? 'Nexus names (permission allowed)' : `built names (permission not allowed, ${asked})`);
+        });
+      } catch (_) {
+        done('');
+      }
+    });
+  }
+
   async function describeSession(errorCount, cfg = null) {
     const lines = ['──────── Session ────────'];
     const total = await cachedTotalDownloads();
@@ -333,6 +362,8 @@
     lines.push(`Last action:       ${action || '(none recorded this page)'}`);
 
     lines.push(`Cloudflare fallback: ${describeFallback(cfg)}`);
+    const fileNames = await describeFileNames();
+    if (fileNames) lines.push(`File names:        ${fileNames}`);
     return lines;
   }
 

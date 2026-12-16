@@ -2442,6 +2442,24 @@
   "fnAccessDenied": {
     "message": "許可されていません。ファイルには Nexus のファイル情報から作った名前が付きます。あとで Firefox のアドオン設定の「権限」から許可できます。"
   },
+  "setFileNamesLabel": {
+    "message": "Nexus のファイル名（Firefox）"
+  },
+  "setFileNamesAllowed": {
+    "message": "許可済み：新しいファイルは Nexus が付けた名前で保存されます。"
+  },
+  "setFileNamesMissing": {
+    "message": "未許可：新しいファイルには Nexus のファイル情報から作った名前が付きます。"
+  },
+  "setFileNamesAllow": {
+    "message": "許可"
+  },
+  "noticeFileNamesTitle": {
+    "message": "作成した名前で保存しました"
+  },
+  "noticeFileNamesDetail": {
+    "message": "Firefox は Nexus のファイルを、Mod マネージャーやコレクションが想定する Nexus 本来の名前で保存できます。一度許可すると、次回以降のダウンロードはその名前で保存されます。"
+  },
   "errJdownloaderPermissionMsg": {
     "message": "JDownloader にリンクを送るには NexusMods Bypass への許可が必要です。何も送られていません。"
   },

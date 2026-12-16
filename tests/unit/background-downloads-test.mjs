@@ -2235,33 +2235,78 @@ async function newerNexusFilesKeepTheirOwnName() {
     assert.equal(started.at(-1).filename, 'Collection (Rev 54)/Animation Queue Fix-82395-1-0-2-1751561820.zip', 'and so does a collection file');
 
     // Issue #62 (Firefox 4.1.5): the CDN exposes no Content-Disposition to the extension without a host
-    // permission (Access-Control-Allow-Origin: *, no Access-Control-Expose-Headers), so the published name
-    // below was never read and the classic name stood in. Firefox asks for the permission once, on a page of
-    // its own, and the download does not wait for the answer. Chromium names from the answer and never asks.
+    // permission (Access-Control-Allow-Origin: *, no Access-Control-Expose-Headers), so the published name was
+    // never read and the classic name stood in. Firefox asks for the permission once, on a page of its own.
+    // On 4.1.6 the download that opened that page was named before the answer, and downloading it again within
+    // a minute was taken for the same download, so the reporter allowed it and still saw the built name. That
+    // download now waits for the answer. Chromium names from the answer and never asks.
     const savedPermissions = global.chrome.permissions;
     const savedCreate = global.chrome.tabs.create;
+    const savedOnRemoved = global.chrome.tabs.onRemoved;
+    const savedFetch = context.fetch;
+    const published = 'void_Audi_RSQ 27523 1.0.3 2026-08-12T12-51Z FKtYKraZp.zip';
+    let granted = false;
     const askedPages = [];
     const asked = [];
-    global.chrome.permissions = { contains: (query, callback) => { asked.push(query); callback(false); } };
+    const removedListeners = new Set();
+    global.chrome.permissions = { contains: (query, callback) => { asked.push(query); callback(granted); } };
     global.chrome.tabs.create = (properties, callback) => { askedPages.push(properties.url); callback?.({ id: 98 }); };
+    global.chrome.tabs.onRemoved = { addListener: (fn) => removedListeners.add(fn), removeListener: (fn) => removedListeners.delete(fn) };
+    // As the CDN does: the header is there only for a request the permission lets the extension read.
+    context.fetch = async () => ({ ok: true, status: 200, headers: { get: (key) => (key === 'Content-Disposition' && granted
+      ? `attachment; filename*=UTF-8''${encodeURIComponent(published)}` : '') },
+    body: { getReader: () => ({ read: async () => ({ value: Uint8Array.from([0x50, 0x4b, 0x03, 0x04]), done: false }) }) } });
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
     await storageSetLocal('nxtk_cdn_names_asked', 0);
     try {
-      await single('');
-      await context.startNdcDownload({ id: 'job-uuid', folder: collectionFolder, tabId: 7 }, item, uuid);
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      const allowed = context.startNdcDownload({ id: 'job-uuid', folder: collectionFolder, tabId: 7 }, item, uuid);
+      for (let i = 0; i < 20 && !askedPages.length; i += 1) await tick();
+      const before = started.length;
+      await tick();
       assert.equal(JSON.stringify(asked.at(-1)), JSON.stringify({ origins: ['https://*.nexus-cdn.com/*'] }));
-      assert.equal(askedPages.length, 1, 'the page that asks opens once, not on every download');
+      assert.equal(askedPages.length, 1, 'the page that asks opens');
       assert.match(askedPages[0], /onboarding\/file-names\.html$/);
-      assert.match(started.at(-1).filename, /^Collection \(Rev 54\)\/Animation Queue Fix-798212\.zip$/, 'meanwhile the download goes on under the built name');
+      assert.equal(started.length, before, 'and the download waits for the answer');
+      granted = true;
+      assert.equal(await H.CDN_NAME_ANSWER({}, { url: 'moz-extension://x/onboarding/file-names.html' }), true);
+      await allowed;
+      assert.equal(started.at(-1).filename, `Collection (Rev 54)/${published}`, 'allowed there, it keeps Nexus\'s own name');
+
+      // Closed without an answer, it goes on under the built name, and the page is not opened again. The
+      // page that started it says so once a day, with a way to allow it after all.
+      granted = false;
+      await storageSetLocal('nxtk_cdn_names_asked', 0);
+      await storageSetLocal('nxtk_cdn_names_reminded', 0);
+      const closed = single('');
+      for (let i = 0; i < 20 && askedPages.length < 2; i += 1) await tick();
+      assert.equal(askedPages.length, 2);
+      for (const fn of removedListeners) fn(98);
+      assert.equal((await closed).remindFileNames, true, 'the page is told the file got a built name');
+      assert.equal(started.at(-1).filename, 'Animation Queue Fix-798212.zip', 'a closed page lets the download go on');
+      assert.equal((await single('')).remindFileNames, undefined, 'at most once a day');
+      assert.equal(askedPages.length, 2, 'asked once, not on every download');
+      await storageSetLocal('nxtk_cdn_names_reminded', 0);
+      granted = true;
+      assert.equal((await single('')).remindFileNames, undefined, 'and never once the name is Nexus\'s');
+      granted = false;
+      assert.deepEqual({ ...await H.CDN_NAME_STATUS() }, { needed: true, granted: false, askedAt: (await storageGetLocal('nxtk_cdn_names_asked', 0)) },
+        'the report and the settings can tell it was asked and not allowed');
+      assert.equal(await H.OPEN_CDN_NAME_ACCESS({}, { tab: { id: 3 } }), true, 'asked from the settings, it opens again');
+      assert.equal(askedPages.length, 3);
+      for (const fn of removedListeners) fn(98);
+
       global.chrome.downloads = chromium;
       await storageSetLocal('nxtk_cdn_names_asked', 0);
       await context.namedDownloadPlan(uuid, '', { modName: 'Animation Queue Fix', fileId: '798212' });
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      assert.equal(askedPages.length, 1, 'Chromium is never asked');
+      await tick();
+      assert.equal(askedPages.length, 3, 'Chromium is never asked');
+      assert.equal((await H.CDN_NAME_STATUS()).needed, false);
       global.chrome.downloads = firefox;
     } finally {
       global.chrome.permissions = savedPermissions;
       global.chrome.tabs.create = savedCreate;
+      global.chrome.tabs.onRemoved = savedOnRemoved;
+      context.fetch = savedFetch;
     }
 
     const urlEncodedArchive = 'void_Audi_RSQ%2027523%201.0.3%202026-08-12T12-51Z%20FKtYKraZp.zip';

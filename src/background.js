@@ -572,19 +572,55 @@ function hasCdnNameAccess() {
 }
 
 // Opens the page that asks for it beside the tab that needs it, once per install: the person can grant it
-// later in the add-on's permissions, and a page on every download would be a nag.
-function offerCdnNameAccess(opener = null) {
-  if (chrome.downloads?.onDeterminingFilename?.addListener) return Promise.resolve(false);
+// later in the add-on's permissions or the extension's settings, and a page on every download would be a nag.
+// Resolves with the page's tab, or null when nothing was opened.
+function offerCdnNameAccess(opener = null, { force = false } = {}) {
+  if (chrome.downloads?.onDeterminingFilename?.addListener) return Promise.resolve(null);
   cdnNameOffer ||= (async () => {
-    if (await hasCdnNameAccess()) return false;
-    if (await storageGetLocal(CDN_NAME_ASKED_KEY, 0)) return false;
+    if (await hasCdnNameAccess()) return null;
+    if (!force && await storageGetLocal(CDN_NAME_ASKED_KEY, 0)) return null;
     await storageSetLocal(CDN_NAME_ASKED_KEY, Date.now());
-    await openTabBeside(chrome.runtime.getURL(CDN_NAME_ACCESS_PAGE), opener).catch((error) => {
+    const tab = await openTabBeside(chrome.runtime.getURL(CDN_NAME_ACCESS_PAGE), opener).catch((error) => {
       recordBackgroundError('File name access page', error.message);
+      return null;
     });
-    return true;
+    if (tab) awaitCdnNameAnswer(tab.id);
+    return tab;
   })().finally(() => { cdnNameOffer = null; });
   return cdnNameOffer;
+}
+
+// Issue #62 on 4.1.6: the download that opened the page was named before the answer, so it kept the built
+// name, and downloading it again within a minute was taken for the same download ("already downloading").
+// The person allowed it and still saw the built name. A download that needs the name now waits for the
+// answer while the page is open: until it is given on the page, the tab is closed, or CDN_NAME_ANSWER_WAIT_MS.
+let CDN_NAME_ANSWER_WAIT_MS = 90 * 1000;
+let cdnNameAnswer = null;
+
+function awaitCdnNameAnswer(tabId) {
+  if (cdnNameAnswer) return cdnNameAnswer.promise;
+  let resolve;
+  const promise = new Promise((done) => { resolve = done; });
+  const onRemoved = (id) => {
+    if (id === tabId) hasCdnNameAccess().then((granted) => finish(granted));
+  };
+  const finish = (granted) => {
+    if (cdnNameAnswer?.promise !== promise) return;
+    cdnNameAnswer = null;
+    clearTimeout(timer);
+    try { chrome.tabs.onRemoved?.removeListener?.(onRemoved); } catch (_) { }
+    resolve(granted === true);
+  };
+  const timer = setTimeout(() => hasCdnNameAccess().then((granted) => finish(granted)), CDN_NAME_ANSWER_WAIT_MS);
+  try { chrome.tabs.onRemoved?.addListener?.(onRemoved); } catch (_) { }
+  cdnNameAnswer = { promise, finish };
+  return promise;
+}
+
+// Asks when it has not been asked, and waits while the question is open. Firefox only.
+async function settleCdnNameAccess(opener) {
+  await offerCdnNameAccess(opener);
+  if (cdnNameAnswer) await cdnNameAnswer.promise;
 }
 
 function archiveNameFromDisposition(header) {
@@ -643,8 +679,9 @@ async function sniffArchiveName(url, base) {
 async function namedDownloadPlan(url, folder, { writeMo2Meta = false, modName = '', fileId = '', archiveBase = '', opener = null } = {}) {
   const plan = downloadPlan(url, folder, { writeMo2Meta });
   if (plan.name || chrome.downloads?.onDeterminingFilename?.addListener) return plan;
-  // Only Nexus's Content-Disposition has the file's own name (CDN_NAME_ORIGINS); this download does not wait.
-  offerCdnNameAccess(opener).catch(() => undefined);
+  // Only Nexus's Content-Disposition has the file's own name (CDN_NAME_ORIGINS). While the page that asks
+  // for it is open, this download waits for the answer, so it can keep that name.
+  await settleCdnNameAccess(opener).catch(() => undefined);
   const mod = String(modName || '').trim();
   const file = String(fileId ?? '').trim();
   const nexusName = String(archiveBase || '').replace(/\s+/g, ' ').trim().slice(0, 200);
@@ -653,7 +690,24 @@ async function namedDownloadPlan(url, folder, { writeMo2Meta = false, modName = 
     try { base = decodeURIComponent(new URL(url).pathname.split('/').pop() || ''); } catch (_) { }
   }
   const name = await sniffArchiveName(url, base);
-  return name ? downloadPlan(url, folder, { writeMo2Meta, givenName: name }) : plan;
+  if (!name) return plan;
+  const named = downloadPlan(url, folder, { writeMo2Meta, givenName: name });
+  // Built by the extension rather than read from Nexus's answer: the file-name permission is missing.
+  if (base && name.startsWith(`${base}.`) && !await hasCdnNameAccess()) named.builtName = true;
+  return named;
+}
+
+// A single download saved under a built name says so on its page, at most once a day, with a way to allow
+// the permission (issue #62: the page that asks shows once, and a person who closed it had no way back).
+const CDN_NAME_REMINDED_KEY = 'nxtk_cdn_names_reminded';
+const CDN_NAME_REMIND_EVERY_MS = 24 * 60 * 60 * 1000;
+
+async function shouldRemindCdnNames(plan, now = Date.now()) {
+  if (!plan?.builtName) return false;
+  const last = Number(await storageGetLocal(CDN_NAME_REMINDED_KEY, 0)) || 0;
+  if (now - last < CDN_NAME_REMIND_EVERY_MS) return false;
+  await storageSetLocal(CDN_NAME_REMINDED_KEY, now);
+  return true;
 }
 
 // The extension's downloads whose names are not settled yet, by the link they were asked from: a file the
@@ -899,6 +953,25 @@ function openTabBeside(url, sender) {
 }
 
 const DOWNLOAD_HANDLERS = {
+  // Firefox's file-name permission (CDN_NAME_ORIGINS). The page that asks reports its answer, so a download
+  // waiting for it goes on at once.
+  async CDN_NAME_ANSWER() {
+    cdnNameAnswer?.finish(await hasCdnNameAccess());
+    return true;
+  },
+
+  // For the report and the settings: whether this browser needs it, has it, and when it was asked.
+  async CDN_NAME_STATUS() {
+    const needed = !chrome.downloads?.onDeterminingFilename?.addListener;
+    if (!needed) return { needed: false, granted: false, askedAt: 0 };
+    return { needed, granted: await hasCdnNameAccess(), askedAt: Number(await storageGetLocal(CDN_NAME_ASKED_KEY, 0)) || 0 };
+  },
+
+  // From the settings or a reminder: the person asked, so the page opens even if it was shown before.
+  async OPEN_CDN_NAME_ACCESS(_payload, sender) {
+    return !!(await offerCdnNameAccess(sender, { force: true }));
+  },
+
   // CloudflareFallback, on by default: a collection run that Nexus stopped for its browser check opens a
   // Nexus page (NXTK.checkPageUrl) in a tab of its own, where the person completes the check; Start then
   // carries on from the same file. Only a Nexus page is opened, and not at all with the setting off.
@@ -978,7 +1051,8 @@ const DOWNLOAD_HANDLERS = {
         pendingSingleMo2Meta.delete(downloadId);
         metaSaved();
       }
-      return { downloadId, filename: plan.request.filename || urlName };
+      const remindFileNames = await shouldRemindCdnNames(plan).catch(() => false);
+      return { downloadId, filename: plan.request.filename || urlName, ...(remindFileNames ? { remindFileNames: true } : {}) };
     })();
     if (fileKey) {
       entry.result = result;

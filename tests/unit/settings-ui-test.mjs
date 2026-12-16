@@ -436,6 +436,52 @@ async function runSummaryTests() {
   console.log('Run summary: downloaded vs sent, and files not on Nexus (en, el) OK');
 }
 
+// Issue #62: Firefox's page that asks for the file-name permission shows once, and a person who closed it had
+// no way back but the add-on's permissions. Downloads → Browser downloads now says where things stand and
+// asks again; in a browser that names files itself the row stays hidden.
+async function fileNamesRowTests() {
+  for (const [status, expected] of [
+    [{ needed: true, granted: false, askedAt: 1 }, 'missing'],
+    [{ needed: true, granted: true, askedAt: 1 }, 'allowed'],
+    [{ needed: false, granted: false, askedAt: 0 }, 'hidden']
+  ]) {
+    const f = fixture('en');
+    const sent = [];
+    const original = f.w.chrome.runtime.sendMessage;
+    f.w.chrome.runtime.sendMessage = (message, callback) => {
+      if (message.type === 'CDN_NAME_STATUS') return callback({ ok: true, value: status });
+      if (message.type === 'OPEN_CDN_NAME_ACCESS') { sent.push(message.type); return callback({ ok: true, value: true }); }
+      return original(message, callback);
+    };
+    try {
+      await f.w.NexusExt.UIKit.settings.open();
+      await tick();
+      const row = f.modal().querySelector('[data-file-names]');
+      assert.ok(row, 'the row is in Browser downloads');
+      assert.ok(row.closest('[data-settings-details="browser"]'));
+      const allow = row.querySelector('[data-file-names-allow]');
+      if (expected === 'hidden') {
+        assert.equal(row.hidden, true, 'Chromium names files itself: no row');
+      } else if (expected === 'allowed') {
+        assert.equal(row.hidden, false);
+        assert.match(row.textContent, /Allowed: newer files keep the names Nexus gives them/);
+        assert.equal(allow.hidden, true, 'nothing to allow');
+      } else {
+        assert.equal(row.hidden, false);
+        assert.match(row.textContent, /Not allowed: newer files get a name built/);
+        assert.equal(allow.hidden, false);
+        allow.click();
+        await tick();
+        assert.deepEqual(sent, ['OPEN_CDN_NAME_ACCESS'], 'Allow opens the page that asks');
+      }
+    } finally {
+      f.w.NexusExt.UIKit.closeModal('nxtk-settings-modal');
+      await tick();
+      f.close();
+    }
+  }
+}
+
 async function settingsNavigationTests() {
   const f = fixture('el');
   const { w, store, modal } = f;
@@ -906,6 +952,7 @@ async function settingsRegressionTests() {
       await tick();
       opera.close();
     }
+    await fileNamesRowTests();
     console.log('Compact settings: grouping, help, labels, autosave, presets, language, Advanced, import and reset-cancel OK');
   } finally {
     w.NexusExt.UIKit.closeModal('nxtk-settings-modal');

@@ -2442,6 +2442,24 @@
   "fnAccessDenied": {
     "message": "未允许。文件会使用根据 Nexus 文件信息生成的名字。之后可以在 Firefox 附加组件设置的“权限”中允许。"
   },
+  "setFileNamesLabel": {
+    "message": "Nexus 文件名（Firefox）"
+  },
+  "setFileNamesAllowed": {
+    "message": "已允许：较新的文件会保留 Nexus 给的名字。"
+  },
+  "setFileNamesMissing": {
+    "message": "未允许：较新的文件会使用根据 Nexus 文件信息生成的名字。"
+  },
+  "setFileNamesAllow": {
+    "message": "允许"
+  },
+  "noticeFileNamesTitle": {
+    "message": "已用生成的名字保存"
+  },
+  "noticeFileNamesDetail": {
+    "message": "Firefox 可以像模组管理器和合集所要求的那样，用 Nexus 给的名字保存 Nexus 文件。允许一次，之后的下载就会保留这个名字。"
+  },
   "errJdownloaderPermissionMsg": {
     "message": "NexusMods Bypass 需要你的许可才能把链接发送到 JDownloader。未发送任何内容。"
   },

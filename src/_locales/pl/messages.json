@@ -2694,6 +2694,24 @@
   "fnAccessDenied": {
     "message": "Brak zgody. Pliki dostają nazwę utworzoną z danych pliku w Nexusie. Możesz na to zezwolić później w ustawieniach dodatku w Firefoksie, w sekcji Uprawnienia."
   },
+  "setFileNamesLabel": {
+    "message": "Nazwy plików z Nexusa (Firefox)"
+  },
+  "setFileNamesAllowed": {
+    "message": "Dozwolone: nowsze pliki zachowują nazwy nadane przez Nexusa."
+  },
+  "setFileNamesMissing": {
+    "message": "Niedozwolone: nowsze pliki dostają nazwę utworzoną z danych pliku w Nexusie."
+  },
+  "setFileNamesAllow": {
+    "message": "Zezwól"
+  },
+  "noticeFileNamesTitle": {
+    "message": "Zapisano pod utworzoną nazwą"
+  },
+  "noticeFileNamesDetail": {
+    "message": "Firefox może zapisywać pliki z Nexusa pod nazwą nadaną przez Nexusa, czego oczekują menedżery modów i kolekcje. Zezwól raz, a kolejne pobrania zachowają tę nazwę."
+  },
   "errJdownloaderPermissionMsg": {
     "message": "NexusMods Bypass potrzebuje Twojej zgody, aby wysyłać linki do JDownloadera. Nic nie zostało wysłane."
   },

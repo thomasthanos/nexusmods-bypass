@@ -260,11 +260,15 @@
       <button type="button" class="nxtk-settings-report" data-report-issue>${svgIcon('github')}<span data-report-label>${L('setReportOnGithub', 'Report a bug')}</span></button>
       <a class="nxtk-settings-report" data-suggest-idea href="${escapeHtml(NXTK.newDiscussionUrl('idea'))}" target="_blank" rel="noopener noreferrer" title="${L('setSuggestIdeaTip', 'Share an idea or ask a question in GitHub Discussions')}">${svgIcon('bulb')}<span>${L('setSuggestIdea', 'Suggest an idea')}</span></a>
     </div>`;
+    // Firefox only (issue #62): whether newer Nexus files keep Nexus's own names, which needs an optional
+    // permission. The page that asks for it shows once; this row says where things stand and asks again.
+    // Hidden until the worker says this browser needs it.
+    const fileNamesRow = `<div class="nxtk-setting-row nxtk-setting-row-field nxtk-file-names" data-file-names hidden><div class="nxtk-setting-label"><div class="nxtk-setting-copy"><div class="nxtk-setting-title-row"><span class="nxtk-setting-title">${L('setFileNamesLabel', 'Nexus file names (Firefox)')}</span></div><span class="nxtk-setting-desc" data-file-names-status role="status"></span></div><button type="button" class="nxtk-btn nxtk-btn-secondary" data-file-names-allow hidden>${L('setFileNamesAllow', 'Allow')}</button></div></div>`;
     const grouped = SETTING_GROUPS.map((group) => {
       const rows = buildRows(group.keys);
       const subsections = (group.sections || []).map((section) => `<details class="nxtk-settings-details" data-settings-details="${section.name}"${viewState.expanded?.includes(section.name) ? ' open' : ''}>
         <summary>${svgIcon('chevronRight')}<span>${L(section.titleKey, section.title)}</span></summary>
-        <div class="nxtk-settings-rows">${buildRows(section.keys)}</div></details>`).join('');
+        <div class="nxtk-settings-rows">${buildRows(section.keys)}${section.name === 'browser' ? fileNamesRow : ''}</div></details>`).join('');
       const importButton = group.name === 'collections'
         ? `<button class="nxtk-btn nxtk-btn-secondary" id="nxtk-wj-import" ${cfg.WabbajackImport ? '' : 'hidden'}>${L('btnImportWabbajack', 'Import Wabbajack modlist')}</button>` : '';
       return `<section class="nxtk-settings-section nxtk-settings-${group.name}" data-settings-group="${group.name}" id="nxtk-settings-panel-${group.name}" role="tabpanel" aria-labelledby="nxtk-settings-tab-${group.name}" tabindex="0"${currentCategory === group.name ? '' : ' hidden'}><h3 class="nxtk-settings-section-title">${L(group.titleKey, group.title)}</h3>${group.name === 'basics' ? presetsHtml : ''}<div class="nxtk-settings-rows">${rows}</div>${subsections}${importButton}${group.name === 'diagnostics' ? reportActions : ''}</section>`;
@@ -305,6 +309,35 @@
         <button class="nxtk-btn nxtk-btn-primary" data-close>${L('btnDone', 'Done')}</button>
       </div>
     `
+    });
+
+    const fileNames = modal.querySelector('[data-file-names]');
+    let fileNamesPoll = null;
+    const syncFileNames = async () => {
+      let status = null;
+      try {
+        const reply = await NexusExt.Storage.sendDownloadCommand('CDN_NAME_STATUS', {});
+        status = reply?.ok ? reply.value : null;
+      } catch (_) {
+      }
+      if (!fileNames?.isConnected || !status?.needed) return false;
+      fileNames.hidden = false;
+      fileNames.querySelector('[data-file-names-status]').textContent = status.granted
+        ? NXTK.t('setFileNamesAllowed', null, 'Allowed: newer files keep the names Nexus gives them.')
+        : NXTK.t('setFileNamesMissing', null, 'Not allowed: newer files get a name built from Nexus\'s file details.');
+      fileNames.querySelector('[data-file-names-allow]').hidden = !!status.granted;
+      return !!status.granted;
+    };
+    syncFileNames();
+    fileNames?.querySelector('[data-file-names-allow]')?.addEventListener('click', () => {
+      NexusExt.Storage.sendDownloadCommand('OPEN_CDN_NAME_ACCESS', {}).catch?.(() => undefined);
+      // Answered on another tab: the row follows for two minutes while the settings stay open.
+      clearInterval(fileNamesPoll);
+      let checks = 0;
+      fileNamesPoll = setInterval(async () => {
+        checks += 1;
+        if (!fileNames.isConnected || checks > 60 || await syncFileNames()) clearInterval(fileNamesPoll);
+      }, 2000);
     });
 
     const categoryPicker = modal.querySelector('#nxtk-settings-category');

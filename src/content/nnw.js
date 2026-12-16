@@ -1451,6 +1451,24 @@ window.NexusExt = window.NexusExt || {};
 
   // { started } and, when it did not, the worker's answer: diagnostics #24 said only that the browser did
   // not start the file, since that answer went to the console alone.
+  // Firefox saved this file under a built name, as it lacks the permission to read Nexus's own one (issue
+  // #62). The worker decides when (at most once a day); the button opens the page that asks for it.
+  function remindFileNames() {
+    try {
+      NexusExt.UI?.showNotice?.({
+        id: 'nxtk-file-names-notice',
+        title: NXTK.t('noticeFileNamesTitle', null, 'Saved under a built name'),
+        detail: NXTK.t('noticeFileNamesDetail', null,
+          'Firefox can save Nexus files under the name Nexus gives them, as mod managers and collections expect. Allow it once, and your next downloads keep that name.'),
+        actions: [{
+          label: NXTK.t('setFileNamesAllow', null, 'Allow'),
+          onClick: () => { NexusExt.Storage.sendDownloadCommand('OPEN_CDN_NAME_ACCESS', {}).catch?.(() => undefined); }
+        }]
+      });
+    } catch (_) {
+    }
+  }
+
   const IS_FIREFOX = typeof navigator !== 'undefined' && /\bFirefox\//.test(String(navigator.userAgent || ''));
   const CLOSED_CHANNEL = /message channel closed|message port closed|receiving end does not exist|could not establish connection/i;
 
@@ -1503,7 +1521,9 @@ window.NexusExt = window.NexusExt || {};
         reply = await NexusExt.Storage.sendDownloadCommand('DOWNLOAD_START', command);
       }
       if (reply?.ok && reply.value?.duplicate) Logger.info(`File ${fileId} is already downloading; not starting a second copy.`);
-      if (reply?.ok) return { started: true, jdownloader: reply.value?.jdownloader === true };
+      if (reply?.ok) {
+        return { started: true, jdownloader: reply.value?.jdownloader === true, remindFileNames: reply.value?.remindFileNames === true };
+      }
       if (reply?.error) Logger.warn('Managed download failed:', reply.error);
       return { started: false, reason: String(reply?.error || 'no answer') };
     } catch (cause) {
@@ -1991,6 +2011,7 @@ window.NexusExt = window.NexusExt || {};
         if (isCurrentPage()) NexusExt.UI?.showStatusToast?.(NXTK.t('toastSentToJDownloader', null, 'Sent to JDownloader'));
         return true;
       }
+      if (managed.remindFileNames && isCurrentPage()) remindFileNames();
     }
     globalThis.NXTK?.bumpTotalDownloads?.();
     if (closeTabAfterStart && cfg.AutoCloseTab && isNMM && attemptId === downloadAttemptSequence

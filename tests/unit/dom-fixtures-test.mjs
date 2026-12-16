@@ -359,6 +359,40 @@ const refusedStartSaysWhyDone = (async () => {
   console.log('refused browser start reason OK');
 })();
 
+// --- A file saved under a built name says how to keep Nexus's names (issue #62, Firefox) --------------------
+// The page that asks for the permission shows once. When the worker says this download got a built name (at
+// most once a day, background.js shouldRemindCdnNames), the page shows a notice whose button asks again.
+const builtNameReminderDone = (async () => {
+  const w = load('file-page-signed-in.html');
+  const commands = [];
+  const notices = [];
+  w.NXTK.recordError = () => {};
+  w.fetch = async (url) => {
+    const generator = String(url).includes('GenerateDownloadUrl');
+    const body = generator ? JSON.stringify({ url: 'https://files.nexus-cdn.com/d6/87/9c/d6879c21-5ebd-4d6f-b8cc-7756784d7d65?md5=a&expires=1' }) : '';
+    return { ok: generator, status: generator ? 200 : 404, url: String(url), text: async () => body, headers: { get: () => '' } };
+  };
+  w.NexusExt.Storage = {
+    getSettings: async () => ({ ...w.NXTK.DEFAULTS, AutoStartDownload: false, UseOfficialApi: false, NDC_downloadMethod: 1 }),
+    sendDownloadCommand: async (type) => {
+      commands.push(type);
+      return type === 'DOWNLOAD_START' ? { ok: true, value: { downloadId: 9, remindFileNames: true } } : { ok: true, value: true };
+    }
+  };
+  for (const file of ['src/lib/download-url-parser.js', 'src/content/nnw.js']) w.eval(fs.readFileSync(path.join(root, file), 'utf8'));
+  w.NexusExt.UI = { ...(w.NexusExt.UI || {}), showNotice: (notice) => notices.push(notice) };
+  await w.NexusExt.NNW.init();
+  w.document.getElementById('slowDownloadButton').dispatchEvent(new w.MouseEvent('click', { bubbles: true, composed: true, cancelable: true, button: 0 }));
+  for (let i = 0; i < 100 && !notices.some((n) => n.id === 'nxtk-file-names-notice'); i += 1) await new Promise((r) => setTimeout(r, 20));
+  const notice = notices.find((n) => n.id === 'nxtk-file-names-notice');
+  assert.ok(notice, 'a built name is followed by the notice');
+  assert.match(notice.detail, /name Nexus gives them/);
+  notice.actions[0].onClick();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.ok(commands.includes('OPEN_CDN_NAME_ACCESS'), 'and its button opens the page that asks');
+  console.log('built-name reminder OK');
+})();
+
 // --- A worker that went away mid-answer is asked once more (diagnostics #24, 4.1.4) -------------------------
 // "A listener indicated an asynchronous response by returning true, but the message channel closed before a
 // response was received" said nothing about whether the file started. The worker de-duplicates a second ask.
@@ -1293,6 +1327,7 @@ const fabScrollDone = (async () => {
   await browserDownloadLabelsDone;
   await refusedStartSaysWhyDone;
   await closedChannelIsAskedAgainDone;
+  await builtNameReminderDone;
   await resumableDownloadsDone;
   await largeFileLinksDone;
   await adblockNoticeDone;

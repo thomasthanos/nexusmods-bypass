@@ -363,8 +363,28 @@ async function fallbackLineTests() {
   assert.match(await used.NXTK.buildBugReport(), /^Cloudflare fallback: on · used on this page \(Vortex · file 42 · still waiting to hand over · \d+s left\)$/m);
 }
 
+// Issue #62: a Firefox report on 4.1.6 still showed a built name, and nothing in it told a declined
+// file-name permission from a fault. The Session section now says which, in Firefox only.
+async function fileNameLineTests() {
+  const answering = (value) => {
+    const loaded = loadShared({});
+    loaded.context.chrome.runtime.sendMessage = (message, callback) => {
+      if (message?.type === 'CDN_NAME_STATUS') callback({ ok: true, value });
+    };
+    return loaded.NXTK.buildBugReport();
+  };
+  assert.match(await answering({ needed: true, granted: true, askedAt: Date.UTC(2026, 11, 15) }),
+    /^File names: {8}Nexus names \(permission allowed\)$/m);
+  assert.match(await answering({ needed: true, granted: false, askedAt: Date.UTC(2026, 11, 15) }),
+    /^File names: {8}built names \(permission not allowed, asked 2026-12-15\)$/m);
+  assert.match(await answering({ needed: true, granted: false, askedAt: 0 }), /permission not allowed, not asked yet/);
+  assert.doesNotMatch(await answering({ needed: false, granted: false, askedAt: 0 }), /^File names:/m,
+    'Chromium names files itself and says nothing');
+}
+
 async function emptyLogTests() {
   await fallbackLineTests();
+  await fileNameLineTests();
   const { NXTK } = loadShared({ errors: [], total: 0 });
   const report = await NXTK.buildBugReport();
   assert.match(report, /\(no errors recorded\)/);

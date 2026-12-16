@@ -2694,6 +2694,24 @@
   "fnAccessDenied": {
     "message": "Не разрешено. Файлы получают имя, составленное из данных файла на Nexus. Разрешить можно позже в настройках дополнения в Firefox, в разделе «Разрешения»."
   },
+  "setFileNamesLabel": {
+    "message": "Имена файлов Nexus (Firefox)"
+  },
+  "setFileNamesAllowed": {
+    "message": "Разрешено: новые файлы сохраняют имя, данное Nexus."
+  },
+  "setFileNamesMissing": {
+    "message": "Не разрешено: новые файлы получают имя, составленное из данных файла на Nexus."
+  },
+  "setFileNamesAllow": {
+    "message": "Разрешить"
+  },
+  "noticeFileNamesTitle": {
+    "message": "Сохранено под составленным именем"
+  },
+  "noticeFileNamesDetail": {
+    "message": "Firefox может сохранять файлы Nexus под именем, которое даёт Nexus и которого ждут менеджеры модов и коллекции. Разрешите это один раз, и следующие загрузки сохранят это имя."
+  },
   "errJdownloaderPermissionMsg": {
     "message": "NexusMods Bypass нужно ваше разрешение, чтобы отправлять ссылки в JDownloader. Ничего не отправлено."
   },

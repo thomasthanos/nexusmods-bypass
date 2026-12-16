@@ -2526,6 +2526,24 @@
   "fnAccessDenied": {
     "message": "Nicht erlaubt. Dateien erhalten einen Namen aus den Dateiangaben von Nexus. Du kannst es später in den Add-on-Einstellungen von Firefox unter „Berechtigungen“ erlauben."
   },
+  "setFileNamesLabel": {
+    "message": "Nexus-Dateinamen (Firefox)"
+  },
+  "setFileNamesAllowed": {
+    "message": "Erlaubt: Neuere Dateien behalten den Namen, den Nexus ihnen gibt."
+  },
+  "setFileNamesMissing": {
+    "message": "Nicht erlaubt: Neuere Dateien erhalten einen Namen aus den Dateiangaben von Nexus."
+  },
+  "setFileNamesAllow": {
+    "message": "Erlauben"
+  },
+  "noticeFileNamesTitle": {
+    "message": "Unter einem gebildeten Namen gespeichert"
+  },
+  "noticeFileNamesDetail": {
+    "message": "Firefox kann Nexus-Dateien unter dem Namen speichern, den Nexus ihnen gibt – so wie Mod-Manager und Collections es erwarten. Erlaube es einmal, dann behalten deine nächsten Downloads diesen Namen."
+  },
   "errJdownloaderPermissionMsg": {
     "message": "NexusMods Bypass braucht deine Erlaubnis, um Links an JDownloader zu senden. Es wurde nichts gesendet."
   },

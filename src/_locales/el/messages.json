@@ -2526,6 +2526,24 @@
   "fnAccessDenied": {
     "message": "Δεν επιτράπηκε. Τα αρχεία παίρνουν όνομα από τα στοιχεία του αρχείου στο Nexus. Μπορείτε να το επιτρέψετε αργότερα στις ρυθμίσεις του πρόσθετου στον Firefox, στα Δικαιώματα."
   },
+  "setFileNamesLabel": {
+    "message": "Ονόματα αρχείων του Nexus (Firefox)"
+  },
+  "setFileNamesAllowed": {
+    "message": "Επιτρέπεται: τα νεότερα αρχεία κρατούν το όνομα που τους δίνει το Nexus."
+  },
+  "setFileNamesMissing": {
+    "message": "Δεν επιτρέπεται: τα νεότερα αρχεία παίρνουν όνομα από τα στοιχεία του αρχείου στο Nexus."
+  },
+  "setFileNamesAllow": {
+    "message": "Να επιτρέπεται"
+  },
+  "noticeFileNamesTitle": {
+    "message": "Αποθηκεύτηκε με όνομα που φτιάχτηκε από την επέκταση"
+  },
+  "noticeFileNamesDetail": {
+    "message": "Ο Firefox μπορεί να αποθηκεύει τα αρχεία του Nexus με το όνομα που τους δίνει το Nexus, όπως το περιμένουν οι mod managers και οι συλλογές. Επιτρέψτε το μία φορά και οι επόμενες λήψεις θα κρατούν αυτό το όνομα."
+  },
   "errJdownloaderPermissionMsg": {
     "message": "Το NexusMods Bypass χρειάζεται την άδειά σας για να στέλνει links στο JDownloader. Δεν στάλθηκε τίποτα."
   },

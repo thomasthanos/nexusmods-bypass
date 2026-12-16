@@ -2526,6 +2526,24 @@
   "fnAccessDenied": {
     "message": "İzin verilmedi. Dosyalara Nexus'taki dosya bilgilerinden oluşturulan bir ad verilir. Daha sonra Firefox'un eklenti ayarlarında, İzinler bölümünden izin verebilirsiniz."
   },
+  "setFileNamesLabel": {
+    "message": "Nexus dosya adları (Firefox)"
+  },
+  "setFileNamesAllowed": {
+    "message": "İzin verildi: yeni dosyalar Nexus'un verdiği adı korur."
+  },
+  "setFileNamesMissing": {
+    "message": "İzin verilmedi: yeni dosyalara Nexus'taki dosya bilgilerinden oluşturulan bir ad verilir."
+  },
+  "setFileNamesAllow": {
+    "message": "İzin ver"
+  },
+  "noticeFileNamesTitle": {
+    "message": "Oluşturulan bir adla kaydedildi"
+  },
+  "noticeFileNamesDetail": {
+    "message": "Firefox, Nexus dosyalarını mod yöneticilerinin ve koleksiyonların beklediği gibi Nexus'un verdiği adla kaydedebilir. Bir kez izin verin, sonraki indirmeleriniz bu adı korusun."
+  },
   "errJdownloaderPermissionMsg": {
     "message": "NexusMods Bypass'ın bağlantıları JDownloader'a göndermek için izninize ihtiyacı var. Hiçbir şey gönderilmedi."
   },

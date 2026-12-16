@@ -2526,6 +2526,24 @@
   "fnAccessDenied": {
     "message": "No permitido. Los archivos reciben un nombre creado a partir de los datos del archivo en Nexus. Puedes permitirlo más tarde en la configuración del complemento en Firefox, en Permisos."
   },
+  "setFileNamesLabel": {
+    "message": "Nombres de archivo de Nexus (Firefox)"
+  },
+  "setFileNamesAllowed": {
+    "message": "Permitido: los archivos más recientes conservan el nombre que les da Nexus."
+  },
+  "setFileNamesMissing": {
+    "message": "No permitido: los archivos más recientes reciben un nombre creado a partir de los datos del archivo en Nexus."
+  },
+  "setFileNamesAllow": {
+    "message": "Permitir"
+  },
+  "noticeFileNamesTitle": {
+    "message": "Guardado con un nombre creado"
+  },
+  "noticeFileNamesDetail": {
+    "message": "Firefox puede guardar los archivos de Nexus con el nombre que les da Nexus, como esperan los gestores de mods y las colecciones. Permítelo una vez y tus próximas descargas conservarán ese nombre."
+  },
   "errJdownloaderPermissionMsg": {
     "message": "NexusMods Bypass necesita tu permiso para enviar enlaces a JDownloader. No se envió nada."
   },
