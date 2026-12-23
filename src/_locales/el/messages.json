@@ -755,6 +755,12 @@
   "dlgImportPathLabel": {
     "message": "Προεπιλεγμένη διαδρομή Vortex"
   },
+  "dlgImportListLabel": {
+    "message": "Πάρα πολλά αρχεία;"
+  },
+  "dlgImportListHelp": {
+    "message": "Επιλέξτε αντί γι’ αυτά ένα αρχείο κειμένου με ένα όνομα αρχείου σε κάθε γραμμή. Για να το φτιάξετε, ανοίξτε ένα τερματικό σε αυτόν τον φάκελο και εκτελέστε:"
+  },
   "dlgSelectTitle": {
     "message": "Επιλογή mods"
   },
@@ -1980,14 +1986,11 @@
   "logVortexNotOpened": {
     "message": "Το Vortex δεν άνοιξε, οπότε τα υπόλοιπα δεν στάλθηκαν. Ανοίξτε το Vortex (και επιτρέψτε τους συνδέσμους nxm:// στο μήνυμα του browser) και ξεκινήστε ξανά."
   },
-  "logVortexCollectionTip": {
-    "message": "Συμβουλή: για ολόκληρη συλλογή, ξεκινήστε την στο Vortex («Download collection in Vortex») ώστε να την εγκαταστήσει με τους κανόνες της· μετά στείλτε από εδώ τα αρχεία που ζητά."
-  },
   "logResendingVortex": {
     "message": "Είχε σταλεί ήδη στο Vortex· αποστέλλεται ξανά (το Vortex παραλείπει αρχεία που ήδη έχει)"
   },
   "dlgVortexCollectionTip": {
-    "message": "Για ολόκληρη συλλογή προτείνεται να την ξεκινήσετε στο Vortex («Download collection in Vortex»): το Vortex την εγκαθιστά με τους κανόνες της συλλογής. Χρησιμοποιήστε αυτό για να στείλετε τα αρχεία που ζητά."
+    "message": "Κατεβάζετε ολόκληρο collection; Κλείστε πρώτα το «Install Mods when downloaded» στο Vortex (Settings → Interface), αλλιώς το Vortex ανοίγει παράθυρο εγκατάστασης για κάθε mod. Όταν φτάσουν τα αρχεία, προσθέστε το collection στο Vortex: θα τα εγκαταστήσει με τις επιλογές που έχει το collection."
   },
   "dlgVortexOpenedTitle": {
     "message": "Άνοιξε το Vortex;"
@@ -2134,6 +2137,12 @@
         "content": "$1"
       }
     }
+  },
+  "summaryAddCollectionHelp": {
+    "message": "Όταν φτάσουν όλα τα αρχεία στο Vortex, προσθέστε το collection. Το Vortex θα τα εγκαταστήσει με τις επιλογές που έχει το collection."
+  },
+  "summaryAddCollection": {
+    "message": "Προσθήκη collection στο Vortex"
   },
   "summaryCopy": {
     "message": "Αντιγραφή λίστας"

@@ -21,6 +21,7 @@ global.NXTK = {
   checkPageUrl: shared.NXTK.checkPageUrl,
   summarizeCollectionHistory: shared.NXTK.summarizeCollectionHistory,
   vortexSentType: shared.NXTK.vortexSentType,
+  vortexCollectionLink: shared.NXTK.vortexCollectionLink,
   nxmLinkInfo: shared.NXTK.nxmLinkInfo,
   isNxmLinkExpired: shared.NXTK.isNxmLinkExpired,
   isNexusUserMismatch: shared.NXTK.isNexusUserMismatch,
@@ -955,7 +956,7 @@ function createHarness(choice) {
     assert.deepEqual(typed.handed.map(([name]) => name), ['B.7z', 'C.7z'], 'downloaded is skipped, sent is sent again');
     assert.deepEqual(typed.recorded, [['vortexSent_all', 2], ['vortexSent_all', 3]], 'hand-offs are recorded as sent, not downloaded');
     assert.ok(typed.logs.some((l) => /Sent to Vortex before; sending again/.test(l)), 'the re-send is explained');
-    assert.ok(typed.logs.some((l) => /start it in Vortex/.test(l)), 'collection guidance is given');
+    assert.ok(typed.logs.some((l) => /turn off "Install Mods when downloaded"/.test(l)), 'a whole collection is told how to avoid an installer per mod (discussion #64)');
     assert.ok(typed.logs.some((l) => /kept as "sent", not "downloaded"/.test(l)), 'the summary explains how to resend');
     assert.equal(typed.modalShown, 0, 'no question when Vortex visibly opened');
 
@@ -1029,6 +1030,32 @@ function createHarness(choice) {
       ndc.downloadMods = async (list, type) => { retried = [list.map((m) => m.file.name), type]; };
       await card.options.onRetryFailed();
       assert.deepEqual(retried, [['B.7z'], 'all'], 'Retry failed queues only the failed files');
+    }
+
+    // Discussion #64: Vortex installs files sent one by one with an installer each. The card of a Vortex run
+    // offers the collection itself, which installs them with the choices saved in it: the revision that was
+    // sent, never for a Wabbajack list, and not when nothing was sent.
+    {
+      const harness = createHarness('vortex');
+      const { ndc } = harness;
+      ndc.gameId = 'cyberpunk2077'; ndc.collectionId = 'iszwwe'; ndc.loadedRevision = { number: 12, latest: true };
+      const savedDoc = global.document; const savedSummary = NexusExt.UI.showRunSummary;
+      global.document = { location: {} };
+      let options = null;
+      NexusExt.UI.showRunSummary = (_, given) => { options = given; };
+      const opened = (run) => {
+        options = null; document.location.href = '';
+        ndc.showRunSummary(run);
+        options.onAddCollection?.();
+        return document.location.href;
+      };
+      const sentMods = [vortexMod(1, 'A.7z', 1)];
+      assert.equal(opened({ sentMods, type: 'all' }), 'nxm://cyberpunk2077/collections/iszwwe/revisions/12');
+      assert.equal(opened({ sentMods, collection: { name: 'C', revision: 13 } }), 'nxm://cyberpunk2077/collections/iszwwe/revisions/13', 'an update adds its target revision');
+      assert.equal(opened({ sentMods: [], skipped: [{ name: 'A.7z', reason: 'x' }], type: 'all' }), '', 'nothing sent: nothing to install');
+      ndc.external = true;
+      assert.equal(opened({ sentMods, type: 'all' }), '', 'a Wabbajack list is no collection of Nexus');
+      global.document = savedDoc; NexusExt.UI.showRunSummary = savedSummary;
     }
 
     // CloudflareFallback, on by default: a browser run Nexus stopped for its check links the page for it in

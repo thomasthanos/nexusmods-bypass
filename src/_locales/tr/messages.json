@@ -685,6 +685,12 @@
   "dlgImportPathLabel": {
     "message": "Varsayılan Vortex yolu"
   },
+  "dlgImportListLabel": {
+    "message": "Çok fazla dosya mı var?"
+  },
+  "dlgImportListHelp": {
+    "message": "Bunun yerine her satırında bir dosya adı bulunan bir metin dosyası seçin. Oluşturmak için o klasörde bir terminal açıp şunu çalıştırın:"
+  },
   "dlgSelectTitle": {
     "message": "Modları seç"
   },
@@ -1980,14 +1986,11 @@
   "logVortexNotOpened": {
     "message": "Vortex açılmadı, bu yüzden kalanlar gönderilmedi. Vortex'i başlatın (ve tarayıcı isteminde nxm:// bağlantılarına izin verin), sonra yeniden çalıştırın."
   },
-  "logVortexCollectionTip": {
-    "message": "İpucu: Tüm bir koleksiyonu Vortex'te başlatın (\"Download collection in Vortex\"), böylece Vortex onu kurallarıyla kurar; ardından istediği dosyaları buradan gönderin."
-  },
   "logResendingVortex": {
     "message": "Daha önce Vortex'e gönderildi; yeniden gönderiliyor (Vortex zaten sahip olduğu dosyaları atlar)"
   },
   "dlgVortexCollectionTip": {
-    "message": "Tüm bir koleksiyon için onu Vortex'te başlatmanız önerilir (\"Download collection in Vortex\"): Vortex onu koleksiyonun kurallarıyla kurar. Bunu, istediği dosyaları göndermek için kullanın."
+    "message": "Tüm bir koleksiyon mu indiriyorsunuz? Önce Vortex'te \"Install Mods when downloaded\" seçeneğini kapatın (Settings → Interface), yoksa Vortex her mod için bir kurulum penceresi açar. Dosyalar gelince koleksiyonu Vortex'e ekleyin: onları koleksiyonda kayıtlı seçimlerle kurar."
   },
   "dlgVortexOpenedTitle": {
     "message": "Vortex açıldı mı?"
@@ -2134,6 +2137,12 @@
         "content": "$1"
       }
     }
+  },
+  "summaryAddCollectionHelp": {
+    "message": "Tüm dosyalar Vortex'e gelince koleksiyonu ekleyin. Vortex onları koleksiyonda kayıtlı seçimlerle kurar."
+  },
+  "summaryAddCollection": {
+    "message": "Koleksiyonu Vortex'e ekle"
   },
   "summaryCopy": {
     "message": "Listeyi kopyala"

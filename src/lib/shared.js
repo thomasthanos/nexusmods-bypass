@@ -493,6 +493,15 @@
   // takes it without coming to the front, so the test only shows anything on a cold start.
   const VORTEX_TEST_LINK = 'nxm://premium';
 
+  // The collection itself. Such a link needs no key: Vortex asks Nexus for the collection with its own
+  // sign-in, takes the files it already has, and installs it even when "Install Mods when downloaded" is off
+  // (its nexus_integration/util.ts, read on 2026-12-23).
+  function vortexCollectionLink(gameDomain, slug, revision) {
+    if (!/^[a-z0-9]{1,80}$/i.test(String(gameDomain || '')) || !/^\w{1,40}$/.test(String(slug || ''))) return '';
+    const number = Number(revision);
+    return `nxm://${gameDomain}/collections/${slug}/revisions/${Number.isSafeInteger(number) && number > 0 ? number : 'latest'}`;
+  }
+
   // A collection's files that are not on Nexus (the API's externalResources): an asset bundled in the
   // collection itself ("bundle"), or one its author links to elsewhere ("browse", "direct"). No run downloads
   // them, so the end-of-run summary lists them. Only a web page is kept as a link.
@@ -1724,6 +1733,7 @@
     readVortexOpenState,
     recordVortexOpenEvent,
     VORTEX_TEST_LINK,
+    vortexCollectionLink,
     formatRunSummaryText,
     offNexusResources,
     summarizeCollectionHistory,

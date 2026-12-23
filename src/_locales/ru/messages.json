@@ -825,6 +825,12 @@
   "dlgImportPathLabel": {
     "message": "Стандартный путь Vortex"
   },
+  "dlgImportListLabel": {
+    "message": "Слишком много файлов?"
+  },
+  "dlgImportListHelp": {
+    "message": "Выберите вместо них текстовый файл, в котором на каждой строке одно имя файла. Чтобы его создать, откройте терминал в этой папке и выполните:"
+  },
   "dlgSelectTitle": {
     "message": "Выбор модов"
   },
@@ -2148,14 +2154,11 @@
   "logVortexNotOpened": {
     "message": "Vortex не открылся, поэтому остальные не отправлены. Запустите Vortex (и разрешите ссылки nxm:// в запросе браузера), затем запустите снова."
   },
-  "logVortexCollectionTip": {
-    "message": "Совет: целую коллекцию запускайте в Vortex («Download collection in Vortex»), чтобы он установил её по её правилам; затем отправляйте отсюда файлы, которые он запросит."
-  },
   "logResendingVortex": {
     "message": "Уже отправлялось в Vortex; отправляю снова (Vortex пропускает уже имеющиеся файлы)"
   },
   "dlgVortexCollectionTip": {
-    "message": "Целую коллекцию рекомендуется запускать в Vortex («Download collection in Vortex»): Vortex установит её по правилам коллекции. Используйте это, чтобы отправить файлы, которые он запросит."
+    "message": "Скачиваете целую коллекцию? Сначала отключите в Vortex «Install Mods when downloaded» (Settings → Interface), иначе Vortex откроет установщик для каждого мода. Когда файлы загрузятся, добавьте коллекцию в Vortex: он установит их с выбором, сохранённым в коллекции."
   },
   "dlgVortexOpenedTitle": {
     "message": "Vortex открылся?"
@@ -2302,6 +2305,12 @@
         "content": "$1"
       }
     }
+  },
+  "summaryAddCollectionHelp": {
+    "message": "Когда все файлы загрузятся в Vortex, добавьте коллекцию. Vortex установит их с выбором, сохранённым в коллекции."
+  },
+  "summaryAddCollection": {
+    "message": "Добавить коллекцию в Vortex"
   },
   "summaryCopy": {
     "message": "Копировать список"

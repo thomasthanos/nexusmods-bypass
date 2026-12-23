@@ -33,50 +33,60 @@
 
   const nameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
-  function normalizeImportName(value) {
-    return String(value || '')
-      .normalize('NFC')
-      .replace(/\.[a-z0-9]{1,8}$/i, '')
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
-      .trim();
-  }
+  const foldName = (value) => String(value || '')
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
+    .trim();
+  const foldFileName = (value) => foldName(String(value || '').replace(/(?:\.tar)?\.[a-z0-9]{1,8}$/i, ''));
+  // "Name (1).zip", the second copy a browser saves, is the same file as "Name.zip".
+  const withoutCopyMark = (name) => name.replace(/ ?\(\d{1,3}\)(?=(?:\.[a-z0-9]{1,8})?$)/i, '');
 
   // The names a collection file can be on disk under. Its API uri is the archive's name for an older
   // file, and a content address for a newer one (d6/87/9c/<uuid>, seen 2026-11-01). Nexus names a newer
-  // file's archive "<file name>-<mod id>-<version>-<time>", a version with letters in it ("1-0a") too.
-  // 3.3.7 and older saved a file whose link had no name as "<mod name>-<file id>", and so does Firefox now
-  // (background.js namedDownloadPlan); a mod's name is often not its file's. 4.0.0 and 4.0.1 in Firefox
+  // file's archive "<file name>-<mod id>-<version>-<time>", or "<file name> <mod id> <version>
+  // <2026-08-12T12-51Z> <code>" (issue #62). 3.3.7 and older saved a file whose link had no name as
+  // "<mod name>-<file id>"; a mod's name is often not its file's. 4.0.0 and 4.0.1 in Firefox
   // saved it as the <uuid> of its content address, with no extension (issue #42: 163 of a collection's 350
   // files, all of them the uuid in a file's uri, checked on 2026-11-03).
-  function normalizeModKeys(mod) {
-    const fileId = String(mod?.fileId || mod?.file?.fileId || '');
-    const modId = String(mod?.file?.mod?.modId || '');
-    const modName = normalizeImportName(mod?.file?.mod?.name);
-    const uri = String(mod?.file?.uri || '');
+  function importKeys(mod) {
+    const file = mod?.file || {};
+    const fileId = String(mod?.fileId || file.fileId || '');
+    const modId = String(file.mod?.modId || '');
+    const modName = foldName(file.mod?.name);
+    const uri = String(file.uri || '');
+    const name = foldName(file.name);
+    const whole = [
+      foldFileName(uri),
+      uri.includes('/') ? foldFileName(uri.split('/').pop()) : '',
+      name,
+      modName && /^\d+$/.test(fileId) ? `${modName} ${fileId}` : ''
+    ];
     return {
-      uri: normalizeImportName(uri),
-      content: uri.includes('/') ? normalizeImportName(uri.split('/').pop()) : '',
-      name: normalizeImportName(mod?.file?.name),
-      modId: /^\d+$/.test(modId) ? modId : '',
-      saved: modName && /^\d+$/.test(fileId) ? `${modName} ${fileId}` : ''
+      whole: whole.filter((text) => text.length >= 4),
+      // The extension's own names hold 120 characters of a longer one (nexusArchiveBase).
+      byMod: name && /^\d+$/.test(modId)
+        ? [...new Set([name, foldName(String(file.name).slice(0, 120))])].map((text) => `${text} ${modId}`)
+        : [],
+      version: foldName(file.version),
+      date: Number(file.date) || 0
     };
   }
 
-  // Digits only after a name: a "(1)" copy, or Nexus's "-<mod id>-<version>-<time>" with a plain version.
-  const followedByDigits = (candidate, prefix) => candidate.startsWith(prefix)
-    && /^[0-9 ]*$/.test(candidate.slice(prefix.length));
-
-  function normalizedNameMatches(candidate, keys) {
-    if (!candidate) return false;
-    if (keys.uri.length >= 4 && keys.uri === candidate) return true;
-    if (keys.content.length >= 32 && followedByDigits(candidate, keys.content)) return true;
-    if (keys.saved && followedByDigits(candidate, keys.saved)) return true;
-    if (keys.name.length < 4 || !candidate.startsWith(keys.name)) return false;
-    if (followedByDigits(candidate, keys.name)) return true;
-    // Nexus's own name, by this file's mod: any version after the mod id.
-    const byMod = `${keys.name} ${keys.modId}`;
-    return !!keys.modId && candidate.startsWith(byMod) && /^(?: [\p{L}\p{N}]+)*$/u.test(candidate.slice(byMod.length));
+  // rest: what follows "<file name> <mod id>" in a name. One mod often uploads several files under one name,
+  // so it has to be this upload: an older version on disk does not stand in for the collection's file. The
+  // time in a name is the API's date, or a second less (12 of 802 collection files, 2026-12-23), and in the
+  // newer names it is cut to the minute. Vortex adds a number to a second copy, ".1" or the time in ms.
+  function isSameUpload(rest, { version, date }) {
+    if (!rest || rest === version) return true;
+    const minute = /(?:^| )(\d{4}) (\d\d) (\d\d)t(\d\d) (\d\d)z(?: |$)/.exec(rest);
+    const second = /(?:^| )(\d{10})(?: \d{1,3}| \d{13})?$/.exec(rest);
+    if (date && minute) {
+      const since = date - Date.UTC(minute[1], minute[2] - 1, minute[3], minute[4], minute[5]) / 1000;
+      return since >= -1 && since <= 61;
+    }
+    if (date && second) return Math.abs(second[1] - date) <= 2;
+    return !version || (!!(minute || second) && rest.startsWith(`${version} `));
   }
 
   const IMPORT_FILE_PATTERN = new RegExp(`\\.(?:${NXTK.ARCHIVE_FILE_EXTENSIONS.join('|')})$`, 'i');
@@ -98,24 +108,75 @@
     return { names: archives, skipped: names.length - archives.length };
   }
 
+  // A text file with one file name on each line stands in for a folder too full to pick from (discussion #63).
+  const IMPORT_LIST_PATTERN = /^[^.]+$|\.(?:txt|csv|log|lst|list)$/i;
+  const IMPORT_LIST_MAX_BYTES = 16 * 1024 * 1024;
+
+  // Lines can be whole paths, quoted, or have the spaces escaped ("ls -b").
+  const listedFiles = (text) => text.split(/[\r\n]+/).map((line) => ({
+    name: line.trim().replace(/^["']+|["']+$/g, '').replace(/\\ /g, ' ').split(/[\\/]/).pop().trim()
+  }));
+
+  // PowerShell writes UTF-16 with a byte order mark.
+  async function readListText(file) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const encoding = bytes[0] === 0xFF && bytes[1] === 0xFE ? 'utf-16le'
+      : bytes[0] === 0xFE && bytes[1] === 0xFF ? 'utf-16be' : 'utf-8';
+    return new TextDecoder(encoding).decode(bytes);
+  }
+
+  // What was picked: the archives, and those named in a text list. A text file that names none is skipped
+  // like any other file, and so is one that cannot be read.
+  async function readImportSelection(files) {
+    const picked = collectImportFileNames(files);
+    const names = new Set(picked.names);
+    let skipped = picked.skipped;
+    for (const file of Array.from(files || [])) {
+      if (names.has(file.name) || !IMPORT_LIST_PATTERN.test(file.name) || !(file.size <= IMPORT_LIST_MAX_BYTES)) continue;
+      const listed = collectImportFileNames(listedFiles(await readListText(file).catch(() => ''))).names;
+      if (!listed.length) continue;
+      listed.forEach((name) => names.add(name));
+      skipped -= 1;
+    }
+    return { names: [...names], skipped };
+  }
+
   const importSkippedNotice = () => NXTK.t('alertImportSkippedFiles', null,
     'Files that are not mod archives were skipped.');
 
   function matchModsToFileNames(mods, fileNames) {
-    const candidates = fileNames.map(normalizeImportName);
-    const modKeys = mods.map(normalizeModKeys);
-    const matchedIndexes = new Set();
-    const matched = mods.filter((mod, modIndex) => {
-      const keys = modKeys[modIndex];
-      let hit = false;
-      for (let i = 0; i < candidates.length; i += 1) {
-        if (!normalizedNameMatches(candidates[i], keys)) continue;
-        matchedIndexes.add(i);
-        hit = true;
+    // Sorted, so a name is looked up instead of compared with every file: a game's whole folder can be thousands.
+    const candidates = fileNames
+      .flatMap((name, index) => [...new Set([name, withoutCopyMark(name)])]
+        .map((form) => ({ index, text: foldFileName(form) })))
+      .filter(({ text }) => text)
+      .sort((a, b) => (a.text < b.text ? -1 : Number(a.text > b.text)));
+    const firstFrom = (prefix) => {
+      let low = 0;
+      let high = candidates.length;
+      while (low < high) {
+        const middle = (low + high) >> 1;
+        if (candidates[middle].text < prefix) low = middle + 1;
+        else high = middle;
       }
+      return low;
+    };
+    const matchedIndexes = new Set();
+    const matched = mods.filter((mod) => {
+      const keys = importKeys(mod);
+      let hit = false;
+      const take = (prefix, accepts) => {
+        for (let i = firstFrom(prefix); candidates[i]?.text.startsWith(prefix); i += 1) {
+          if (!accepts(candidates[i].text.slice(prefix.length))) continue;
+          matchedIndexes.add(candidates[i].index);
+          hit = true;
+        }
+      };
+      keys.whole.forEach((name) => take(name, (rest) => !rest));
+      keys.byMod.forEach((name) => take(name, (rest) => !rest || (rest[0] === ' ' && isSameUpload(rest.slice(1), keys))));
       return hit;
     });
-    return { matched, unmatchedCount: candidates.length - matchedIndexes.size };
+    return { matched, unmatchedCount: fileNames.length - matchedIndexes.size };
   }
 
   let dropdownInteractionBlockerBound = false;
@@ -621,8 +682,7 @@
         <div class="nxtk-history-summary">
           <div class="nxtk-history-copy">
             <div class="nxtk-history-lead">${L('logVortexNotice', 'Vortex must be running. Files are recorded once sent to it — the browser cannot see whether Vortex actually received them.')}</div>
-            <div class="nxtk-history-text">${L('deckMethodBrowserHint', 'Use native browser downloads when Vortex is not handling links.')}</div>
-            <div class="nxtk-history-text nxtk-vortex-collection-tip">${L('dlgVortexCollectionTip', 'For a whole collection, starting it in Vortex ("Download collection in Vortex") is recommended: Vortex installs it with the collection\'s rules. Use this to send the files it asks for.')}</div>
+            <div class="nxtk-history-text">${L('dlgVortexCollectionTip', 'Downloading a whole collection? First turn off "Install Mods when downloaded" in Vortex (Settings → Interface), or Vortex opens an installer for every mod. When the files have arrived, add the collection to Vortex: it installs them with the choices saved in the collection.')}</div>
           </div>
           <div class="nxtk-history-grid">
             <button type="button" class="nxtk-history-option nxtk-history-option-accent" data-close="vortex">
@@ -675,7 +735,7 @@
   // End-of-run card: sent / skipped (with reasons) / failed, the account the links were for, and
   // Retry failed, Copy list, Open failed pages.
   const MAX_PAGES_OPENED = 10;
-  function showRunSummary(summary, { onRetryFailed = null } = {}) {
+  function showRunSummary(summary, { onRetryFailed = null, onAddCollection = null } = {}) {
     const { method = 'vortex', sent = [], skipped = [], failed = [], offNexus = [], account = '' } = summary || {};
     const downloaded = method === 'browser';
     const item = (entry, note) => {
@@ -730,6 +790,10 @@
           ${offNexusSection}
           ${section('nxtk-summary-sent', downloaded ? NXTK.t('summaryDownloaded', null, 'Downloaded') : NXTK.t('summarySent', null, 'Sent'), sent, () => '')}
           ${account ? `<div class="nxtk-summary-account">${escapeHtml(NXTK.t('summaryAccountLine', [account], `Links were signed for Nexus account #${account}. Vortex must use the same account.`))}</div>` : ''}
+          ${onAddCollection ? `<div class="nxtk-summary-next">
+            <span>${L('summaryAddCollectionHelp', 'When all the files have arrived in Vortex, add the collection. Vortex then installs them with the choices saved in the collection.')}</span>
+            <button type="button" class="nxtk-btn nxtk-btn-secondary" data-summary-collection>${L('summaryAddCollection', 'Add collection to Vortex')}</button>
+          </div>` : ''}
         </div>
         <div class="nxtk-modal-footer">
           <button type="button" class="nxtk-btn nxtk-btn-secondary" data-summary-copy>${L('summaryCopy', 'Copy list')}</button>
@@ -750,6 +814,7 @@
       modal.querySelector('[data-summary-open]')?.addEventListener('click', () => {
         for (const url of failedPages.slice(0, MAX_PAGES_OPENED)) window.open(url, '_blank', 'noopener');
       });
+      modal.querySelector('[data-summary-collection]')?.addEventListener('click', () => onAddCollection());
       modal.querySelector('[data-summary-retry]')?.addEventListener('click', () => {
         close('retry');
         Promise.resolve().then(onRetryFailed).catch(() => undefined);
@@ -919,6 +984,12 @@
         <div class="nxtk-import-path-card">
           <div class="nxtk-import-path-label">${L('dlgImportPathLabel', 'Default Vortex path')}</div>
           <code class="nxtk-import-path-value">C:\\Users\\YourName\\AppData\\Roaming\\Vortex\\downloads\\${escapeHtml(gameId)}</code>
+        </div>
+        <div class="nxtk-import-path-card">
+          <div class="nxtk-import-path-label">${L('dlgImportListLabel', 'Too many files to select?')}</div>
+          <div class="nxtk-history-text">${L('dlgImportListHelp', 'Choose a text file with one file name per line instead. To make one, open a terminal in that folder and run:')}</div>
+          <code class="nxtk-import-path-value nxtk-import-command">cmd /c dir /b &gt; list.txt <span>Windows</span></code>
+          <code class="nxtk-import-path-value nxtk-import-command">ls &gt; list.txt <span>Linux, macOS</span></code>
         </div>
       </div>
       <div class="nxtk-modal-footer">
@@ -1203,8 +1274,8 @@
 
     $('#nxtk-import-mods').addEventListener('click', () => {
       const input = createImportFileInput();
-      input.addEventListener('change', async () => {
-        const { names: fileNames, skipped } = collectImportFileNames(input.files);
+      input.addEventListener('change', () => runUiTask(async () => {
+        const { names: fileNames, skipped } = await readImportSelection(input.files);
         const { matched: downloaded, unmatchedCount } = matchModsToFileNames(ndc.mods.all, fileNames);
         // Added to what is stored by the worker, so an entry a running queue writes meanwhile is kept.
         await NexusExt.Storage.mergeCollectionHistory({
@@ -1227,7 +1298,7 @@
         }
         if (skipped) summary.push(importSkippedNotice());
         await nxtkAlert(summary.join('\n'));
-      });
+      }, { context: 'Importing downloaded mods', title: NXTK.t('dlgImportTitle', null, 'Import Downloaded Mods') }));
       input.click();
     });
 
@@ -1864,8 +1935,8 @@
 
     $('#nxtk-import-dl-mods').addEventListener('click', () => {
       const input = createImportFileInput();
-      input.addEventListener('change', () => {
-        const { names: fileNames, skipped } = collectImportFileNames(input.files);
+      input.addEventListener('change', () => runUiTask(async () => {
+        const { names: fileNames, skipped } = await readImportSelection(input.files);
         if (!fileNames.length) {
           if (skipped) nxtkAlert(importSkippedNotice());
           return;
@@ -1882,7 +1953,7 @@
           : NXTK.t('alertAllDownloaded', null, 'All mods already downloaded.')];
         if (skipped) summary.push(importSkippedNotice());
         nxtkAlert(summary.join('\n'));
-      });
+      }, { context: 'Importing downloaded mods', title: NXTK.t('dlgImportTitle', null, 'Import Downloaded Mods') }));
       input.click();
     });
 

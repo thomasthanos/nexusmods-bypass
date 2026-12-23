@@ -946,6 +946,14 @@
     "message": "Default Vortex path",
     "description": "Label above the example Vortex path."
   },
+  "dlgImportListLabel": {
+    "message": "Too many files to select?",
+    "description": "Label above the way to import from a text list."
+  },
+  "dlgImportListHelp": {
+    "message": "Choose a text file with one file name per line instead. To make one, open a terminal in that folder and run:",
+    "description": "How to use and make a text list of file names. The command is shown below it."
+  },
   "dlgSelectTitle": {
     "message": "Select Mods",
     "description": "Select-mods dialog title."
@@ -2336,16 +2344,12 @@
     "message": "Vortex did not open, so the rest were not sent. Start Vortex (and allow nxm:// links in the browser prompt), then run again.",
     "description": "UI string."
   },
-  "logVortexCollectionTip": {
-    "message": "Tip: for a whole collection, start it in Vortex (\"Download collection in Vortex\") so Vortex installs it with its rules; then send the files it asks for from here.",
-    "description": "UI string."
-  },
   "logResendingVortex": {
     "message": "Sent to Vortex before; sending again (Vortex skips files it already has)",
     "description": "UI string."
   },
   "dlgVortexCollectionTip": {
-    "message": "For a whole collection, starting it in Vortex (\"Download collection in Vortex\") is recommended: Vortex installs it with the collection's rules. Use this to send the files it asks for.",
+    "message": "Downloading a whole collection? First turn off \"Install Mods when downloaded\" in Vortex (Settings → Interface), or Vortex opens an installer for every mod. When the files have arrived, add the collection to Vortex: it installs them with the choices saved in the collection.",
     "description": "UI string."
   },
   "dlgVortexOpenedTitle": {
@@ -2500,6 +2504,14 @@
         "content": "$1"
       }
     }
+  },
+  "summaryAddCollectionHelp": {
+    "message": "When all the files have arrived in Vortex, add the collection. Vortex then installs them with the choices saved in the collection.",
+    "description": "Run summary, after files were sent to Vortex: above the summaryAddCollection button."
+  },
+  "summaryAddCollection": {
+    "message": "Add collection to Vortex",
+    "description": "Run summary button: opens the collection itself in Vortex."
   },
   "summaryCopy": {
     "message": "Copy list"

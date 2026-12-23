@@ -755,6 +755,12 @@
   "dlgImportPathLabel": {
     "message": "Standard-Vortex-Pfad"
   },
+  "dlgImportListLabel": {
+    "message": "Zu viele Dateien?"
+  },
+  "dlgImportListHelp": {
+    "message": "Wählen Sie stattdessen eine Textdatei mit einem Dateinamen pro Zeile. Um sie zu erstellen, öffnen Sie in diesem Ordner ein Terminal und führen Sie aus:"
+  },
   "dlgSelectTitle": {
     "message": "Mods auswählen"
   },
@@ -1980,14 +1986,11 @@
   "logVortexNotOpened": {
     "message": "Vortex hat sich nicht geöffnet, daher wurde der Rest nicht gesendet. Starte Vortex (und erlaube nxm://-Links in der Browser-Abfrage) und starte dann erneut."
   },
-  "logVortexCollectionTip": {
-    "message": "Tipp: Starte eine ganze Collection in Vortex („Download collection in Vortex“), damit Vortex sie mit ihren Regeln installiert; sende dann von hier die Dateien, nach denen es fragt."
-  },
   "logResendingVortex": {
     "message": "Schon einmal an Vortex gesendet; wird erneut gesendet (Vortex überspringt vorhandene Dateien)"
   },
   "dlgVortexCollectionTip": {
-    "message": "Für eine ganze Collection wird empfohlen, sie in Vortex zu starten („Download collection in Vortex“): Vortex installiert sie mit den Regeln der Collection. Nutze dies, um die Dateien zu senden, nach denen es fragt."
+    "message": "Ganze Collection herunterladen? Schalte zuerst in Vortex „Install Mods when downloaded“ aus (Settings → Interface), sonst öffnet Vortex für jeden Mod einen Installer. Sind die Dateien da, füge die Collection in Vortex hinzu: Es installiert sie mit der in der Collection gespeicherten Auswahl."
   },
   "dlgVortexOpenedTitle": {
     "message": "Hat sich Vortex geöffnet?"
@@ -2134,6 +2137,12 @@
         "content": "$1"
       }
     }
+  },
+  "summaryAddCollectionHelp": {
+    "message": "Wenn alle Dateien in Vortex angekommen sind, füge die Collection hinzu. Vortex installiert sie dann mit der in der Collection gespeicherten Auswahl."
+  },
+  "summaryAddCollection": {
+    "message": "Collection zu Vortex hinzufügen"
   },
   "summaryCopy": {
     "message": "Liste kopieren"

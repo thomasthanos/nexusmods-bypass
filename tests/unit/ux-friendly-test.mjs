@@ -62,6 +62,11 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
   assert.equal(S.shouldOfferBrowserSwitch(await S.recordVortexOpenEvent('notDetected')), true, 'the streak is stored per profile');
   assert.equal((await S.readVortexOpenState()).failStreak, 2);
   assert.equal(S.VORTEX_TEST_LINK, 'nxm://premium');
+  assert.equal(S.vortexCollectionLink('skyrimspecialedition', '8kpnml', 7), 'nxm://skyrimspecialedition/collections/8kpnml/revisions/7');
+  assert.equal(S.vortexCollectionLink('skyrimspecialedition', '8kpnml', null), 'nxm://skyrimspecialedition/collections/8kpnml/revisions/latest', 'no revision known: the latest');
+  for (const [game, slug] of [['', 'abc'], ['skyrim', ''], ['sky/rim', 'abc'], ['skyrim', 'a/b'], ['skyrim', 'a?b=1'], [null, undefined]]) {
+    assert.equal(S.vortexCollectionLink(game, slug, 1), '', `no link from ${game} ${slug}`);
+  }
   assert.match(S.VORTEX_INSTALL_GUIDE_URL, /^https:\/\/www\.nexusmods\.com\//);
 
   // A Chrome prompt left open longer than 8 s and then cancelled is still "not opened".

@@ -854,7 +854,7 @@ window.NexusExt = window.NexusExt || {};
     }
 
     // The end-of-run card: what was sent, skipped (with reasons) and failed, with ways to act on it.
-    showRunSummary({ sentMods = [], skipped = [], failedDownload = [], type = null } = {}) {
+    showRunSummary({ sentMods = [], skipped = [], failedDownload = [], type = null, collection = null } = {}) {
       const summary = {
         method: 'vortex',
         sent: sentMods.map((mod) => ({ name: mod.file.name, pageUrl: this.fileLinkFor(mod) })),
@@ -866,7 +866,13 @@ window.NexusExt = window.NexusExt || {};
       this.lastRunSummary = summary;
       if (!summary.sent.length && !summary.skipped.length && !summary.failed.length) return;
       if (typeof NexusExt.UI?.showRunSummary !== 'function') return;
+      // Vortex installs files that arrive one by one with an installer window each (discussion #64). Once they
+      // are there, the collection itself installs them with the choices its author saved.
+      const collectionLink = summary.sent.length && !this.external
+        ? NXTK.vortexCollectionLink(this.gameId, this.collectionId, (collection || { revision: this.loadedRevision?.number }).revision)
+        : '';
       NexusExt.UI.showRunSummary(summary, {
+        onAddCollection: collectionLink ? () => { document.location.href = collectionLink; } : null,
         onRetryFailed: async () => {
           // The card outlives its run, and a run that ended stopped, blocked or on a sign-in leaves the
           // status at Stopped, which skipped every retry. Asking for the retries is a new start.
@@ -1549,7 +1555,7 @@ window.NexusExt = window.NexusExt || {};
       this.vortexRunProgress = { done: 0, total: mods.length };
       let outcome = 'finished';
       this.vortexAccountNoted = null;
-      this.ui.logText(T('logVortexCollectionTip', 'Tip: for a whole collection, start it in Vortex ("Download collection in Vortex") so Vortex installs it with its rules; then send the files it asks for from here.'), 'info');
+      this.ui.logText(T('dlgVortexCollectionTip', 'Downloading a whole collection? First turn off "Install Mods when downloaded" in Vortex (Settings → Interface), or Vortex opens an installer for every mod. When the files have arrived, add the collection to Vortex: it installs them with the choices saved in the collection.'), 'info');
 
       try {
 
@@ -1813,7 +1819,7 @@ window.NexusExt = window.NexusExt || {};
         }
       }
 
-      this.showRunSummary({ sentMods, skipped, failedDownload, type });
+      this.showRunSummary({ sentMods, skipped, failedDownload, type, collection });
 
       } catch (cause) {
         outcome = 'error';

@@ -755,6 +755,12 @@
   "dlgImportPathLabel": {
     "message": "Chemin Vortex par défaut"
   },
+  "dlgImportListLabel": {
+    "message": "Trop de fichiers ?"
+  },
+  "dlgImportListHelp": {
+    "message": "Choisissez plutôt un fichier texte avec un nom de fichier par ligne. Pour le créer, ouvrez un terminal dans ce dossier et exécutez :"
+  },
   "dlgSelectTitle": {
     "message": "Sélectionner les mods"
   },
@@ -1980,14 +1986,11 @@
   "logVortexNotOpened": {
     "message": "Vortex ne s’est pas ouvert, le reste n’a donc pas été envoyé. Lancez Vortex (et autorisez les liens nxm:// dans l’invite du navigateur), puis relancez."
   },
-  "logVortexCollectionTip": {
-    "message": "Astuce : pour une collection entière, lancez-la dans Vortex (« Download collection in Vortex ») pour qu’il l’installe avec ses règles ; envoyez ensuite d’ici les fichiers qu’il demande."
-  },
   "logResendingVortex": {
     "message": "Déjà envoyé à Vortex ; nouvel envoi (Vortex ignore les fichiers qu’il possède déjà)"
   },
   "dlgVortexCollectionTip": {
-    "message": "Pour une collection entière, il est recommandé de la lancer dans Vortex (« Download collection in Vortex ») : Vortex l’installe avec les règles de la collection. Utilisez ceci pour envoyer les fichiers qu’il demande."
+    "message": "Vous téléchargez une collection entière ? Désactivez d’abord « Install Mods when downloaded » dans Vortex (Settings → Interface), sinon Vortex ouvre un installateur pour chaque mod. Une fois les fichiers arrivés, ajoutez la collection à Vortex : il les installe avec les choix enregistrés dans la collection."
   },
   "dlgVortexOpenedTitle": {
     "message": "Vortex s’est-il ouvert ?"
@@ -2134,6 +2137,12 @@
         "content": "$1"
       }
     }
+  },
+  "summaryAddCollectionHelp": {
+    "message": "Quand tous les fichiers sont arrivés dans Vortex, ajoutez la collection. Vortex les installe alors avec les choix enregistrés dans la collection."
+  },
+  "summaryAddCollection": {
+    "message": "Ajouter la collection à Vortex"
   },
   "summaryCopy": {
     "message": "Copier la liste"

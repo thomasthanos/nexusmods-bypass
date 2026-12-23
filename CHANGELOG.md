@@ -44,6 +44,10 @@ commits remain grouped by date with links to the corresponding changes. Pre-spli
 
 ## Unreleased
 
+- **Import downloaded mods from a text list ([Discussion #63](https://github.com/thomasthanos/nexusmods-bypass/discussions/63)).** When one folder holds every download of a game, pick a text file with one file name per line instead of the files themselves. Whole paths, quoted names and PowerShell's UTF-16 lists work too. The Import help shows the command that makes the list on Windows, Linux and macOS.
+- **Import no longer takes another version of a file, or another mod's file, for the one the collection needs.** Any numbers after the file's name used to count as a match, so an older upload, or a different mod's "Main File", marked the file as downloaded and the queue skipped it. On eight public collections and 160 of their mods' other versions, 93 of 520 missing files were taken as downloaded; now none are. Nexus's newer names (`void_Audi_RSQ 27523 1.0.3 2026-08-12T12-51Z FKtYKraZp.zip`), second copies ("(1)") and mods whose name ends in a version number are recognized too.
+- **Collections sent to Vortex: how to avoid an installer window for every mod ([Discussion #64](https://github.com/thomasthanos/nexusmods-bypass/discussions/64)).** With "Install Mods when downloaded" on, Vortex installs each file on its own as it arrives. The old tip, to start the collection in Vortex first, did not help there. The extension now says to turn that setting off and to add the collection once the files have arrived, and the end-of-run summary has an **Add collection to Vortex** button for it.
+- **Run summary:** failed and skipped files have their colours again, and links in the summary and the log look like links.
 <a id="release-4-1-7"></a>
 
 ## 4.1.7 — 2026-12-16

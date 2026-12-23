@@ -685,6 +685,12 @@
   "dlgImportPathLabel": {
     "message": "Vortex の既定パス"
   },
+  "dlgImportListLabel": {
+    "message": "ファイルが多すぎる場合"
+  },
+  "dlgImportListHelp": {
+    "message": "代わりに、1 行に 1 つずつファイル名を書いたテキストファイルを選択できます。作成するには、そのフォルダーでターミナルを開き、次を実行します:"
+  },
   "dlgSelectTitle": {
     "message": "MOD を選択"
   },
@@ -1896,14 +1902,11 @@
   "logVortexNotOpened": {
     "message": "Vortex が開かなかったため、残りは送信していません。Vortex を起動し（ブラウザーの確認で nxm:// リンクを許可して）、もう一度実行してください。"
   },
-  "logVortexCollectionTip": {
-    "message": "ヒント: コレクション全体は Vortex で開始すると（「Download collection in Vortex」）、Vortex がそのルールでインストールします。その後、要求されたファイルをここから送ってください。"
-  },
   "logResendingVortex": {
     "message": "以前 Vortex に送信済み。再送します（Vortex は既にあるファイルをスキップします）"
   },
   "dlgVortexCollectionTip": {
-    "message": "コレクション全体は Vortex で開始することをおすすめします（「Download collection in Vortex」）。Vortex がコレクションのルールでインストールします。これは Vortex が要求するファイルを送るために使ってください。"
+    "message": "コレクション全体をダウンロードする場合は、先に Vortex の「Install Mods when downloaded」（Settings → Interface）をオフにしてください。オンのままだと、MOD ごとにインストーラーが開きます。ファイルが揃ったらコレクションを Vortex に追加してください。コレクションに保存された選択でインストールされます。"
   },
   "dlgVortexOpenedTitle": {
     "message": "Vortex は開きましたか？"
@@ -2050,6 +2053,12 @@
         "content": "$1"
       }
     }
+  },
+  "summaryAddCollectionHelp": {
+    "message": "すべてのファイルが Vortex に届いたら、コレクションを追加してください。コレクションに保存された選択でインストールされます。"
+  },
+  "summaryAddCollection": {
+    "message": "コレクションを Vortex に追加"
   },
   "summaryCopy": {
     "message": "リストをコピー"

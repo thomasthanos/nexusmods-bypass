@@ -685,6 +685,12 @@
   "dlgImportPathLabel": {
     "message": "Percorso Vortex predefinito"
   },
+  "dlgImportListLabel": {
+    "message": "Troppi file?"
+  },
+  "dlgImportListHelp": {
+    "message": "Scegli invece un file di testo con un nome di file per riga. Per crearlo, apri un terminale in quella cartella ed esegui:"
+  },
   "dlgSelectTitle": {
     "message": "Seleziona mod"
   },
@@ -1980,14 +1986,11 @@
   "logVortexNotOpened": {
     "message": "Vortex non si è aperto, quindi il resto non è stato inviato. Avvia Vortex (e consenti i link nxm:// nella richiesta del browser), poi riprova."
   },
-  "logVortexCollectionTip": {
-    "message": "Suggerimento: per una collezione intera, avviala in Vortex («Download collection in Vortex») così la installa con le sue regole; poi invia da qui i file che richiede."
-  },
   "logResendingVortex": {
     "message": "Già inviato a Vortex; lo invio di nuovo (Vortex salta i file che ha già)"
   },
   "dlgVortexCollectionTip": {
-    "message": "Per una collezione intera si consiglia di avviarla in Vortex («Download collection in Vortex»): Vortex la installa con le regole della collezione. Usa questo per inviare i file che richiede."
+    "message": "Vuoi scaricare una collezione intera? Prima disattiva «Install Mods when downloaded» in Vortex (Settings → Interface), altrimenti Vortex apre un programma di installazione per ogni mod. Quando i file sono arrivati, aggiungi la collezione a Vortex: li installa con le scelte salvate nella collezione."
   },
   "dlgVortexOpenedTitle": {
     "message": "Vortex si è aperto?"
@@ -2134,6 +2137,12 @@
         "content": "$1"
       }
     }
+  },
+  "summaryAddCollectionHelp": {
+    "message": "Quando tutti i file sono arrivati in Vortex, aggiungi la collezione. Vortex li installa con le scelte salvate nella collezione."
+  },
+  "summaryAddCollection": {
+    "message": "Aggiungi collezione a Vortex"
   },
   "summaryCopy": {
     "message": "Copia elenco"

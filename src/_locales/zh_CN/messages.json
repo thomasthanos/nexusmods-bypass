@@ -720,6 +720,12 @@
   "dlgImportPathLabel": {
     "message": "Vortex 默认路径"
   },
+  "dlgImportListLabel": {
+    "message": "文件太多？"
+  },
+  "dlgImportListHelp": {
+    "message": "可以改选一个文本文件，每行一个文件名。要创建它，请在该文件夹中打开终端并运行："
+  },
   "dlgSelectTitle": {
     "message": "选择模组"
   },
@@ -1896,14 +1902,11 @@
   "logVortexNotOpened": {
     "message": "Vortex 没有打开，因此其余文件未发送。请启动 Vortex（并在浏览器提示中允许 nxm:// 链接），然后重新运行。"
   },
-  "logVortexCollectionTip": {
-    "message": "提示：整个合集请在 Vortex 中开始（“Download collection in Vortex”），让 Vortex 按其规则安装；然后从这里发送它请求的文件。"
-  },
   "logResendingVortex": {
     "message": "之前已发送到 Vortex；正在重新发送（Vortex 会跳过已有的文件）"
   },
   "dlgVortexCollectionTip": {
-    "message": "整个合集建议在 Vortex 中开始（“Download collection in Vortex”）：Vortex 会按合集的规则安装。用这里来发送它请求的文件。"
+    "message": "要下载整个合集？请先在 Vortex 中关闭“Install Mods when downloaded”（Settings → Interface），否则 Vortex 会为每个模组打开安装程序。文件到齐后，再把合集添加到 Vortex：它会按合集中保存的选项安装。"
   },
   "dlgVortexOpenedTitle": {
     "message": "Vortex 打开了吗？"
@@ -2050,6 +2053,12 @@
         "content": "$1"
       }
     }
+  },
+  "summaryAddCollectionHelp": {
+    "message": "所有文件都到达 Vortex 后，请添加合集。Vortex 会按合集中保存的选项安装它们。"
+  },
+  "summaryAddCollection": {
+    "message": "将合集添加到 Vortex"
   },
   "summaryCopy": {
     "message": "复制列表"

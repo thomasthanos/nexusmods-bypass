@@ -228,6 +228,7 @@ async function collectionSelectionRegressionTests() {
       picker.querySelector('#nxtk-import-dl-mods').click();
       Object.defineProperty(input, 'files', { value: [{ name: entry.imported }] });
       input.dispatchEvent(new f.w.Event('change'));
+      await tick();
       const selected = [...picker.querySelectorAll('.nxtk-mod-item.nxtk-selected')].map((row) => row.dataset.fileId);
       assert.deepEqual(selected, ['102'], `${entry.label}: importing an archive removes only that file, preserving different names with the same numeric suffix`);
       assert.match(f.w.document.querySelector('.nxtk-alert-modal').textContent, /Selected 1 mod/);
@@ -431,6 +432,19 @@ async function runSummaryTests() {
       await tick();
       assert.equal(card().querySelector('.nxtk-modal-subtitle').textContent, say('summaryCounts', ['1', '0', '0']), `${locale}: a Vortex run sent its files`);
       assert.equal(card().querySelector('.nxtk-summary-offnexus'), null);
+      assert.equal(card().querySelector('[data-summary-collection]'), null, 'no collection to add: no button');
+      card().querySelector('.nxtk-modal-close').click();
+      await tick();
+
+      let added = 0;
+      f.w.NexusExt.UI.showRunSummary({ method: 'vortex', sent: [{ name: 'A.7z', pageUrl: '' }], skipped: [], failed: [] }, { onAddCollection: () => { added += 1; } });
+      await tick();
+      const add = card().querySelector('[data-summary-collection]');
+      assert.equal(add.textContent, say('summaryAddCollection'), `${locale}: the collection can be added (discussion #64)`);
+      assert.match(card().textContent, new RegExp(say('summaryAddCollectionHelp').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+      add.click();
+      assert.equal(added, 1);
+      assert.ok(card(), 'the card stays open: the files may still be on their way');
     } finally { f.close(); }
   }
   console.log('Run summary: downloaded vs sent, and files not on Nexus (en, el) OK');
@@ -736,6 +750,146 @@ async function settingsRegressionTests() {
   assert.equal(failures.length, 0, failures.join('; '));
 }
 
+// Opens a collection's deck with these files; choose() picks files for one of its Import buttons and returns
+// what was marked as downloaded, or what the Select mods list still has to download.
+async function importDeck(f, game, files) {
+  for (const file of ['src/content/errors.js', 'src/content/ndc.js', 'src/content/ui-collection.js']) {
+    f.w.eval(fs.readFileSync(path.join(root, file), 'utf8'));
+  }
+  const ndc = new f.w.NexusExt.NDC(game, 'abc');
+  ndc.mods.all = files.map(([fileId, modId, modName, name, version, date, uri]) => (
+    { fileId, file: { fileId, name, uri, version, date, size: 1024, mod: { modId, name: modName } } }));
+  ndc.mods.mandatory = ndc.mods.all;
+  const deck = f.w.NexusExt.UI.createControlDeck(ndc);
+  f.w.document.body.appendChild(deck);
+  let input;
+  const click = f.w.HTMLInputElement.prototype.click;
+  f.w.HTMLInputElement.prototype.click = function () { if (this.type === 'file') input = this; else click.call(this); };
+  let imported;
+  f.w.NexusExt.Storage.mergeCollectionHistory = async (payload) => { imported = [...payload.lists.all]; };
+  const pick = async (button, picked) => {
+    f.w.document.querySelectorAll('.nxtk-alert-modal').forEach((alert) => alert.remove());
+    button.click();
+    Object.defineProperty(input, 'files', { value: picked });
+    input.dispatchEvent(new f.w.Event('change'));
+    await tick();
+    return f.w.document.querySelector('.nxtk-alert-modal').textContent;
+  };
+  return {
+    async choose(picked) {
+      const alert = await pick(deck.querySelector('#nxtk-import-mods'), picked);
+      return { imported, alert };
+    },
+    async chooseInList(picked) {
+      deck.querySelector('#nxtk-select-mods').click();
+      await tick();
+      const list = f.w.document.getElementById('nxtk-select-modal');
+      const alert = await pick(list.querySelector('#nxtk-import-dl-mods'), picked);
+      return { left: [...list.querySelectorAll('.nxtk-mod-item.nxtk-selected')].map((row) => Number(row.dataset.fileId)), alert };
+    }
+  };
+}
+
+const textFile = (name, content) => {
+  const bytes = typeof content === 'string' ? new TextEncoder().encode(content) : content;
+  return { name, size: bytes.length, arrayBuffer: async () => bytes.slice().buffer };
+};
+const archives = (...names) => names.map((name) => ({ name }));
+
+// Discussion #63: with every download of a game in one folder, another version of a file, or another mod's file
+// of the same name, counted as the collection's own, and the queue skipped a file nobody had. On 23 December
+// 2026, eight public collections and 160 of their mods' other versions gave 93 such files in 520. The file
+// details and names below are theirs, from Nexus's API.
+async function importTakesOnlyTheSameUploadTests() {
+  const f = fixture();
+  try {
+    const deck = await importDeck(f, 'cyberpunk2077', [
+      [155952, 27523, 'Audi RSQ - Archive XL', 'void_Audi_RSQ', '1.0.3', 1786539113, '80/8d/ed/808ded3c-02c2-4dd1-8e88-b12c0795c10c'],
+      [169387, 35922, 'Curbside - Improved Vehicle Summoning for 2.5', 'Curbside 1.0', '1.0.1', 1793109698, 'f2/b0/dc/f2b0dc9b-8c1e-4ec1-9286-0042ab470097'],
+      [10777, 336, 'Namira for Good Guys', 'Main File', '1.1', 1480108674, 'Main File-336-1-1.zip'],
+      [127510, 25619, 'B03', 'NATURAL - B03 - CCXL', '1.0', 1763128928, 'NATURAL - B03 - CCXL-25619-1-0-1763128928.zip']
+    ]);
+    const cases = [
+      ['Nexus\'s newer name', 'void_Audi_RSQ 27523 1.0.3 2026-08-12T12-51Z FKtYKraZp.zip', [155952]],
+      ['a browser\'s second copy of it', 'void_Audi_RSQ 27523 1.0.3 2026-08-12T12-51Z FKtYKraZp (1).zip', [155952]],
+      ['the name the extension builds in Firefox', 'void_Audi_RSQ-27523-1-0-3-1786539113.zip', [155952]],
+      ['the same with Nexus\'s time, a second less', 'void_Audi_RSQ-27523-1-0-3-1786539112.zip', [155952]],
+      ['Vortex\'s second copy', 'void_Audi_RSQ-27523-1-0-3-1786539113.1.zip', [155952]],
+      ['Vortex\'s second copy with a time', 'void_Audi_RSQ-27523-1-0-3-1786539113.1789000000000.zip', [155952]],
+      ['the file\'s name alone', 'void_Audi_RSQ.zip', [155952]],
+      ['the version before it', 'void_Audi_RSQ-27523-1-0-2-1772026341.zip', []],
+      ['the version before it, newer name', 'void_Audi_RSQ 27523 1.0.2 2026-02-25T13-32Z bWY8WhPCL.zip', []],
+      ['a mod name that ends in ".5", as 3.3.7 saved it', 'Curbside - Improved Vehicle Summoning for 2.5-169387.zip', [169387]],
+      ['a file name that ends in ".0"', 'Curbside 1.0 35922 1.0.1 2026-10-27T14-01Z ujWojTTDA.zip', [169387]],
+      ['another file id that starts the same', 'Curbside - Improved Vehicle Summoning for 2.5-1693870.zip', []],
+      ['another mod\'s "Main File"', 'Main File-329-1-0.zip', []],
+      ['its own "Main File"', 'Main File-336-1-1.zip', [10777]],
+      ['its second copy', 'Main File-336-1-1 (2).zip', [10777]],
+      ['an older one with no time in its name', 'Main File-336-1-0.zip', []],
+      ['one uploaded again 115 seconds later', 'NATURAL - B03 - CCXL-25619-1-0-1763129043.zip', []]
+    ];
+    for (const [label, name, expected] of cases) {
+      assert.deepEqual((await deck.choose(archives(name))).imported, expected, `${label}: ${name}`);
+    }
+  } finally { f.close(); }
+  console.log('Import: only the same upload of a file counts as downloaded OK');
+}
+
+async function importReadsATextListTests() {
+  const files = [
+    [155952, 27523, 'Audi RSQ - Archive XL', 'void_Audi_RSQ', '1.0.3', 1786539113, '80/8d/ed/808ded3c-02c2-4dd1-8e88-b12c0795c10c'],
+    [10777, 336, 'Namira for Good Guys', 'Main File', '1.1', 1480108674, 'Main File-336-1-1.zip'],
+    [101, 7, 'Άλφα', 'Άλφα', '1.0', 1700000000, 'Άλφα-7-1-0-1700000000.7z']
+  ];
+  const audi = 'void_Audi_RSQ 27523 1.0.3 2026-08-12T12-51Z FKtYKraZp.zip';
+  const utf16 = (text) => new Uint8Array(new Uint16Array([0xFEFF, ...[...text].map((c) => c.charCodeAt(0))]).buffer);
+  const f = fixture();
+  try {
+    const deck = await importDeck(f, 'cyberpunk2077', files);
+    const lists = [
+      ['one name per line', textFile('list.txt', `${audi}\nMain File-336-1-1.zip\n`), [155952, 10777]],
+      ['Windows line ends, blank lines and spaces', textFile('list.txt', `\r\n  ${audi}  \r\n\r\nMain File-336-1-1.zip`), [155952, 10777]],
+      ['whole paths', textFile('LIST.TXT', `D:\\Mods\\Cyberpunk\\${audi}\n/home/me/mods/Main File-336-1-1.zip\n`), [155952, 10777]],
+      ['quoted names', textFile('list.csv', `"${audi}"\n'Main File-336-1-1.zip'\n`), [155952, 10777]],
+      ['escaped spaces', textFile('list', `${audi.replace(/ /g, '\\ ')}\nMain\\ File-336-1-1.zip\n`), [155952, 10777]],
+      ['PowerShell\'s UTF-16', textFile('list.txt', utf16(`${audi}\r\nΆλφα-7-1-0-1700000000.7z\r\n`)), [155952, 101]],
+      ['UTF-8 with its mark', textFile('list.txt', `\uFEFF${audi}\n`), [155952]]
+    ];
+    for (const [label, file, expected] of lists) {
+      const { imported, alert } = await deck.choose([file]);
+      assert.deepEqual(imported, expected, label);
+      assert.doesNotMatch(alert, /not mod archives/, `${label}: the list is not a file that was skipped`);
+      assert.doesNotMatch(alert, /did not match/, `${label}: every line matched`);
+    }
+
+    const both = await deck.choose([{ name: 'Main File-336-1-1.zip' }, textFile('list.txt', `${audi}\nMain File-336-1-1.zip\nAnother Mod-5-1-0-1600000000.zip\n`)]);
+    assert.deepEqual(both.imported, [155952, 10777], 'files and a list together');
+    assert.match(both.alert, /1 selected file did not match/, 'a name in both counts once');
+
+    const skipped = [
+      ['a text file that names no archive', textFile('readme.txt', 'Install with Vortex.\nVersion 1.0.3\n')],
+      ['a list that cannot be read', { name: 'list.txt', size: 10, arrayBuffer: async () => { throw new Error('NotReadableError'); } }],
+      ['a list too large to be one', { name: 'list.txt', size: 17 * 1024 * 1024, arrayBuffer: async () => { throw new Error('read'); } }],
+      ['an archive\'s .meta file', textFile(`${audi}.meta`, `name=${audi}\n`)]
+    ];
+    for (const [label, file] of skipped) {
+      const { imported, alert } = await deck.choose([file]);
+      assert.deepEqual(imported, [], label);
+      assert.match(alert, /not mod archives were skipped/, label);
+    }
+
+    const inList = await deck.chooseInList([textFile('list.txt', `${audi}\nMain File-329-1-0.zip\n`)]);
+    assert.deepEqual(inList.left, [10777, 101], 'Select mods leaves the files the list does not name');
+    assert.match(inList.alert, /Selected 2 mods not yet downloaded/);
+
+    f.w.NexusExt.Storage.mergeCollectionHistory = async () => { throw new Error('history-too-large'); };
+    const { alert } = await deck.choose([textFile('list.txt', audi)]);
+    assert.match(alert, /Import Downloaded Mods/, 'an import that cannot be saved says so');
+    assert.doesNotMatch(alert, /Imported 1 of 3/);
+  } finally { f.close(); }
+  console.log('Import: a text list of file names stands in for the files OK');
+}
+
 (async () => {
   const newRegressions = await Promise.allSettled([onboardingRegressionTests(), collectionSelectionRegressionTests()]);
   const failures = newRegressions.filter((result) => result.status === 'rejected').map((result) => result.reason);
@@ -745,6 +899,8 @@ async function settingsRegressionTests() {
   await runSummaryTests();
   await importRecognizesSavedNamesTests();
   await importRecognizesFirefoxUuidNamesTests();
+  await importTakesOnlyTheSameUploadTests();
+  await importReadsATextListTests();
   await deckMenuAccessibilityTests();
   await settingsNavigationTests();
   await settingsRegressionTests();

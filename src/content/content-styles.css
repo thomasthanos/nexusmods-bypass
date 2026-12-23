@@ -991,6 +991,7 @@
 .nxtk-log-row { display: flex; gap: 10px; padding: 2px 0; }
 .nxtk-log-time { color: var(--nxtk-text-dim); white-space: nowrap; }
 .nxtk-log-msg  { color: var(--nxtk-text); word-break: break-word; }
+.nxtk-log-msg a { color: inherit; text-decoration: underline; }
 .nxtk-log-error .nxtk-log-msg { color: var(--nxtk-danger); }
 .nxtk-log-info  .nxtk-log-msg { color: var(--nxtk-info); }
 .nxtk-log-day { justify-content: center; color: var(--nxtk-text-muted); font-size: .85em; opacity: .85; }
@@ -1785,6 +1786,8 @@ a.nxtk-settings-report { text-decoration: none; }
   color: var(--nxtk-accent-hover);
   word-break: break-all;
 }
+.nxtk-import-command { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; }
+.nxtk-import-command span { color: var(--nxtk-text-dim); white-space: nowrap; }
 
 .nxtk-alert-backdrop { z-index: 9999999; }
 .nxtk-alert-modal { width: min(440px, 100%); padding: 22px; }
@@ -2418,11 +2421,15 @@ a.nxtk-settings-report { text-decoration: none; }
 .nxtk-summary-body { display: grid; gap: 10px; max-height: min(55vh, 460px); overflow: auto; }
 .nxtk-summary-section summary { cursor: pointer; font-weight: 600; }
 .nxtk-summary-section ul { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
-.nxtk-summary-section.failed summary { color: #ff8a80; }
-.nxtk-summary-section.skipped summary { color: #ffcc80; }
+.nxtk-summary-section a { color: var(--nxtk-accent-hover); }
+.nxtk-summary-failed summary { color: #ff8a80; }
+.nxtk-summary-skipped summary { color: #ffcc80; }
 .nxtk-summary-count { opacity: 0.7; font-weight: 400; }
 .nxtk-summary-note { opacity: 0.7; font-size: 12px; }
 .nxtk-summary-account { font-size: 12px; opacity: 0.8; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,0.05); }
+.nxtk-summary-next { display: flex; align-items: center; gap: 12px; font-size: 13px; line-height: 1.45; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--nxtk-accent-border); background: var(--nxtk-accent-soft); }
+.nxtk-summary-next span { flex: 1; min-width: 0; }
+@media (max-width: 520px) { .nxtk-summary-next { flex-direction: column; align-items: stretch; } }
 .nxtk-history-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 10px; }
 .nxtk-history-stat { padding: 10px; border-radius: 10px; background: rgba(255,255,255,0.05); text-align: center; font-size: 12px; }
 .nxtk-history-stat-num { display: block; font-size: 22px; font-weight: 700; color: var(--nxtk-accent); }
