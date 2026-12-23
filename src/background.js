@@ -3331,9 +3331,16 @@ async function stopNdcJobsForTab(tabId) {
   }
 }
 
+// Closing the browser closes its windows first, and Firefox still told the extension about each tab: the run was
+// stopped, did not go on when the browser opened again, and left the empty file it was on. So a run whose whole
+// window closes is stopped a moment later: a browser that is closing is gone by then.
+const WINDOW_CLOSE_WAIT_MS = 10000;
+
 if (chrome.tabs?.onRemoved) {
-  chrome.tabs.onRemoved.addListener((tabId) => {
-    stopNdcJobsForTab(tabId).catch((cause) => recordBackgroundError('owner tab closed', cause));
+  chrome.tabs.onRemoved.addListener((tabId, removed) => {
+    const stop = () => stopNdcJobsForTab(tabId).catch((cause) => recordBackgroundError('owner tab closed', cause));
+    if (removed?.isWindowClosing) setTimeout(stop, WINDOW_CLOSE_WAIT_MS);
+    else stop();
     releaseNdcClaimsOfTab(tabId).catch((cause) => recordBackgroundError('owner tab closed', cause));
   });
 }

@@ -593,6 +593,42 @@ async function aRunDoesNotFollowItsOldTabNumber() {
   }
 }
 
+// Closing the browser closes its windows first. In Firefox that stopped the collection: it did not go on when the
+// browser opened again, and the empty file it was on stayed behind.
+async function aClosingBrowserDoesNotStopItsCollection() {
+  const saved = { timeout: context.setTimeout, get: global.chrome.tabs.get };
+  const jobId = 'testjob-window';
+  const held = [];
+  const status = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    return (await readNdcJob(jobId)).status;
+  };
+  const close = async (isWindowClosing) => {
+    await storageSetLocal(NDC_JOBS_KEY, { [jobId]: {
+      id: jobId, tabId: 7, gameId: '1704', collectionId: 'window', type: 'all', itemCount: 2, index: 0, completed: 0,
+      failed: [], skipped: [], status: 'paused', activeDownloadId: null, createdAt: Date.now(), updatedAt: Date.now()
+    } });
+    for (const listen of tabRemovedListeners) listen(7, { windowId: 1, isWindowClosing });
+    return status();
+  };
+  context.setTimeout = (run, delay) => (delay >= 5000 ? held.push(run) : saved.timeout(run, delay));
+  global.chrome.tabs.get = (id, cb) => cb(id === 7 ? undefined : { id });
+  try {
+    assert.equal(await close(false), 'stopped', 'a closed tab stops its collection at once');
+    assert.equal(await close(true), 'paused', 'with a closed window, the browser may be closing');
+    held.pop()();
+    assert.equal(await status(), 'stopped', 'still running a moment later: only that window was closed');
+    await close(true);
+    await NDC_QUEUE_HANDLERS.NDC_QUEUE_ATTACH({ gameId: '1704', collectionId: 'window' }, { tab: { id: 8 } });
+    held.pop()();
+    assert.equal(await status(), 'paused', 'opened again in another window meanwhile, the collection goes on there');
+  } finally {
+    context.setTimeout = saved.timeout;
+    global.chrome.tabs.get = saved.get;
+    await storageSetLocal(NDC_JOBS_KEY, {});
+  }
+}
+
 // A modlist deck cannot be reattached after a reload, so the popup lists every run the worker still
 // holds. Finished runs are left out, and a run with no name falls back to its collection.
 async function activeQueuesAreListed() {
@@ -1681,6 +1717,7 @@ Promise.resolve()
   .then(activeQueuesAreListed)
   .then(attachingPageGetsTheOutcomesSoFar)
   .then(aRunDoesNotFollowItsOldTabNumber)
+  .then(aClosingBrowserDoesNotStopItsCollection)
   .then(vortexSentHistoryIsAccepted)
   .then(aClosedTabGivesItsCollectionBack)
   .then(aClosedBrowserGivesItsCollectionsBack)
