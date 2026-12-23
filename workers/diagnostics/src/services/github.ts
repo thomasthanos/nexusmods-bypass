@@ -29,7 +29,8 @@ type Dependencies = {
 };
 
 const REPOSITORY_URL = 'https://github.com/thomasthanos/nexusmods-bypass/issues';
-const API_URL = 'https://api.github.com/repos/thomasthanos/nexusmods-bypass/issues';
+export const GITHUB_API = 'https://api.github.com/repos/thomasthanos/nexusmods-bypass';
+const API_URL = `${GITHUB_API}/issues`;
 // This cache contains only the normalized public feed, never an authenticated
 // dashboard response, request headers, issue bodies, or GitHub user profiles.
 const CACHE_KEY = `${API_URL}?diagnostics-public-feed=v1`;
@@ -40,17 +41,17 @@ const MAX_PAGES = 3;
 const PAGE_SIZE = 100;
 const TIMEOUT_MS = 5000;
 
-function record(value: unknown): Record<string, unknown> | null {
+export function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
 
-function text(value: unknown, maximum: number): string {
+export function text(value: unknown, maximum: number): string {
   if (typeof value !== 'string') return '';
   return Array.from(value.replace(/[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
     .replace(/\s+/g, ' ').trim()).slice(0, maximum).join('');
 }
 
-function date(value: unknown): string | null {
+export function date(value: unknown): string | null {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)) return null;
   const milliseconds = Date.parse(value);
   if (!Number.isFinite(milliseconds)) return null;
@@ -126,9 +127,35 @@ async function cachedFeed(cache: Dependencies['cache'], now: number): Promise<Gi
  * outbound address is shared with other Cloudflare traffic, so they can run out without any use
  * here. A read-only token has its own limit. It is sent to the fixed API host only, never cached.
  */
-function authorization(token: unknown): Record<string, string> {
+export function authorization(token: unknown): Record<string, string> {
   const value = typeof token === 'string' ? token.trim() : '';
   return /^[A-Za-z0-9_]{20,255}$/.test(value) ? { Authorization: `Bearer ${value}` } : {};
+}
+
+/** One read of a locally constructed API address. An expired token falls back to an anonymous read. */
+export async function readGithub(fetcher: typeof fetch, url: string, credentials: Record<string, string>, signal: AbortSignal):
+Promise<{ value: unknown; hasNext: boolean; credentials: Record<string, string> }> {
+  // Workers implement only 'follow' and 'manual': 'error' throws a TypeError before any request
+  // is sent, so the deployed feed never reached GitHub. A manual 3xx is not ok, never followed.
+  const read = (headers: Record<string, string>) => fetcher(url, {
+    method: 'GET', redirect: 'manual', signal,
+    headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'nexusmods-bypass-diagnostics', ...headers }
+  });
+  let used = credentials;
+  let response = await read(used);
+  if (response.status === 401 && used.Authorization) {
+    // An expired or revoked token must not hide the list: GitHub still answers anonymously.
+    void response.body?.cancel().catch(() => {});
+    used = {};
+    response = await read(used);
+  }
+  if (!response.ok) {
+    // Provider error bodies may contain internal details. Do not read them.
+    void response.body?.cancel().catch(() => {});
+    throw new Error('GitHub unavailable');
+  }
+  // The next URL is always constructed locally. Never follow upstream links.
+  return { value: await boundedJson(response, signal), hasNext: /(?:^|,)\s*<[^>]*>\s*;\s*rel="next"/.test(response.headers.get('link') ?? ''), credentials: used };
 }
 
 async function fetchFeed(fetcher: typeof fetch, now: number, timeoutMs: number, token: unknown): Promise<GithubIssuesFeed> {
@@ -147,32 +174,13 @@ async function fetchFeed(fetcher: typeof fetch, now: number, timeoutMs: number, 
       let credentials = authorization(token);
       for (let page = 1; page <= MAX_PAGES; page++) {
         const url = `${API_URL}?state=open&sort=updated&direction=desc&per_page=${PAGE_SIZE}&page=${page}`;
-        // Workers implement only 'follow' and 'manual': 'error' throws a TypeError before any request
-        // is sent, so the deployed feed never reached GitHub. A manual 3xx is not ok, never followed.
-        const read = () => fetcher(url, {
-          method: 'GET', redirect: 'manual', signal: controller.signal,
-          headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'nexusmods-bypass-diagnostics', ...credentials }
-        });
-        let response = await read();
-        if (response.status === 401 && credentials.Authorization) {
-          // An expired or revoked token must not hide the list: GitHub still answers anonymously.
-          void response.body?.cancel().catch(() => {});
-          credentials = {};
-          response = await read();
-        }
-        if (!response.ok) {
-          // Provider error bodies may contain internal details. Do not read them.
-          void response.body?.cancel().catch(() => {});
-          throw new Error('GitHub issues unavailable');
-        }
-        const values = await boundedJson(response, controller.signal);
+        const { value: values, hasNext, credentials: used } = await readGithub(fetcher, url, credentials, controller.signal);
+        credentials = used;
         if (!Array.isArray(values) || values.length > PAGE_SIZE) throw new Error('Invalid GitHub response');
         for (const value of values) {
           const normalized = issue(value);
           if (normalized) items.set(normalized.number, normalized);
         }
-        // The next URL is always constructed locally. Never follow upstream links.
-        const hasNext = /(?:^|,)\s*<[^>]*>\s*;\s*rel="next"/.test(response.headers.get('link') ?? '');
         if (!hasNext) break;
         if (page === MAX_PAGES) truncated = true;
       }

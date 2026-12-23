@@ -16,7 +16,9 @@ function fixture(t) {
   // only the trusted server clock; it never introduces a runtime auth bypass.
   app.use('*', async (c, next) => { c.set('serverNow', NOW); await next(); });
   app.route('/api/admin', adminRoutes);
-  const request = (path, options = {}) => app.request(`https://diagnostics.example.org/api/admin${path}`, options, env);
+  const pending = []; t.after(() => Promise.allSettled(pending));
+  const context = { waitUntil(promise) { pending.push(promise); }, passThroughOnException() {}, props: {} };
+  const request = (path, options = {}) => app.request(`https://diagnostics.example.org/api/admin${path}`, options, env, context);
   const json = (path, body, method = 'PATCH', headers = {}) => request(path, { method, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
   return { db, env, request, json };
 }

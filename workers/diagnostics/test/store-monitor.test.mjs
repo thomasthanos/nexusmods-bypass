@@ -45,12 +45,14 @@ test('scheduled task failures share a run ID and log the failed step without pro
   });
   await Promise.all(pending);
 
-  assert.equal(logs.length, 2);
+  assert.equal(logs.length, 4);
   assert.match(logs[0].request_id, /^[a-f0-9-]{36}$/i);
-  assert.equal(logs[1].request_id, logs[0].request_id);
+  assert.equal(new Set(logs.map(({ request_id }) => request_id)).size, 1);
   assert.deepEqual(logs.map(({ event, stage, scheduled_at, error_kind }) => ({ event, stage, scheduled_at, error_kind }))
     .sort((a, b) => a.stage.localeCompare(b.stage)), [
     { event: 'diagnostics_auto_fix_failed', stage: 'auto_fix', scheduled_at: NOW, error_kind: 'd1' },
+    { event: 'diagnostics_discord_messages_failed', stage: 'discord_messages', scheduled_at: NOW, error_kind: 'd1' },
+    { event: 'diagnostics_github_activity_failed', stage: 'github_activity', scheduled_at: NOW, error_kind: 'd1' },
     { event: 'diagnostics_store_monitor_failed', stage: 'store_sync', scheduled_at: NOW, error_kind: 'd1' }
   ]);
   assert.doesNotMatch(JSON.stringify(logs), /private database details/);

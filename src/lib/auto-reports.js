@@ -208,7 +208,9 @@
             if (response?.ok && this.deliveryAccepted(result, attempt.body)) {
               state.sent[item.fingerprint] = this.clock();
               state.count += 1;
-              const remaining = item.payload.occurrences - attempt.payload.occurrences;
+              // What the delivered body counted: a private report keeps the body of its first attempt, so
+              // the repeats seen since are still to be sent.
+              const remaining = item.payload.occurrences - (attempt.body.occurrences ?? 1);
               if (remaining > 0) {
                 item.payload.occurrences = remaining;
                 item.payload.firstAt = item.extraFirstAt || item.payload.lastAt;
@@ -306,7 +308,8 @@
     deliveryAllowed(item, settings) {
       // A worker may have been asleep when extended consent was revoked. Do not retry a frozen
       // body containing logs, or rewrite the same UUID with a different body after an uncertain send.
-      return settings?.AutoReportDiagnostics === true || !item.deliveryPayload?.breadcrumbs?.length;
+      return settings?.AutoReportDiagnostics === true
+        || (!item.deliveryPayload?.breadcrumbs?.length && !Object.keys(item.deliveryPayload?.context || {}).length);
     }
 
     deliveryAccepted(result, body) {
@@ -337,6 +340,7 @@
         : error.code === 'nexus_api_changed' ? 'API_SCHEMA_MISMATCH' : identifier(error.code, 'UNKNOWN_ERROR');
       const logs = (source.diagnostics?.consent === 'extended-v1' ? source.diagnostics.logs || [] : [])
         .filter((line) => Number.isFinite(Date.parse(line?.at))).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+      const file = source.diagnostics?.consent === 'extended-v1' ? source.diagnostics.file : null;
       const firstAt = logs[0]?.at ? Date.parse(logs[0].at) : Date.parse(source.firstAt);
       item.deliveryPayload = {
         schema_version: 1, consent: 'diagnostics-v1', report_id: globalThis.crypto.randomUUID(), install_id,
@@ -356,7 +360,8 @@
           stage: 'extension', action: 'debug_log', status: line.level === 'error' ? 'error' : line.level === 'warn' ? 'warn' : 'ok',
           metadata: { detail: this.kit.sanitizeDiagnosticText(line.text, 400) }
         })),
-        context: {}
+        context: { ...(file?.expectedId ? { expected_file_id: file.expectedId } : {}), ...(file?.receivedId ? { received_file_id: file.receivedId } : {}) },
+        ...(source.occurrences > 1 ? { occurrences: source.occurrences } : {})
       };
       return item.deliveryPayload;
     }

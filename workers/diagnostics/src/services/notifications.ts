@@ -1,15 +1,17 @@
 import type { D1Database } from '@cloudflare/workers-types';
 import { compare } from 'compare-versions';
-import { RELAYED_INSTALL_ID, versionSchema } from '../schemas/ingest.ts';
-import { countedInstall } from '../utils/installs.ts';
+import { versionSchema } from '../schemas/ingest.ts';
+import { countedInstall, failureCount, relayedReportCount } from '../utils/installs.ts';
 import type { ErrorReport } from '../schemas/ingest.ts';
-import { sanitizeReport, sanitizeText } from '../utils/sanitize.ts';
-import { sendDiscordReport, sendWebPush } from './delivery.ts';
+import { sanitizeReport } from '../utils/sanitize.ts';
+import { sendWebPush } from './delivery.ts';
 import { appBadgeCount } from './badge.ts';
-import type { DeliveryResult, PushPayload, PushTarget } from './delivery.ts';
+import { notificationSettings } from './notification-settings.ts';
+import { browserName, isOwnProblem, isTestReport, plainIssue, times, users } from './plain.ts';
+import type { PushPayload, PushTarget } from './delivery.ts';
 import type { RuleEvaluation } from './ruleEngine.ts';
 
-export type NotificationTrigger = 'NEW_CRITICAL' | 'REGRESSION' | 'SPIKE_DETECTED' | 'UPSTREAM_CHANGE';
+export type NotificationTrigger = 'NEW_CRITICAL' | 'REGRESSION' | 'SPIKE_DETECTED' | 'UPSTREAM_CHANGE' | 'STILL_FAILING';
 export type NotificationConfiguration = {
   dashboardOrigin: string;
   discordWebhookUrl: string;
@@ -34,7 +36,7 @@ export type NotificationInput = {
 
 export type PushClaim = {
   issue_id: number;
-  event_type: NotificationTrigger;
+  event_type: string;
   dedupe_key: string;
   lease_token: string;
   lease_expires_at: number;
@@ -58,6 +60,9 @@ type IssueState = {
   fixed_in_version: string | null;
   last_pushed_at: number | null;
   last_seen_at: number;
+  failures: number;
+  affected_installs_count: number;
+  relayed_report_count: number;
 };
 type SubscriptionRow = PushTarget & { id: number };
 type WindowCounts = { report_count: number; distinct_installs: number };
@@ -67,7 +72,21 @@ const LEASE_MS = 30_000;
 const DELIVERY_BUDGET_MS = 18_000;
 const MAX_SUBSCRIPTIONS_PER_DISPATCH = 100;
 const PUSH_CONCURRENCY = 4;
-const triggers: readonly NotificationTrigger[] = ['NEW_CRITICAL', 'REGRESSION', 'SPIKE_DETECTED', 'UPSTREAM_CHANGE'];
+const triggers: readonly NotificationTrigger[] = ['NEW_CRITICAL', 'REGRESSION', 'SPIKE_DETECTED', 'UPSTREAM_CHANGE', 'STILL_FAILING'];
+// How often a problem that goes on says so again: at 5, 10, 25, 50, 100, 250… failures.
+const FIRST_STEPS = [5, 10, 25] as const;
+export function failureStep(failures: number): number | null {
+  let step: number | null = null;
+  for (let scale = 1; scale <= 1e9; scale *= 10) {
+    for (const first of FIRST_STEPS) {
+      if (first * scale > failures) return step;
+      step = first * scale;
+    }
+  }
+  return step;
+}
+// notification_claims names four kinds of event. A step is stored under the spike's, with a key of its own.
+const claimType = (trigger: NotificationTrigger): string => trigger === 'STILL_FAILING' ? 'SPIKE_DETECTED' : trigger;
 
 function integer(value: number, minimum: number, maximum: number, label: string): number {
   if (!Number.isSafeInteger(value) || value < minimum || value > maximum) throw new RangeError(`Invalid ${label}`);
@@ -123,7 +142,7 @@ export async function reservePushNotification(db: D1Database, input: {
       AND (notification_claims.lease_expires_at IS NULL OR notification_claims.lease_expires_at <= ?)
     RETURNING issue_id,event_type,dedupe_key,lease_token,lease_expires_at
   `).bind(
-    input.trigger, input.dedupeKey, token, now + lease, now, input.issueId,
+    claimType(input.trigger), input.dedupeKey, token, now + lease, now, input.issueId,
     input.trigger, input.trigger, now - cooldown, input.trigger, now, now
   ).first<PushClaim>();
 }
@@ -163,7 +182,7 @@ async function subscriptionRows(db: D1Database): Promise<{ total: number; rows: 
 
 async function dispatchPush(db: D1Database, targets: { total: number; rows: SubscriptionRow[] }, payload: PushPayload,
   config: NotificationConfiguration, now: number, timeoutMs: number): Promise<PushSummary> {
-  const result = summary(targets.total ? 'failed' : 'no_subscriptions', payload.data.trigger === 'TEST' ? null : payload.data.trigger as NotificationTrigger);
+  const result = summary(targets.total ? 'failed' : 'no_subscriptions', triggers.find((trigger) => trigger === payload.data.trigger) ?? null);
   if (!targets.total) return result;
   const deadline = performance.now() + DELIVERY_BUDGET_MS;
   let next = 0;
@@ -206,51 +225,67 @@ async function dispatchPush(db: D1Database, targets: { total: number; rows: Subs
 
 function chooseTrigger(issue: IssueState, input: NotificationInput, counts: WindowCounts, config: ReturnType<typeof settings>): NotificationTrigger | null {
   if (issue.status === 'ignored' || issue.muted) return null;
+  // A person's connection, antivirus or Vortex, or Nexus being down: no release changes it, so it is only
+  // in the app. A test report shows there too, without ringing.
+  if (!isOwnProblem(input.rule.category) || isTestReport(input.report)) return null;
   if (input.regressionEventId && issue.status === 'regressed' && issue.fixed_in_version
     && versionSchema.safeParse(issue.fixed_in_version).success && compare(input.report.version, issue.fixed_in_version, '>')) return 'REGRESSION';
   if (input.rule.structural_category !== null && counts.distinct_installs >= config.distinctInstallThreshold) return 'UPSTREAM_CHANGE';
   if (input.isNewIssue && (input.report.severity === 'error' || input.report.severity === 'fatal')) return 'NEW_CRITICAL';
   if (!input.isNewIssue && counts.report_count >= config.spikeReportThreshold && counts.distinct_installs >= config.distinctInstallThreshold) return 'SPIKE_DETECTED';
+  if (!input.isNewIssue && issue.status !== 'fixed' && failureStep(issue.failures) !== null) return 'STILL_FAILING';
   return null;
 }
 
-function eventKey(trigger: NotificationTrigger, input: NotificationInput, now: number, cooldown: number): string {
+function eventKey(trigger: NotificationTrigger, issue: IssueState, input: NotificationInput, now: number, cooldown: number): string {
   if (trigger === 'REGRESSION') return input.regressionEventId ?? input.report.report_id;
   if (trigger === 'NEW_CRITICAL') return 'initial';
+  if (trigger === 'STILL_FAILING') return `failures:${failureStep(issue.failures)}`;
   return `${trigger.toLowerCase()}:${Math.floor(now / cooldown)}`;
 }
 
-function pushPayload(trigger: NotificationTrigger, issue: IssueState, input: NotificationInput, origin: string, badgeCount: number): PushPayload {
-  const title: Record<NotificationTrigger, string> = {
-    NEW_CRITICAL: 'New critical issue', REGRESSION: 'Regression detected',
-    SPIKE_DETECTED: 'Issue spike detected', UPSTREAM_CHANGE: 'Upstream change detected'
-  };
+function pushText(trigger: NotificationTrigger, issue: IssueState, input: NotificationInput, counts: WindowCounts, windowMs: number): { title: string; body: string } {
+  const problem = plainIssue({ ...input.report, ...input.rule }).title;
+  const minutes = Math.max(1, Math.round(windowMs / 60_000));
+  const line = (...parts: string[]) => parts.filter(Boolean).join(' · ');
+  // Issue membership counts the placeholder of relayed reports once; it is not an installation.
+  const known = Math.max(0, issue.affected_installs_count - (issue.relayed_report_count > 0 ? 1 : 0));
+  switch (trigger) {
+    case 'NEW_CRITICAL': return { title: 'Νέο πρόβλημα στο extension', body: `${problem} (${input.report.version}, ${browserName(input.report.browser)})` };
+    case 'REGRESSION': return { title: 'Ξαναβγήκε πρόβλημα που είχε φτιαχτεί', body: line(problem, `είχε λυθεί στην ${issue.fixed_in_version}`) };
+    case 'UPSTREAM_CHANGE': return { title: 'Μάλλον άλλαξε η σελίδα του Nexus', body: `${users(counts.distinct_installs)} σε ${minutes} λεπτά` };
+    case 'SPIKE_DETECTED': return { title: 'Χτυπάει πολλούς χρήστες', body: line(problem, `${users(counts.distinct_installs)} σε ${minutes} λεπτά`) };
+    case 'STILL_FAILING': return { title: `Απέτυχε ${times(issue.failures)}`, body: line(problem, known > 1 ? users(known) : '') };
+  }
+}
+
+function pushPayload(trigger: NotificationTrigger, issue: IssueState, input: NotificationInput, counts: WindowCounts,
+  resolved: ReturnType<typeof settings>, badgeCount: number): PushPayload {
   return {
-    title: title[trigger],
-    body: Array.from(sanitizeText(`${input.rule.category}: ${input.report.error_message}`)).slice(0, 240).join(''),
+    ...pushText(trigger, issue, input, counts, resolved.windowMs),
     tag: issue.fingerprint,
-    data: { url: new URL(`/?issue=${issue.id}`, origin).href, issue_id: issue.id, fingerprint: issue.fingerprint, trigger },
+    data: { url: new URL(`/?issue=${issue.id}`, resolved.origin).href, issue_id: issue.id, fingerprint: issue.fingerprint, trigger },
     badge_count: badgeCount
   };
 }
 
 async function issuePush(db: D1Database, issue: IssueState, input: NotificationInput,
   config: NotificationConfiguration, resolved: ReturnType<typeof settings>, now: number): Promise<PushSummary> {
-  const counts = await db.prepare(`SELECT COUNT(*) AS report_count,COUNT(DISTINCT ${countedInstall('install_id')}) AS distinct_installs
+  const counts = (await db.prepare(`SELECT COUNT(*) AS report_count,COUNT(DISTINCT ${countedInstall('install_id')}) AS distinct_installs
     FROM reports WHERE issue_id=? AND created_at>=? AND created_at<=?`
-  ).bind(issue.id, Math.max(0, now - resolved.windowMs), now).first<WindowCounts>();
-  const trigger = chooseTrigger(issue, input, counts ?? { report_count: 0, distinct_installs: 0 }, resolved);
-  if (!trigger) return summary('suppressed', null);
+  ).bind(issue.id, Math.max(0, now - resolved.windowMs), now).first<WindowCounts>()) ?? { report_count: 0, distinct_installs: 0 };
+  const trigger = chooseTrigger(issue, input, counts, resolved);
+  if (!trigger || !(await notificationSettings(db)).problems) return summary('suppressed', null);
   const targets = await subscriptionRows(db);
   if (!targets.total) return summary('no_subscriptions', trigger);
   const claim = await reservePushNotification(db, {
-    issueId: issue.id, trigger, dedupeKey: eventKey(trigger, input, now, resolved.cooldownMs), now, cooldownMs: resolved.cooldownMs
+    issueId: issue.id, trigger, dedupeKey: eventKey(trigger, issue, input, now, resolved.cooldownMs), now, cooldownMs: resolved.cooldownMs
   });
   if (!claim) return summary('already_claimed', trigger);
   let accepted = false;
   try {
     const badge = await appBadgeCount(db);
-    const result = await dispatchPush(db, targets, pushPayload(trigger, issue, input, resolved.origin, badge), config, now, resolved.requestTimeoutMs);
+    const result = await dispatchPush(db, targets, pushPayload(trigger, issue, input, counts, resolved, badge), config, now, resolved.requestTimeoutMs);
     accepted = result.delivered > 0;
     if (result.delivered) await completePushNotification(db, claim, Math.max(now, Date.now()));
     else await releasePushNotification(db, claim);
@@ -264,47 +299,31 @@ async function issuePush(db: D1Database, issue: IssueState, input: NotificationI
 }
 
 /** Call after a newly accepted report is committed, from ctx.waitUntil(). */
-export async function sendIssueNotifications(db: D1Database, input: NotificationInput, config: NotificationConfiguration): Promise<{ discord: DeliveryResult; push: PushSummary }> {
+export async function sendIssueNotifications(db: D1Database, input: NotificationInput, config: NotificationConfiguration): Promise<PushSummary> {
   const resolved = settings(config);
   const now = timestamp(input.now ?? Date.now());
   const report = sanitizeReport(input.report);
-  const issue = await db.prepare(`SELECT i.id,i.fingerprint,i.status,i.muted,i.fixed_in_version,i.last_pushed_at,i.last_seen_at
+  const issue = await db.prepare(`SELECT i.id,i.fingerprint,i.status,i.muted,i.fixed_in_version,i.last_pushed_at,i.last_seen_at,
+      i.affected_installs_count,${failureCount('i')} AS failures,${relayedReportCount('i')}
     FROM issues i JOIN report_receipts receipt ON receipt.issue_id=i.id
     WHERE i.id=? AND receipt.id=? AND receipt.install_id=?`
   ).bind(input.issueId, report.report_id, report.install_id).first<IssueState>();
   if (!issue) throw new Error('Report must be persisted for the selected issue before delivery');
-  const sanitizedInput = { ...input, report };
-  // Request clocks can be ordered differently from D1 commits. Include the
-  // latest known receipt when detecting current canaries/spikes and claiming
-  // their delivery, while Discord retains this report's diagnostic context.
-  const pushNow = timestamp(Math.max(now, issue.last_seen_at));
-  // Discord is independent of push mute/cooldown and receives every newly
-  // accepted report. The ingestion transaction must not schedule report retries.
-  // Relayed reports reach Discord through the relay, which suppresses its own duplicates.
-  const posted: DeliveryResult = { ok: true, status: null, retryable: false, expired: false, retry_after_ms: null, reason: 'already_posted' };
-  const [discord, push] = await Promise.allSettled([
-    report.install_id === RELAYED_INSTALL_ID ? Promise.resolve(posted) : sendDiscordReport(config.discordWebhookUrl, report, {
-      issueId: issue.id, fingerprint: issue.fingerprint, dashboardOrigin: resolved.origin,
-      category: input.rule.category, faultOrigin: input.rule.fault_origin, suggestedAction: input.rule.suggested_action
-    }, { timeoutMs: resolved.requestTimeoutMs, now }),
-    issuePush(db, issue, sanitizedInput, config, resolved, pushNow)
-  ]);
-  const failedPush = summary('failed', null);
-  failedPush.retryable = true;
-  return {
-    discord: discord.status === 'fulfilled' ? discord.value : {
-      ok: false, status: null, retryable: true, expired: false, retry_after_ms: null, reason: 'network_error'
-    },
-    push: push.status === 'fulfilled' ? push.value : failedPush
-  };
+  // Request clocks can be ordered differently from D1 commits. Include the latest known receipt when
+  // detecting current canaries/spikes and claiming their delivery.
+  return issuePush(db, issue, { ...input, report }, config, resolved, timestamp(Math.max(now, issue.last_seen_at)));
 }
 
-/** Future protected admin endpoint: test delivery without issue/cooldown changes. */
+/** Sends one notification to every registered device, outside any issue's claims. */
+export async function sendToAllDevices(db: D1Database, payload: PushPayload, config: NotificationConfiguration, now: number): Promise<PushSummary> {
+  return dispatchPush(db, await subscriptionRows(db), payload, config, timestamp(now), settings(config).requestTimeoutMs);
+}
+/** Test delivery, without issue or cooldown changes. */
 export async function sendTestNotification(db: D1Database, config: NotificationConfiguration, now = Date.now()): Promise<PushSummary> {
   const resolved = settings(config);
   timestamp(now);
   return dispatchPush(db, await subscriptionRows(db), {
-    title: 'Diagnostics test', body: 'Web Push is connected.', tag: 'diagnostics-test',
+    title: 'Δοκιμή', body: 'Οι ειδοποιήσεις δουλεύουν.', tag: 'diagnostics-test',
     data: { url: new URL('/', resolved.origin).href, issue_id: null, fingerprint: null, trigger: 'TEST' }, badge_count: await appBadgeCount(db)
   }, config, now, resolved.requestTimeoutMs);
 }

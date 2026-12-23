@@ -415,6 +415,38 @@ async function run() {
     assert.equal(g.store[g.KEY].cooldownUntil - Date.UTC(2026, 9, 14, 12), 60000, 'never sooner than a minute');
   }
   {
+    // The private dashboard is told how many failures one report stands for. A retry sends the same body
+    // again, so what was seen since its first attempt is still to be sent, not forgotten.
+    const f = fixture({ privateReports: true }); f.enablePrivate();
+    f.store[f.kit.SETTINGS_KEY].AutoReportDiagnostics = true;
+    const entry = () => f.entry({ fileIdentity: { expectedId: '7318625091714', receivedId: '819330' } });
+    f.delivery(async () => ({ ok: false, status: 503 }));
+    await f.reporter.enqueue(entry()); await f.reporter.flush();
+    assert.equal(Object.hasOwn(f.sent[0].payload, 'occurrences'), false, 'one failure needs no count');
+    assert.deepEqual({ ...f.sent[0].payload.context }, { expected_file_id: '7318625091714', received_file_id: '819330' });
+    for (let i = 0; i < 4; i += 1) await f.reporter.enqueue(entry());
+    f.delivery(async (_url, init) => ({ ok: true, status: 202, json: async () => ({ ok: true, report_id: JSON.parse(init.body).report_id }) }));
+    f.advance(60000); await f.reporter.flush();
+    assert.deepEqual(f.sent[1].payload, f.sent[0].payload, 'a retry is the same report');
+    assert.equal(f.store[f.KEY].pending[0].payload.occurrences, 4, 'the four seen since are still waiting');
+    f.advance(f.WINDOW); await f.reporter.flush();
+    assert.equal(f.sent[2].payload.occurrences, 4);
+    assert.notEqual(f.sent[2].payload.report_id, f.sent[0].payload.report_id);
+    assert.deepEqual(schemaErrors('errorReport', f.sent[2].payload), [], 'the dashboard accepts it');
+    assert.equal(f.store[f.KEY].pending.length, 0);
+  }
+  {
+    // File identifiers belong to the extra diagnostics: turning those off drops a frozen report that has them.
+    const f = fixture({ privateReports: true }); f.enablePrivate();
+    f.store[f.kit.SETTINGS_KEY].AutoReportDiagnostics = true;
+    f.delivery(async () => ({ ok: false, status: 503 }));
+    await f.reporter.enqueue(f.entry({ fileIdentity: { expectedId: '7318625091714' } })); await f.reporter.flush();
+    f.store[f.kit.SETTINGS_KEY].AutoReportDiagnostics = false;
+    f.advance(60000); await f.reporter.flush();
+    assert.equal(f.sent.length, 1);
+    assert.equal(f.store[f.KEY].pending.length, 0);
+  }
+  {
     // Damaged entries in storage are dropped instead of stopping the queue.
     const f = fixture(); f.enable();
     f.store[f.KEY] = { pending: [null, 'x', { fingerprint: 'a' }, { payload: {} }] };

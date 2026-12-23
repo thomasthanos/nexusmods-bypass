@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { errorReportSchema, heartbeatSchema } from '../src/schemas/ingest.ts';
+import { failureCount } from '../src/utils/installs.ts';
 import { testDatabase } from './helpers/d1.mjs';
 
 const NOW = 1_792_604_800_000;
@@ -359,4 +360,25 @@ test('heartbeat failures roll back receipts and release totals together', async 
   await assert.rejects(acceptHeartbeat(db, heartbeat(), NOW), /injected metrics failure/);
   assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM heartbeat_receipts').get().n, 0);
   assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM release_metrics').get().n, 0);
+});
+
+test('a report that stands for several failures counts all of them, once, however often it is sent', async (t) => {
+  const db = testDatabase(t);
+  const failures = () => db.sqlite.prepare(`SELECT ${failureCount('issues')} AS n FROM issues`).get().n;
+  const first = await acceptErrorReport(db, report({ report_id: uuid(901), occurrences: 10 }), NOW);
+  assert.equal(first.accepted, true);
+  assert.equal(failures(), 10);
+  assert.equal((await acceptErrorReport(db, report({ report_id: uuid(901), occurrences: 10 }), NOW + 1)).accepted, false);
+  assert.equal(failures(), 10, 'the same report again adds nothing');
+  // The extension kept grouping while the first answer was lost: same report, more repeats.
+  assert.equal((await acceptErrorReport(db, report({ report_id: uuid(901), occurrences: 13 }), NOW + 2)).accepted, false);
+  assert.equal(failures(), 13);
+  await acceptErrorReport(db, report({ report_id: uuid(901), occurrences: 2 }), NOW + 3);
+  assert.equal(failures(), 13, 'an older copy arriving late takes nothing back');
+  await acceptErrorReport(db, report({ report_id: uuid(902) }), NOW + 4);
+  assert.equal(failures(), 14, 'a report without a count is one failure');
+  assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM report_repeats').get().n, 1);
+  // Someone else's report under a used identifier changes nothing.
+  await assert.rejects(acceptErrorReport(db, report({ report_id: uuid(901), install_id: 'f'.repeat(64), occurrences: 900 }), NOW + 5), IngestionConflict);
+  assert.equal(failures(), 14);
 });

@@ -1,6 +1,6 @@
 import { buildPushPayload } from '@block65/webcrypto-web-push';
-import type { ErrorReport } from '../schemas/ingest.ts';
-import { sanitizeReport, sanitizeText } from '../utils/sanitize.ts';
+import { sanitizeText } from '../utils/sanitize.ts';
+import type { DiscordEmbed } from './issue-message.ts';
 
 export type DeliveryResult = {
   ok: boolean;
@@ -8,7 +8,7 @@ export type DeliveryResult = {
   retryable: boolean;
   expired: boolean;
   retry_after_ms: number | null;
-  reason: 'delivered' | 'already_posted' | 'http_error' | 'network_error' | 'invalid_config' | 'invalid_subscription' | 'payload_too_large';
+  reason: 'delivered' | 'http_error' | 'network_error' | 'invalid_config' | 'invalid_subscription' | 'payload_too_large';
 };
 
 export type PushTarget = {
@@ -22,32 +22,16 @@ export type PushPayload = {
   title: string;
   body: string;
   tag: string;
-  data: { url: string; issue_id: number | null; fingerprint: string | null; trigger: string; review_id?: string };
+  data: { url: string; issue_id: number | null; fingerprint: string | null; trigger: string; review_id?: string; github_number?: number };
   badge_count: number;
-};
-
-export type DiscordReportContext = {
-  issueId: number;
-  fingerprint: string;
-  dashboardOrigin: string;
-  category: string;
-  faultOrigin: string;
-  suggestedAction: string;
 };
 
 type DeliveryOptions = { timeoutMs?: number; now?: number };
 type VapidConfig = { publicKey: string; privateKey: string; subject: string };
-type DiscordEmbed = {
-  title: string;
-  url: string;
-  description: string;
-  color: number;
-  fields: { name: string; value: string; inline?: boolean }[];
-  footer: { text: string };
-  timestamp: string;
-};
 
 const MAX_PUSH_BYTES = 3993;
+// How long the provider keeps one for a phone that is off or out of reach. At five minutes most were lost.
+const PUSH_TTL_SECONDS = 24 * 60 * 60;
 const MAX_RETRY_AFTER_MS = 86_400_000;
 const MAX_TIMEOUT_MS = 5000;
 const encoder = new TextEncoder();
@@ -135,7 +119,8 @@ function retryAfter(header: string | null, now: number): number | null {
   return Number.isFinite(date) ? Math.min(MAX_RETRY_AFTER_MS, Math.max(0, date - now)) : null;
 }
 
-async function deliver(url: URL, init: RequestInit, options: DeliveryOptions, push: boolean): Promise<DeliveryResult> {
+async function deliver(url: URL, init: RequestInit, options: DeliveryOptions, push: boolean,
+  read?: (response: Response) => Promise<void>): Promise<DeliveryResult> {
   const controller = new AbortController();
   const requested = options.timeoutMs ?? MAX_TIMEOUT_MS;
   const timeout = Number.isFinite(requested) ? Math.max(1, Math.min(MAX_TIMEOUT_MS, requested)) : MAX_TIMEOUT_MS;
@@ -145,7 +130,8 @@ async function deliver(url: URL, init: RequestInit, options: DeliveryOptions, pu
     const retryable = response.status === 408 || response.status === 425 || response.status === 429 || response.status >= 500;
     const retry = retryable ? retryAfter(response.headers.get('retry-after'), options.now ?? Date.now()) : null;
     // The provider body may be unbounded and may contain subscription credentials.
-    if (response.body) void response.body.cancel().catch(() => undefined);
+    if (response.ok && read) await read(response);
+    else if (response.body) void response.body.cancel().catch(() => undefined);
     return { ok: response.ok, status: response.status, retryable: !response.ok && retryable, expired: push && (response.status === 404 || response.status === 410), retry_after_ms: retry, reason: response.ok ? 'delivered' : 'http_error' };
   } catch {
     return { ok: false, status: null, retryable: true, expired: false, retry_after_ms: null, reason: 'network_error' };
@@ -160,10 +146,12 @@ function checkedPayload(payload: PushPayload): PushPayload {
   if (payload.data.issue_id !== null && (!Number.isSafeInteger(payload.data.issue_id) || payload.data.issue_id <= 0)) throw new Error('Invalid issue ID');
   if (payload.data.fingerprint !== null && !/^[a-f0-9]{64}$/.test(payload.data.fingerprint)) throw new Error('Invalid fingerprint');
   if (payload.data.review_id !== undefined && !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(payload.data.review_id)) throw new Error('Invalid review ID');
+  if (payload.data.github_number !== undefined && (!Number.isSafeInteger(payload.data.github_number) || payload.data.github_number <= 0)) throw new Error('Invalid GitHub number');
   secureUrl(payload.data.url);
   return {
     title: sanitizeText(payload.title), body: sanitizeText(payload.body), tag: payload.data.fingerprint ?? sanitizeText(payload.tag),
-    data: { url: payload.data.url, issue_id: payload.data.issue_id, fingerprint: payload.data.fingerprint, trigger: sanitizeText(payload.data.trigger), ...(payload.data.review_id ? { review_id: payload.data.review_id } : {}) }, badge_count: payload.badge_count,
+    data: { url: payload.data.url, issue_id: payload.data.issue_id, fingerprint: payload.data.fingerprint, trigger: sanitizeText(payload.data.trigger), ...(payload.data.review_id ? { review_id: payload.data.review_id } : {}),
+      ...(payload.data.github_number ? { github_number: payload.data.github_number } : {}) }, badge_count: payload.badge_count,
   };
 }
 
@@ -186,7 +174,7 @@ export async function sendWebPush(target: PushTarget, payload: PushPayload, vapi
   try {
     const topic = value.data.fingerprint?.slice(0, 32);
     const urgent = value.data.trigger === 'REGRESSION' || value.data.trigger === 'NEW_CRITICAL' || value.data.trigger === 'UPSTREAM_CHANGE';
-    const request = await buildPushPayload({ data: { ...value }, options: { ttl: 300, urgency: urgent ? 'high' : 'normal', ...(topic ? { topic } : {}) } }, {
+    const request = await buildPushPayload({ data: { ...value }, options: { ttl: PUSH_TTL_SECONDS, urgency: urgent ? 'high' : 'normal', ...(topic ? { topic } : {}) } }, {
       endpoint: endpoint.href, expirationTime: target.expiration_time ?? null, keys: { p256dh: target.p256dh, auth: target.auth },
     }, vapid);
     return await deliver(endpoint, request, options, true);
@@ -195,60 +183,49 @@ export async function sendWebPush(target: PushTarget, payload: PushPayload, vapi
   }
 }
 
-function clip(value: string, length: number): string {
-  if (value.length <= length) return value;
-  let clipped = value.slice(0, length - 1);
-  if (/[\uD800-\uDBFF]$/.test(clipped)) clipped = clipped.slice(0, -1);
-  return `${clipped}…`;
-}
-
-export function buildDiscordMessage(report: ErrorReport, context: DiscordReportContext): {
-  allowed_mentions: { parse: never[]; users: never[]; roles: never[]; replied_user: false };
-  embeds: DiscordEmbed[];
-} {
-  if (!Number.isSafeInteger(context.issueId) || context.issueId <= 0 || !/^[a-f0-9]{64}$/.test(context.fingerprint)) throw new Error('Invalid issue context');
-  const origin = secureUrl(context.dashboardOrigin);
-  if (origin.pathname !== '/' || origin.search) throw new Error('Invalid dashboard origin');
-  const url = new URL('/', origin.origin);
-  url.searchParams.set('issue', String(context.issueId));
-  const sanitized = sanitizeReport(report);
-  const safe = (value: string, length: number): string => clip(sanitizeText(value).split(report.install_id).join('[REDACTED]').replace(/@/g, '@\u200b').replace(/`/g, 'ˋ'), length);
-  const fields: DiscordEmbed['fields'] = [
-    { name: 'Classification', value: safe(`${context.category}\nFault: ${context.faultOrigin}`, 400) || 'Unknown', inline: true },
-    { name: 'Environment', value: safe(`v${sanitized.version} · ${sanitized.browser} ${sanitized.browser_version} · ${sanitized.os}\n${sanitized.destination} · ${sanitized.download_mode}`, 400) || 'Unknown', inline: true },
-    { name: 'Diagnostic summary', value: safe(`${sanitized.error_name}: ${sanitized.error_code}\nStage: ${sanitized.failure_stage}${sanitized.http_status ? `\nHTTP ${sanitized.http_status}` : ''}${sanitized.retry_after ? `\nRetry-After: ${sanitized.retry_after}` : ''}`, 400) || 'Unavailable' },
-    { name: 'Suggested action', value: safe(context.suggestedAction, 800) || 'Review the issue diagnostics.' },
-  ];
-  const timeline = sanitized.breadcrumbs.slice(-20).map((item) => `${item.timestamp_offset_ms}ms ${item.status.toUpperCase()} ${item.stage} → ${item.action}${item.http_status ? ` HTTP ${item.http_status}` : ''}${item.duration_ms !== undefined ? ` (${item.duration_ms}ms)` : ''}`).join('\n');
-  if (timeline) fields.push({ name: 'Timeline (last 20)', value: safe(timeline, 1000) });
-  if (sanitized.stack_trace) fields.push({ name: 'Stack trace', value: safe(sanitized.stack_trace, 1024) || 'Unavailable' });
-  // Fixed per-field budgets sum to <6000 UTF-16 code units, including names/footer.
-  return {
-    allowed_mentions: { parse: [], users: [], roles: [], replied_user: false },
-    embeds: [{
-      title: safe(`${sanitized.severity.toUpperCase()} · ${context.category} · #${context.issueId}`, 256),
-      url: url.href, description: safe(sanitized.error_message, 1200) || 'No error message available.',
-      color: sanitized.severity === 'fatal' ? 0xed4245 : 0xfaa61a,
-      fields, footer: { text: `Fingerprint: ${context.fingerprint}` }, timestamp: sanitized.occurred_at,
-    }],
-  };
-}
-
-function discordWebhook(value: string): URL {
+function discordWebhook(value: string, messageId: string | null): URL {
   const url = secureUrl(value);
   if (!['discord.com', 'discordapp.com', 'canary.discord.com'].includes(url.hostname) || url.search || !/^\/api\/(?:v10\/)?webhooks\/[0-9]{1,32}\/[A-Za-z0-9_-]{20,200}$/.test(url.pathname)) throw new Error('Invalid Discord webhook');
-  url.searchParams.set('wait', 'true');
+  if (messageId !== null) {
+    if (!/^[0-9]{1,32}$/.test(messageId)) throw new Error('Invalid Discord message');
+    url.pathname += `/messages/${messageId}`;
+  }
+  // With wait=true Discord stores the message before answering, and the answer names it.
+  else url.searchParams.set('wait', 'true');
   return url;
 }
 
-export async function sendDiscordReport(webhookUrl: string, report: ErrorReport, context: DiscordReportContext, options: DeliveryOptions = {}): Promise<DeliveryResult> {
-  let url: URL;
-  let body: string;
-  try {
-    url = discordWebhook(webhookUrl);
-    body = JSON.stringify(buildDiscordMessage(report, context));
-  } catch {
-    return failure('invalid_config');
+const MAX_DISCORD_ANSWER_BYTES = 65_536;
+async function postedMessageId(response: Response): Promise<string | null> {
+  const reader = response.body?.getReader();
+  if (!reader) return null;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_DISCORD_ANSWER_BYTES) { void reader.cancel().catch(() => undefined); return null; }
+    chunks.push(value);
   }
-  return deliver(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body }, options, false);
+  try {
+    const id = (JSON.parse(await new Blob(chunks as Uint8Array<ArrayBuffer>[]).text()) as { id?: unknown }).id;
+    return typeof id === 'string' && /^[0-9]{1,32}$/.test(id) ? id : null;
+  } catch { return null; }
+}
+
+/** Posts a message, or edits the one named. message_id is the posted message, when Discord named it. */
+export async function sendDiscordMessage(webhookUrl: string, messageId: string | null, embed: DiscordEmbed,
+  options: DeliveryOptions = {}): Promise<DeliveryResult & { message_id: string | null }> {
+  let url: URL;
+  try { url = discordWebhook(webhookUrl, messageId); }
+  catch { return { ...failure('invalid_config'), message_id: null }; }
+  const body = JSON.stringify({
+    ...(messageId === null ? { username: 'NexusMods Bypass' } : {}),
+    allowed_mentions: { parse: [] }, embeds: [embed]
+  });
+  let posted: string | null = null;
+  const result = await deliver(url, { method: messageId === null ? 'POST' : 'PATCH', headers: { 'content-type': 'application/json' }, body },
+    options, false, messageId === null ? async (response) => { posted = await postedMessageId(response); } : undefined);
+  return { ...result, message_id: posted };
 }

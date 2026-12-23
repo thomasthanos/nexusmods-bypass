@@ -113,7 +113,10 @@ const endpointSchema = z.string().max(2048).url().refine((value) => {
 
 const contextSchema = z.strictObject({
   api_endpoint: endpointSchema.optional(),
-  online: z.boolean().optional()
+  online: z.boolean().optional(),
+  // Public file identifiers, only with the extra-diagnostics consent: which file was asked for and which came.
+  expected_file_id: z.string().regex(/^[1-9]\d{0,15}$/).optional(),
+  received_file_id: z.string().regex(/^[1-9]\d{0,15}$/).optional()
 });
 
 // This checks the parsed representation. Phase 3 must also cap the raw request
@@ -142,7 +145,9 @@ const reportFields = {
   stack_trace: z.string().max(12_000).refine(hasNoNul, 'NUL characters are not allowed').optional(),
   http_status: z.number().int().min(100).max(599).optional(),
   breadcrumbs: breadcrumbsSchema.default([]),
-  context: contextSchema.default({})
+  context: contextSchema.default({}),
+  // How many failures this report stands for: the extension groups the repeats of one fault.
+  occurrences: z.number().int().min(1).max(10_000).default(1)
 };
 const extensionFields = {
   os: osSchema,

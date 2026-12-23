@@ -30,12 +30,12 @@ test('public ingest sanitizes before storage and schedules delivery exactly once
   assert.equal(accepted.status, 202);
   assert.deepEqual(await accepted.json(), { ok: true, report_id: uuid(1), duplicate: false });
   assert.equal(accepted.headers.get('access-control-allow-origin'), EXTENSION);
-  assert.equal(pending.length, 1);
+  assert.equal(pending.length, 2, 'the phone and Discord');
   await Promise.all(pending);
   const retry = await post('/api/ingest', input);
   assert.equal(retry.status, 200);
   assert.equal((await retry.json()).duplicate, true);
-  assert.equal(pending.length, 1);
+  assert.equal(pending.length, 3, 'only the Discord message is looked at again, for a count that grew');
   assert.equal(db.sqlite.prepare('SELECT total_occurrences FROM issues').get().total_occurrences, 1);
   const persisted = JSON.stringify(db.sqlite.prepare('SELECT * FROM reports').all());
   assert.equal(persisted.includes('private-token'), false);
@@ -165,7 +165,7 @@ test('accepted response does not await Discord HTTP and provider failure cannot 
   const response = await post('/api/ingest', report());
   assert.equal(response.status, 202);
   assert.equal(db.sqlite.prepare('SELECT COUNT(*) AS n FROM reports').get().n, 1);
-  assert.equal(pending.length, 1);
+  assert.equal(pending.length, 2);
   finish();
   await Promise.all(pending);
   assert.equal(db.sqlite.prepare('SELECT total_occurrences FROM issues').get().total_occurrences, 1);

@@ -6,9 +6,11 @@ import { errorReportSchema } from '../src/schemas/ingest.ts';
 import { ENVIRONMENT_CATEGORIES, classifyReport } from '../src/services/ruleEngine.ts';
 import { testDatabase } from './helpers/d1.mjs';
 
-// migrations/0003_environment_issues.sql names, for issues already stored, what the rule engine now names
-// in a new report, and reopens as new the ones the Worker had marked fixed that no release can fix.
-const MIGRATION = readFileSync(new URL('../migrations/0003_environment_issues.sql', import.meta.url), 'utf8');
+// migrations/0003_environment_issues.sql and 0004_plain_problems.sql name, for issues already stored, what
+// the rule engine now names in a new report, and reopen as new the ones the Worker had marked fixed that no
+// release can fix.
+const [FIRST, SECOND] = ['0003_environment_issues.sql', '0004_plain_problems.sql'].map((name) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8'));
+const MIGRATION = `${FIRST}\n${SECOND}`;
 const NOW = Date.UTC(2026, 10, 13, 12);
 const DAY = 24 * 60 * 60 * 1000;
 const uuid = (n) => `12345678-1234-4234-8234-${n.toString(16).padStart(12, '0')}`;
@@ -32,6 +34,8 @@ const PRODUCTION = [
   [23, 'new', null, 'UNKNOWN_ERROR', 'unknown', ['queue_item_failed', 'page_request_failed', 'queue_item_failed'], 'page_request_failed | HTTP 500 | file [id] | game [id] | all'],
   [26, 'new', null, 'NETWORK_UNREACHABLE', 'client_env', ['network_error', 'network_error', 'network_error'], 'The operation was aborted.  | reading response: GET Nexus download page; HTTP 200; not known to be offline | steps: page network_error HTTP 200', 200],
   // Earlier rows matter only for which one is newest.
+  [32, 'new', null, 'UNKNOWN_ERROR', 'unknown', ['queue_item_failed', 'NETWORK_SERVER_DOWN', 'queue_item_failed'], 'NETWORK_SERVER_DOWN [transient] | file [id] | game [id] | all'],
+  [33, 'regressed', '4.1.0', 'UNKNOWN_ERROR', 'unknown', ['queue_item_failed', 'CRASH', 'queue_item_failed'], 'CRASH [transient] | file [id] | game [id] | selection'],
   [30, 'new', null, 'UNKNOWN_ERROR', 'unknown', ['queue_item_failed', 'request_failed', 'queue_item_failed'], 'request_failed | HTTP 404 | file [id] | game [id] | all', null, 'request_failed | HTTP 503 | file [id] | game [id] | all'],
   [31, 'new', null, 'UNKNOWN_ERROR', 'unknown', ['queue_item_failed', 'request_failed', 'queue_item_failed'], 'request_failed | HTTP 502 | file [id] | game [id] | all', null, 'request_failed | HTTP 404 | file [id] | game [id] | all'],
 ];
@@ -91,6 +95,7 @@ test('stored issues take the category the engine now gives their newest report',
   const named = Object.fromEntries(Object.entries(after).filter(([id, row]) => row.category !== before[id].category).map(([id, row]) => [id, row.category]));
   assert.deepEqual(named, {
     2: 'NETWORK_TIMEOUT', 15: 'NETWORK_TIMEOUT', 21: 'NETWORK_UNREACHABLE',
+    4: 'NEXUS_NO_LINK', 5: 'NEXUS_NO_LINK', 7: 'NEXUS_NO_LINK', 13: 'EXTENSION_ERROR', 20: 'BROWSER_STOPPED', 33: 'BROWSER_STOPPED', 32: 'NETWORK_UNREACHABLE',
     22: 'UPSTREAM_SERVER_ERROR', 23: 'UPSTREAM_SERVER_ERROR', 31: 'UPSTREAM_SERVER_ERROR'
   }, 'its newest report decides: #30 is a 404 now, #31 a 502');
   assert.equal(after[21].suggested_action, network);
@@ -102,7 +107,7 @@ test('issues no release can fix are open again instead of regressed; the rest ar
   const before = issues(db);
   db.sqlite.exec(MIGRATION);
   const after = issues(db);
-  for (const id of [12, 14]) {
+  for (const id of [12, 14, 33]) {
     assert.deepEqual({ status: after[id].status, fixed_in_version: after[id].fixed_in_version }, { status: 'new', fixed_in_version: null }, `issue ${id}`);
     assert.ok(db.sqlite.prepare('SELECT updated_at FROM issues WHERE id=?').get(id).updated_at > NOW - 9 * DAY, 'a change is a change');
   }
@@ -116,7 +121,8 @@ test('issues no release can fix are open again instead of regressed; the rest ar
 });
 
 test('the categories it reopens are the ones auto-fix leaves alone', () => {
-  const list = MIGRATION.slice(MIGRATION.lastIndexOf('category IN ('));
+  const list = FIRST.slice(FIRST.lastIndexOf('category IN ('));
   const named = [...list.slice(0, list.indexOf(')')).matchAll(/'([A-Z_]+)'/g)].map(([, category]) => category);
+  named.push(...[...SECOND.matchAll(/WHERE status = 'regressed' AND category = '([A-Z_]+)'/g)].map(([, category]) => category));
   assert.deepEqual(named, [...ENVIRONMENT_CATEGORIES]);
 });

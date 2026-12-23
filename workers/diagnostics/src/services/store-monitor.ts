@@ -3,6 +3,7 @@ import { fetchStoreSnapshot } from './store-source.ts';
 import type { StoreReview, StoreSnapshot } from './store-source.ts';
 import { sendWebPush } from './delivery.ts';
 import { appBadgeCount } from './badge.ts';
+import { notificationSettings } from './notification-settings.ts';
 import type { DeliveryResult, PushPayload, PushTarget } from './delivery.ts';
 
 type Clock = number | (() => number);
@@ -204,6 +205,12 @@ export async function dispatchReviewPush(db: D1Database, configuration: ReviewPu
   };
   if (!vapid || [vapid.publicKey, vapid.privateKey, vapid.subject].some((value) => typeof value !== 'string' || !value)) throw new TypeError('Invalid push configuration');
   const token = crypto.randomUUID();
+  if (!(await notificationSettings(db)).reviews) {
+    // Turned off: what arrived meanwhile is not sent later either, only shown in the app.
+    await db.prepare(`UPDATE store_review_deliveries SET abandoned_at=max(created_at,?) WHERE delivered_at IS NULL AND abandoned_at IS NULL
+      AND (lease_expires_at IS NULL OR lease_expires_at<=?)`).bind(started, started).run();
+    return { attempted: 0, delivered: 0, failed: 0, expired: 0, retryable: false };
+  }
   const claimed = await db.prepare(`UPDATE store_review_deliveries SET lease_token=?,lease_expires_at=?,attempts=attempts+1
     WHERE (review_id,subscription_id) IN(SELECT review_id,subscription_id FROM store_review_deliveries
       WHERE delivered_at IS NULL AND abandoned_at IS NULL AND attempts<100 AND next_attempt_at<=?
@@ -217,7 +224,7 @@ export async function dispatchReviewPush(db: D1Database, configuration: ReviewPu
   const deadline = performance.now() + DELIVERY_BUDGET_MS; let next = 0;
   async function deliver(target: Target): Promise<void> {
     summary.attempted++;
-    const payload: PushPayload = { title: `New store review · ${target.rating}/5`,
+    const payload: PushPayload = { title: `Νέα κριτική ${'★'.repeat(target.rating)}${'☆'.repeat(5 - target.rating)}`,
       body: text(`${target.author}: ${target.body}`, 240), tag: `store-review:${target.review_id}`,
       data: { url: `${dashboard}/?review=${target.review_id}`, issue_id: null, fingerprint: null, trigger: 'NEW_REVIEW', review_id: target.review_id },
       badge_count: badge };

@@ -7,8 +7,12 @@ import { acceptErrorReport, acceptHeartbeat, IngestionConflict } from './service
 import { sendIssueNotifications } from './services/notifications.ts';
 import adminRoutes from './routes/admin.ts';
 import growthRoutes from './routes/growth.ts';
+import appRoutes from './routes/app.ts';
 import { syncStore, dispatchReviewPush } from './services/store-monitor.ts';
 import { autoFixIssues } from './services/auto-fix.ts';
+import { syncIssueDiscord, syncStaleDiscord } from './services/issue-discord.ts';
+import type { DiscordSync } from './services/issue-discord.ts';
+import { notifyGithubActivity, syncGithubActivity } from './services/github-activity.ts';
 import { ingestionOptions, notificationConfiguration } from './http/config.ts';
 import {
   boundedJson, limitAdminPushTest, limitPublicInstall, limitPublicIp,
@@ -19,7 +23,12 @@ import type { AppEnv } from './http/types.ts';
 const app = new Hono<AppEnv>();
 const publicPaths = new Set(['/api/ingest', '/api/ingest/automatic', '/api/heartbeat']);
 
-type ScheduledStage = 'store_sync' | 'review_dispatch' | 'auto_fix';
+const DASHBOARD_ORIGIN = 'https://diagnostics.thomast.uk';
+// The relay waits for the answer to a copied report before it answers the extension, so Discord gets
+// less time there than in the background.
+const RELAYED_DISCORD_TIMEOUT_MS = 3000;
+
+type ScheduledStage = 'store_sync' | 'review_dispatch' | 'auto_fix' | 'discord_messages' | 'github_activity';
 
 function scheduledErrorKind(error: unknown) {
   if (!(error instanceof Error)) return 'unknown';
@@ -67,41 +76,52 @@ app.use('*', async (c, next) => {
   return requireSameOrigin(c, next);
 });
 
-async function ingestReport(c: Context<AppEnv>, report: ErrorReport): Promise<Response> {
+async function ingestReport(c: Context<AppEnv>, report: ErrorReport, relayed: boolean): Promise<Response> {
   // Validate settings before committing, so a bad numeric deployment setting
   // cannot leave a stored report whose background dispatch was never scheduled.
   const config = notificationConfiguration(c.env, new URL(c.req.url).origin);
-  const result = await acceptErrorReport(c.env.DB, report, c.get('serverNow'), ingestionOptions(c.env));
+  const now = c.get('serverNow');
+  const result = await acceptErrorReport(c.env.DB, report, now, ingestionOptions(c.env));
+  const requestId = c.get('requestId');
   if (result.accepted) {
-    const requestId = c.get('requestId');
     c.executionCtx.waitUntil(sendIssueNotifications(c.env.DB, {
       issueId: result.issueId,
       report: result.report,
       rule: result.rule,
       isNewIssue: result.isNewIssue,
       ...(result.regressionEventId === undefined ? {} : { regressionEventId: result.regressionEventId }),
-      now: c.get('serverNow')
-    }, config).then((delivery) => {
-      if (!delivery.discord.ok) logFailure('diagnostics_discord_delivery_failed', requestId);
-      if (delivery.push.state === 'failed' || delivery.push.state === 'partial') {
-        logFailure('diagnostics_push_delivery_failed', requestId);
-      }
+      now
+    }, config).then((push) => {
+      if (push.state === 'failed' || push.state === 'partial') logFailure('diagnostics_push_delivery_failed', requestId);
     }).catch(() => logFailure('diagnostics_background_delivery_failed', requestId)));
   }
-  return c.json({ ok: true, report_id: result.reportId, duplicate: !result.accepted }, result.accepted ? 202 : 200);
+  // A repeated report can still have raised the count, and the first one's message may not have gone out.
+  const discord = syncIssueDiscord(c.env.DB, result.issueId, { webhookUrl: config.discordWebhookUrl, dashboardOrigin: config.dashboardOrigin },
+    relayed ? { now, fallback: true, timeoutMs: RELAYED_DISCORD_TIMEOUT_MS } : { now }).catch((): DiscordSync => 'failed').then((state) => {
+    if (state === 'failed') logFailure('diagnostics_discord_delivery_failed', requestId);
+    return state;
+  });
+  const answer = { ok: true, report_id: result.reportId, duplicate: !result.accepted };
+  const status = result.accepted ? 202 : 200;
+  if (!relayed) {
+    c.executionCtx.waitUntil(discord);
+    return c.json(answer, status);
+  }
+  // The relay posts the report itself when this could not show it.
+  return c.json({ ...answer, discord: await discord !== 'failed' }, status);
 }
 
 app.post('/api/ingest', limitPublicIp, boundedJson, limitPublicInstall,
   zValidator('json', errorReportSchema, (result, c) => {
     if (!result.success) return c.json({ error: 'Invalid report' }, 400);
-  }), (c) => ingestReport(c, c.req.valid('json')));
+  }), (c) => ingestReport(c, c.req.valid('json'), false));
 
 // Automatic reports the relay copies from the extension's Discord path. They have no installation
 // identifier, so only the per-address limit applies; the relay already limits them per address and hour.
 app.post('/api/ingest/automatic', limitPublicIp, boundedJson,
   zValidator('json', relayedReportSchema, (result, c) => {
     if (!result.success) return c.json({ error: 'Invalid report' }, 400);
-  }), (c) => ingestReport(c, storedRelayedReport(c.req.valid('json'))));
+  }), (c) => ingestReport(c, storedRelayedReport(c.req.valid('json')), true));
 
 app.post('/api/heartbeat', limitPublicIp, boundedJson, limitPublicInstall,
   zValidator('json', heartbeatSchema, (result, c) => {
@@ -114,6 +134,7 @@ app.post('/api/heartbeat', limitPublicIp, boundedJson, limitPublicInstall,
 app.use('/api/admin/push/test', limitAdminPushTest);
 app.route('/api/admin', adminRoutes);
 app.route('/api/admin', growthRoutes);
+app.route('/api/admin', appRoutes);
 
 // API typos never fall through to a static application's SPA fallback.
 app.all('/api', (c) => c.json({ error: 'Not found' }, 404));
@@ -143,15 +164,33 @@ export default {
       try {
         await syncStore(env.DB);
         stage = 'review_dispatch';
-        await dispatchReviewPush(env.DB, env, 'https://diagnostics.thomast.uk');
+        await dispatchReviewPush(env.DB, env, DASHBOARD_ORIGIN);
       } catch (error) {
         logScheduledFailure('diagnostics_store_monitor_failed', stage, error);
       }
     })());
-    // Issues that stopped happening are marked fixed (services/auto-fix.ts). Its decision takes days of
-    // evidence, so the first run of each hour is enough.
-    if (new Date(event.scheduledTime).getUTCMinutes() < 15) {
-      context.waitUntil(autoFixIssues(env.DB).catch((error) => logScheduledFailure('diagnostics_auto_fix_failed', 'auto_fix', error)));
-    }
+    context.waitUntil((async () => {
+      try {
+        // GITHUB_TOKEN is an optional secret, so the generated bindings type does not declare it.
+        const activity = await syncGithubActivity(env.DB, { token: (env as { GITHUB_TOKEN?: unknown }).GITHUB_TOKEN });
+        if (activity.state === 'failed') logFailure('diagnostics_github_unavailable', requestId);
+        await notifyGithubActivity(env.DB, notificationConfiguration(env, DASHBOARD_ORIGIN));
+      } catch (error) {
+        logScheduledFailure('diagnostics_github_activity_failed', 'github_activity', error);
+      }
+    })());
+    context.waitUntil((async () => {
+      // Issues that stopped happening are marked fixed (services/auto-fix.ts). Its decision takes days of
+      // evidence, so the first run of each hour is enough.
+      if (new Date(event.scheduledTime).getUTCMinutes() < 15) {
+        await autoFixIssues(env.DB).catch((error) => logScheduledFailure('diagnostics_auto_fix_failed', 'auto_fix', error));
+      }
+      try {
+        const messages = await syncStaleDiscord(env.DB, { webhookUrl: env.DISCORD_WEBHOOK_URL, dashboardOrigin: DASHBOARD_ORIGIN });
+        if (messages.failed) logFailure('diagnostics_discord_delivery_failed', requestId);
+      } catch (error) {
+        logScheduledFailure('diagnostics_discord_messages_failed', 'discord_messages', error);
+      }
+    })());
   }
 };

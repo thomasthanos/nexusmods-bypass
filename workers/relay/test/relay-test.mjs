@@ -1,7 +1,7 @@
 // Offline tests for relay/worker.js: validation, size limit, rate limit, Discord formatting.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import worker, { dashboardReport, validateReport, discordMessage, LIMIT_PER_HOUR, GLOBAL_LIMIT_PER_HOUR, severityOf, SEVERITY_COLORS, fingerprintOf, incidentLogger, DEDUPE_WINDOW_MS, NETWORK_WINDOW_MS, MENTION_WINDOW_MS } from '../worker.js';
+import worker, { automaticMessage, dashboardReport, validateReport, discordMessage, LIMIT_PER_HOUR, GLOBAL_LIMIT_PER_HOUR, fingerprintOf, incidentLogger, DEDUPE_WINDOW_MS, NETWORK_WINDOW_MS } from '../worker.js';
 import { reports, schemaErrors } from '../../../tests/unit/helpers/report-contract.mjs';
 
 // The shared contract reports (tests/fixtures/relay-reports.json): the relay accepts each one, and its
@@ -31,12 +31,6 @@ assert.equal((await dashboardReport({ ...detailed, error: { ...detailed.error, f
 assert.equal(validateReport({ ...detailed, error: { ...detailed.error, status: '503' } }), 'bad error status');
 assert.equal(validateReport({ ...detailed, error: { ...detailed.error, causeCode: '<@123>' } }), 'bad cause code');
 assert.equal(validateReport({ ...detailed, firstAt: 'yesterday' }), 'bad timestamp');
-const detailedEmbed = discordMessage(detailed, 'id').embeds[0];
-assert.match(detailedEmbed.footer.text, /E-001abcd/);
-assert.ok(detailedEmbed.fields.some((field) => field.name === 'Diagnostics' && field.value.includes('Occurrences: 12')));
-assert.ok(detailedEmbed.fields.some((field) => field.name === 'Technical cause' && field.value.includes('collectionRevision')));
-assert.ok(detailedEmbed.fields.some((field) => field.name === 'Diagnostics' && field.value.includes('content/ndc.js:42:5')));
-assert.ok(detailedEmbed.fields.length <= 3 && detailedEmbed.fields.every((field) => !field.inline), 'automatic diagnostics remain compact and stacked');
 assert.equal(fingerprintOf(detailed), fingerprintOf({ ...detailed, error: { ...detailed.error, context: 'another file' } }), 'stable references dedupe across different files');
 let seq = 0;
 // Each call gets its own fingerprint so the dedupe window does not collapse them.
@@ -48,29 +42,40 @@ assert.equal(validateReport({ schema: 1, kind: 'manual', version: '2.9.0', note:
 assert.equal(validateReport({ schema: 1, kind: 'manual', version: '2.9.0', logs: 'nope' }), 'bad logs');
 assert.equal(validateReport([]), 'not an object');
 
-const msg = discordMessage({ ...auto, error: { code: '@everyone', context: '<@123>' } }, 'abc');
-assert.deepEqual(msg.allowed_mentions, { parse: [] }, 'mentions are disabled');
+// An automatic report is said in the dashboard's own plain words: what failed, how often, who is at fault.
+// No code, no report text, no file, no ping.
+{
+  const at = Date.parse('2026-10-14T12:00:00.000Z');
+  const message = await automaticMessage({ ...auto, version: '4.1.7', browser: 'Firefox 162', occurrences: 12, lastAt: '2026-10-14T11:59:00.000Z',
+    error: { code: 'no_nmm_link', context: '@everyone <@123>', message: 'Unique technical cause' } }, at);
+  assert.deepEqual(message, { username: 'NexusMods Bypass', allowed_mentions: { parse: [] }, embeds: [{
+    title: 'Το Nexus δεν έδωσε link για Vortex', color: 0xecd39b,
+    description: `**Απέτυχε 12 φορές** · τελευταία <t:${Date.parse('2026-10-14T11:59:00.000Z') / 1000}:R>\nΘέλει έλεγχο · 4.1.7 · Firefox` }] });
+  const later = await automaticMessage({ ...auto, lastAt: '2030-01-01T00:00:00.000Z' }, at);
+  assert.match(later.embeds[0].description, new RegExp(`<t:${at / 1000}:R>`), 'a wrong clock does not put it in the future');
+}
 const ownerId = '706932839907852389';
-for (const report of [auto, { schema: 1, kind: 'manual', version: '3.1.1', summary: 'A bug' }]) {
-  const alert = discordMessage({ ...report, mentionUserId: '123456789012345678', note: '@everyone <@123456789012345678>' }, 'owner', ownerId);
+{
+  const manual = { schema: 1, kind: 'manual', version: '3.1.1', summary: 'A bug', mentionUserId: '123456789012345678', note: '@everyone <@123456789012345678>' };
+  const alert = discordMessage(manual, 'owner', ownerId);
   assert.equal(alert.content, `<@${ownerId}>`, 'only the configured owner is mentioned');
   assert.deepEqual(alert.allowed_mentions, { parse: [], users: [ownerId] });
-  assert.equal(alert.embeds[0].color, 0xed4245, 'automatic download failures and manual bug reports are red');
-  assert.match(alert.embeds[0].title, report.kind === 'auto' ? /^Automatic error · / : /^Bug report · /);
+  assert.equal(alert.embeds[0].color, 0xed4245);
+  assert.match(alert.embeds[0].title, /^Bug report · /);
+  assert.ok(!JSON.stringify(alert).includes('@everyone'), 'user text cannot ping');
+  assert.match(alert.embeds[0].footer.text, /^id owner$/);
+  for (const invalidId of ['@everyone', '706932839907852389 <@123>', 42, '']) {
+    const invalid = discordMessage(manual, 'invalid', invalidId);
+    assert.equal(invalid.content, undefined, 'invalid configuration cannot create a mention');
+    assert.deepEqual(invalid.allowed_mentions, { parse: [] });
+  }
 }
-for (const invalidId of ['@everyone', '706932839907852389 <@123>', 42, '']) {
-  const alert = discordMessage(auto, 'invalid', invalidId);
-  assert.equal(alert.content, undefined, 'invalid configuration cannot create a mention');
-  assert.deepEqual(alert.allowed_mentions, { parse: [] });
-}
-const unknownError = discordMessage({ ...auto, error: { code: 'unknown_fault', message: 'Unique technical cause' } }, 'unknown');
-assert.equal(JSON.stringify(unknownError).split('Unique technical cause').length - 1, 1, 'unknown error causes are not duplicated in the description and fields');
-assert.ok(!JSON.stringify(msg).includes('@everyone'), 'user text cannot ping');
-assert.match(msg.embeds[0].footer.text, /id abc$/);
 
 const sent = [];
 globalThis.fetch = async (url, init) => {
-  sent.push({ url, body: JSON.parse(init.body.get('payload_json')), attachment: init.body.get('files[0]') });
+  // An automatic report is a plain message; a user's own arrives with its file.
+  sent.push(typeof init.body === 'string' ? { url, body: JSON.parse(init.body), attachment: null }
+    : { url, body: JSON.parse(init.body.get('payload_json')), attachment: init.body.get('files[0]') });
   return new Response(null, { status: 204 });
 };
 // Incident lines go to this list instead of the console, so failures below can be asserted on.
@@ -89,13 +94,9 @@ assert.ok(out.ok && out.id);
 assert.equal(res.headers.get('access-control-allow-origin'), 'chrome-extension://abc');
 assert.equal(sent.length, 1, 'forwarded to Discord once');
 assert.equal(new URL(sent[0].url).searchParams.get('wait'), 'true', 'the relay waits for Discord to confirm saving the report');
-assert.ok(sent[0].attachment, 'automatic reports retain their technical diagnostics as JSON');
-assert.match(sent[0].attachment.name, /^SPOILER_nexusmods-auto-report-/,
-  'the attachment preview is hidden so it does not duplicate the compact embed');
-assert.equal(sent[0].body.attachments?.[0]?.is_spoiler, true, 'the attachment is explicitly marked as a spoiler, including non-image JSON');
-assert.equal(JSON.parse(await sent[0].attachment.text()).error.code, 'request_failed');
+assert.equal(sent[0].attachment, null, 'no file and no stack trace');
 assert.equal(sent[0].body.embeds.length, 1);
-assert.equal(sent[0].body.content, `<@${ownerId}>`, 'the live handler passes only the trusted configuration');
+assert.equal(sent[0].body.content, undefined, 'an automatic report pings nobody');
 const manual = reports.manual;
 assert.equal(validateReport({ ...manual, category: 'unknown' }), 'bad category');
 assert.equal(validateReport({ ...manual, summary: 'x'.repeat(161) }), 'bad summary');
@@ -105,31 +106,32 @@ await post(manual, '8.8.8.8');
 assert.deepEqual(JSON.parse(await sent[1].attachment.text()), manual, 'steps, expected result and logs all reach Discord');
 assert.match(sent[1].attachment.name, /^nexusmods-report-[a-z0-9-]+\.json$/);
 assert.equal(sent[1].body.embeds[0].title, `Bug report · ${manual.summary}`);
+assert.equal(sent[1].body.content, `<@${ownerId}>`, 'a user\'s own report pings the configured owner');
 
-// The extended automatic attachment is opt-in, bounded and allowlisted; a manual report remains exact.
+// Extra diagnostics are opt-in and bounded. The e-mail copy carries only the fields of the contract.
 const extended = { ...fresh(), diagnostics: detailed.diagnostics, settings: { shouldNotLeave: 'PRIVATE' }, contact: 'private@example.com' };
 assert.equal(validateReport(extended), '');
 assert.equal(validateReport({ ...extended, diagnostics: { ...extended.diagnostics, consent: false } }), 'bad diagnostics consent');
 assert.equal(validateReport({ ...extended, diagnostics: { ...extended.diagnostics, logs: Array(21).fill(extended.diagnostics.logs[0]) } }), 'bad diagnostics logs');
 assert.equal(validateReport({ ...extended, diagnostics: { ...extended.diagnostics, file: { expectedId: 'key=SECRET' } } }), 'bad diagnostics file');
-await post(extended, '8.8.8.7');
-const extendedJson = JSON.parse(await sent.at(-1).attachment.text());
-assert.equal(extendedJson.diagnostics.file.receivedId, '819330');
-assert.equal(extendedJson.diagnostics.logs.length, 1);
-assert.doesNotMatch(JSON.stringify(extendedJson), /PRIVATE|private@example/);
-assert.equal(discordMessage({ ...auto, error: { code: 'nexus_page_changed' } }, 'warning').embeds[0].color, 0xe8b339);
-assert.match(discordMessage({ ...auto, error: { code: 'nexus_page_changed' } }, 'warning').embeds[0].title, /warning/i);
-assert.equal(discordMessage({ ...auto, error: { code: 'previous_download_not_retired' } }, 'busy').embeds[0].color, 0xe8b339,
-  'a previous download awaiting retirement is an actionable warning');
-for (const causeCode of ['NETWORK_FAILED', 'NETWORK_TIMEOUT', 'NETWORK_DISCONNECTED', 'NETWORK_SERVER_DOWN']) {
-  const embed = discordMessage({ ...auto, error: { code: 'queue_item_failed', causeCode } }, 'network').embeds[0];
-  assert.equal(embed.color, 0xe8b339, `${causeCode} is a network warning, not an extension error`);
-  assert.match(embed.title, /warning/i);
+{
+  const mails = [];
+  const waits = [];
+  const deliver = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    if (!String(url).startsWith('https://api.resend.com/')) return deliver(url, init);
+    mails.push(JSON.parse(JSON.parse(init.body).text));
+    return new Response('{}');
+  };
+  await worker.fetch(new Request('https://relay.test/v1/report', { method: 'POST', headers: { 'content-type': 'application/json', 'cf-connecting-ip': '8.8.8.7' }, body: JSON.stringify(extended) }),
+    { ...env, RESEND_API_KEY: 're_test_key_123', REPORT_EMAIL_TO: 'owner@example.com', REPORT_EMAIL_FROM: 'relay@example.com' }, { waitUntil: (task) => waits.push(task) });
+  await Promise.all(waits);
+  globalThis.fetch = deliver;
+  assert.equal(mails[0].diagnostics.file.receivedId, '819330');
+  assert.equal(mails[0].diagnostics.logs.length, 1);
+  assert.doesNotMatch(JSON.stringify(mails), /PRIVATE|private@example/);
+  assert.doesNotMatch(JSON.stringify(sent.at(-1).body), /819330|PRIVATE|private@example/, 'nothing of it is in Discord');
 }
-assert.equal(discordMessage({ ...auto, error: { code: 'no_nmm_link' } }, 'error').embeds[0].color, 0xed4245);
-assert.match(discordMessage({ ...auto, version: '0.0.1' }, 'old', '', '3.1.5').embeds[0].footer.text, /older client/i);
-assert.doesNotMatch(discordMessage({ ...auto, version: '3.1.50' }, 'new', '', '3.1.5').embeds[0].footer.text, /older client/i);
-assert.doesNotMatch(discordMessage(auto, 'unknown').embeds[0].footer.text, /older client/i, 'no guessed age without a trusted relay baseline');
 
 assert.equal((await post('{bad', '2.2.2.2')).status, 400);
 assert.equal((await post({ ...auto, schema: 9 }, '2.2.2.3')).status, 422);
@@ -188,29 +190,9 @@ const big = discordMessage({ ...auto, kind: 'manual', note: 'n'.repeat(2000), co
 const e = big.embeds[0];
 assert.ok(e.title.length + e.description.length + e.footer.text.length + e.fields.reduce((n, f) => n + f.name.length + f.value.length, 0) < 6000);
 
-// Severity colours.
-assert.equal(severityOf(auto), 'error');
-assert.equal(severityOf({ ...auto, error: { code: 'x', status: 503 } }), 'critical');
-assert.equal(severityOf({ ...auto, error: { code: 'uncaught_exception' } }), 'critical');
-assert.equal(severityOf(manual), 'report');
-assert.equal(discordMessage({ ...auto, error: { code: 'x', status: 500 } }, 'i').embeds[0].color, SEVERITY_COLORS.critical);
 // Page field: validated as a path without query or fragment, shown in the embed.
 assert.equal(validateReport({ ...auto, page: '/skyrimspecialedition/mods/1?tab=files' }), 'bad page');
 assert.equal(validateReport({ ...auto, page: '/skyrimspecialedition/mods/1' }), '');
-assert.ok(discordMessage({ ...auto, page: '/games/x' }, 'i').embeds[0].fields.some((f) => f.name === 'Context' && f.value.includes('/games/x')));
-// The screenshot's empty error message still gets a useful explanation, not a raw code title.
-const edgeUa = 'Mozilla/5.0 AppleWebKit/537.36 Chrome/155.0.0.0 Safari/537.36 Edg/155.0.0.0';
-const login = discordMessage({ ...auto, version: '3.1.0', browser: edgeUa, page: '/games/skyrimspecialedition/collections/xk05aw', error: { code: 'requires_login', context: 'Starting collection download', message: '' } }, 'abc').embeds[0];
-assert.match(login.title, /sign in/i);
-assert.match(login.description, /Nexus Mods/);
-assert.match(login.description, /retry/i);
-assert.ok(login.description.length < 400 && !login.description.includes('```'), 'short explanation, no repeated JSON/log block');
-assert.deepEqual(login.fields.map((f) => f.name), ['Context'], 'page and action share one short context field');
-assert.ok(login.fields.every((f) => !f.inline), 'context is readable, not cramped into side-by-side fields');
-assert.match(login.footer.text, /v3\.1\.0/);
-assert.match(login.footer.text, /Edge 155/);
-assert.equal(JSON.stringify(login).split('requires_login').length - 1, 1, 'the technical code appears only once');
-assert.ok(!JSON.stringify(login).includes('Mozilla/5.0'), 'raw user agents do not fill the embed');
 for (const [browser, expected] of [
   ['Mozilla/5.0 Chrome/140.0.0.0 Safari/537.36', 'Chrome 140'],
   ['Mozilla/5.0 Firefox/144.0', 'Firefox 144'],
@@ -221,10 +203,10 @@ for (const [browser, expected] of [
   ['Chrome 140', 'Chrome 140'],
   ['unrecognised browser data', 'Unknown browser']
 ]) {
-  assert.ok(discordMessage({ ...auto, browser }, 'b').embeds[0].footer.text.includes(expected), `${expected} is compact and recognisable`);
+  assert.equal(discordMessage({ ...manual, browser }, 'b').embeds[0].fields.find((field) => field.name === 'Browser').value, expected, `${expected} is compact and recognisable`);
 }
-// Every error the extension can send automatically has a title of its own: the generic "Action could
-// not complete" is for codes this relay has not seen yet (Vortex link failures used to land there).
+// Every error the extension can send automatically has a plain title of its own; "unknown" is for codes the
+// rules have not seen yet.
 {
   const read = (file) => fs.readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8');
   const errors = read('src/content/errors.js');
@@ -234,14 +216,9 @@ for (const [browser, expected] of [
     .concat(['queue_item_failed', 'background_error', 'uncaught_exception', 'unhandled_rejection', 'popup_error'])
     .filter((code) => !localOnly.has(code));
   for (const code of reportable) {
-    const { title } = discordMessage({ ...auto, error: { code, message: '' } }, 'copy').embeds[0];
-    assert.doesNotMatch(title, /Action could not complete/, `${code} has its own title`);
+    const { title } = (await automaticMessage({ ...auto, error: { code, message: '' } })).embeds[0];
+    assert.notEqual(title, 'Άγνωστο σφάλμα', `${code} has its own title`);
   }
-}
-for (const code of ['cloudflare', 'rate_limited', 'account_suspended', 'constructor', 'new_unknown_error']) {
-  const embed = discordMessage({ ...auto, error: { code, message: '' } }, 'c').embeds[0];
-  assert.ok(embed.title && embed.description, `${code} has useful copy even with no message`);
-  assert.ok(!embed.title.includes(code), 'technical codes stay in the footer');
 }
 // Dedupe: the same auto error within the window is forwarded once; manual reports never collapse.
 assert.equal(fingerprintOf(manual), '');
@@ -260,31 +237,8 @@ globalThis.fetch = async () => new Response(null, { status: 500 });
 assert.equal((await post(dup2, '4.4.4.5')).status, 502);
 globalThis.fetch = realFetch;
 assert.equal((await (await post(dup2, '4.4.4.6')).json()).duplicate, undefined, 'retry after failure is not a duplicate');
-assert.equal(sent.at(-1).body.content, `<@${ownerId}>`, 'a failed delivery also leaves the mention eligible');
 
-// The maintainer is pinged for a user's bug report and for an automatic error from a current client.
-// Warnings and older clients' reports still arrive, without a ping (Discord, 2026-10-17: every network
-// warning and every 3.1.2 report pinged once a day).
-{
-  const quietFor = [
-    [{ ...auto, reference: 'E-oldclnt', version: '3.1.2', error: { code: 'no_nmm_link' } }, 'an older client'],
-    [{ ...auto, reference: 'E-oldcrsh', version: '3.1.2', severity: 'critical', error: { code: 'uncaught_exception' } }, 'an older client\'s crash'],
-    [{ ...auto, reference: 'E-warning', error: { code: 'nexus_page_changed' } }, 'a warning'],
-    [{ ...auto, reference: 'E-netwarn', error: { code: 'queue_item_failed', causeCode: 'NETWORK_FAILED' } }, 'a transient download warning']
-  ];
-  for (const [quietReport, what] of quietFor) {
-    assert.equal((await post(quietReport, '7.0.0.1')).status, 200);
-    assert.equal(sent.at(-1).body.content, undefined, `${what} is posted without a ping`);
-    assert.deepEqual(sent.at(-1).body.allowed_mentions, { parse: [] });
-  }
-  assert.equal((await post({ ...auto, reference: 'E-newerr1', error: { code: 'no_nmm_link' } }, '7.0.0.2')).status, 200);
-  assert.equal(sent.at(-1).body.content, `<@${ownerId}>`, 'a current client\'s error pings');
-  assert.equal((await post({ ...auto, reference: 'E-newer01', version: '3.1.7', error: { code: 'no_nmm_link' } }, '7.0.0.3')).status, 200);
-  assert.equal(sent.at(-1).body.content, `<@${ownerId}>`, 'so does a newer client\'s');
-}
-
-// New summaries do not create a new mention each time; manually submitted reports still notify the
-// maintainer normally.
+// Where the relay posts, a fault that goes on is one message per window.
 const actualNow = Date.now;
 let now = actualNow();
 Date.now = () => now;
@@ -298,28 +252,17 @@ try {
   now += DEDUPE_WINDOW_MS;
   await post(repeated, '6.1.0.3');
   assert.equal(sent.length, before + 2, 'the next summary is forwarded');
-  assert.equal(sent.at(-1).body.content, undefined, 'the summary does not ping');
-  assert.deepEqual(sent.at(-1).body.allowed_mentions, { parse: [] });
-  now += MENTION_WINDOW_MS;
-  await post(repeated, '6.1.0.4');
-  assert.equal(sent.at(-1).body.content, `<@${ownerId}>`, 'a daily alert can notify again');
   const network = { ...auto, reference: 'E-network', error: { code: 'network_error' } };
   await post(network, '6.2.0.1');
   now += DEDUPE_WINDOW_MS;
   assert.equal((await (await post(network, '6.2.0.2')).json()).duplicate, true);
   now += NETWORK_WINDOW_MS;
-  await post(network, '6.2.0.3');
-  assert.equal(sent.at(-1).body.content, undefined, 'network summaries also stay quiet');
-  const blocked = discordMessage({ ...auto, error: { code: 'queue_item_failed', causeCode: 'FILE_VIRUS_INFECTED' } }, 'blocked').embeds[0];
-  assert.match(blocked.title, /blocked by security software/);
-  assert.match(blocked.description, /Keep the protection enabled/);
-  assert.match(discordMessage({ ...auto, error: { code: 'queue_item_failed', message: 'FILE_VIRUS_INFECTED [blocked]' } }, 'old').embeds[0].title, /blocked by security software/, 'old clients also get the correct explanation');
+  assert.equal((await (await post(network, '6.2.0.3')).json()).duplicate, undefined, 'a connection problem has a longer window');
 } finally {
   Date.now = actualNow;
 }
 
-// KV persistence uses different TTLs for delivery and mentions, so edge-isolate restarts cannot
-// turn hourly summaries into hourly pings. No real Cloudflare or Discord service is contacted.
+// The window outlasts a restarted isolate where KV is bound. No real Cloudflare or Discord service is contacted.
 const written = new Map();
 const expiry = new Map();
 let kvNow = actualNow();
@@ -340,19 +283,12 @@ try {
   await persistentPost(networkReport);
   const networkFp = fingerprintOf(networkReport);
   assert.equal(expiry.get(`fp:${networkFp}`) - kvNow, NETWORK_WINDOW_MS);
-  assert.equal(written.has(`ping:${networkFp}`), false, 'a warning that pings nobody keeps no mention cooldown');
 
   const errorReport = { ...auto, reference: 'E-persis2', error: { code: 'no_nmm_link' } };
   await persistentPost(errorReport);
   const fp = fingerprintOf(errorReport);
   assert.equal(expiry.get(`fp:${fp}`) - kvNow, DEDUPE_WINDOW_MS);
-  assert.equal(expiry.get(`ping:${fp}`) - kvNow, MENTION_WINDOW_MS);
-  kvNow += DEDUPE_WINDOW_MS + 1;
-  await persistentPost(errorReport);
-  assert.equal(sent.at(-1).body.content, undefined, 'persisted mention cooldown outlasts the delivery cooldown');
-  kvNow += MENTION_WINDOW_MS;
-  await persistentPost(errorReport);
-  assert.equal(sent.at(-1).body.content, `<@${ownerId}>`);
+  assert.deepEqual([...written.keys()].filter((key) => !key.startsWith('rl:')), [`fp:${networkFp}`, `fp:${fp}`], 'nothing else is kept');
 } finally { Date.now = actualNow; }
 
 // ---- Resilience: Discord throttling, failing KV, unexpected throws, secret-free logs ----------
@@ -495,7 +431,7 @@ const report = (ip, body, targetEnv = env, ctx = {}) => worker.fetch(new Request
   assert.ok(refused, 'the relay refuses once every client together reaches the hourly ceiling');
 }
 {
-  // The "older client" label compares against this baseline, so a release the relay was not updated for is caught here.
+  // The e-mail copy's "older client" compares against this baseline, so a release the relay was not updated for is caught here.
   const toml = fs.readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
   const manifest = JSON.parse(fs.readFileSync(new URL('../../../src/manifest.json', import.meta.url), 'utf8'));
   assert.equal(toml.match(/^RELAY_EXTENSION_VERSION = "([^"]+)"/m)?.[1], manifest.version, 'relay baseline matches the released version');

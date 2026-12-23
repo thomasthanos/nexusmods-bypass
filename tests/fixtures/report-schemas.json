@@ -366,9 +366,23 @@
           },
           "online": {
             "type": "boolean"
+          },
+          "expected_file_id": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,15}$"
+          },
+          "received_file_id": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,15}$"
           }
         },
         "additionalProperties": false
+      },
+      "occurrences": {
+        "default": 1,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000
       },
       "os": {
         "type": "string",
@@ -871,9 +885,23 @@
           },
           "online": {
             "type": "boolean"
+          },
+          "expected_file_id": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,15}$"
+          },
+          "received_file_id": {
+            "type": "string",
+            "pattern": "^[1-9]\\d{0,15}$"
           }
         },
         "additionalProperties": false
+      },
+      "occurrences": {
+        "default": 1,
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 10000
       }
     },
     "required": [

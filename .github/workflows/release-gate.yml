@@ -138,7 +138,9 @@ jobs:
         run: |
           if [ -z "$TOKEN" ]; then echo "::notice::CLOUDFLARE_API_TOKEN is not set, so the relay Worker was not deployed."; exit 0; fi
           if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$CHOSEN" = diagnostics ]; then exit 0; fi
-          if [ "$GITHUB_EVENT_NAME" = push ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null && git diff --quiet "$BEFORE" "$GITHUB_SHA" -- . ':(exclude)test'; then
+          # The relay shares the dashboard's plain texts and rules, so a change there is one here too.
+          SHARED="../diagnostics/src/services/classify.ts ../diagnostics/src/services/plain.ts ../diagnostics/src/services/issue-message.ts"
+          if [ "$GITHUB_EVENT_NAME" = push ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null && git diff --quiet "$BEFORE" "$GITHUB_SHA" -- . $SHARED ':(exclude)test'; then
             echo "::notice::The relay Worker did not change in this push."; exit 0
           fi
           echo deploy=true >> "$GITHUB_OUTPUT"

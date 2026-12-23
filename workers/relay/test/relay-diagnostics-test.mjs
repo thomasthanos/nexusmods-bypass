@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { mock } from 'node:test';
 import fs from 'node:fs';
-import worker, { MAX_BODY_BYTES, DIAGNOSTICS_TIMEOUT_MS, dashboardReport } from '../worker.js';
+import worker, { MAX_BODY_BYTES, DASHBOARD_WAIT_MS, DELIVERY_OPTIONS, DIAGNOSTICS_TIMEOUT_MS, dashboardReport } from '../worker.js';
 import { reports } from '../../../tests/unit/helpers/report-contract.mjs';
 
 // The opt-in diagnostics transport uses the existing relay origin and a fixed service binding.
@@ -159,7 +159,8 @@ async function dashboardCopyTests() {
       .then(async (response) => { await Promise.all(pending); return response; });
   }
   const copies = [];
-  const service = (respond = () => Response.json({ ok: true }, { status: 202 })) => ({
+  const shown = () => Response.json({ ok: true, duplicate: false, discord: true }, { status: 202 });
+  const service = (respond = shown) => ({
     async fetch(request) { copies.push({ request, body: await request.clone().json() }); return respond(request); }
   });
   const discord = [];
@@ -170,12 +171,13 @@ async function dashboardCopyTests() {
     DIAGNOSTICS: service(), ...overrides });
 
   try {
-    // An automatic report from an extension page is answered as before and copied once.
+    // An automatic report from an extension page goes to the dashboard, which shows it in Discord. The relay
+    // posts nothing then: one message per problem, not two.
     const payload = automatic();
     let response = await send(env(), payload);
     assert.equal(response.status, 200);
     assert.equal((await response.json()).ok, true);
-    assert.equal(discord.length, 1);
+    assert.equal(discord.length, 0);
     assert.equal(copies.length, 1);
     const [{ request, body }] = copies;
     assert.equal(request.url, 'https://diagnostics.thomast.uk/api/ingest/automatic');
@@ -186,20 +188,32 @@ async function dashboardCopyTests() {
     assert.equal(request.headers.get('content-type'), 'application/json');
     assert.deepEqual(body, await dashboardReport(payload), 'the copy is the dashboard form of the same report');
     assert.equal(body.consent, 'automatic-v1');
-    for (const key of ['install_id', 'os', 'os_version', 'reference', 'page', 'occurrences', 'kind', 'schema']) {
+    for (const key of ['install_id', 'os', 'os_version', 'reference', 'page', 'kind', 'schema']) {
       assert.equal(Object.hasOwn(body, key), false, `${key} is not copied`);
     }
+    // One report can stand for many failures. The count is not part of the id: a retry that has seen more
+    // of them is still the same report.
+    assert.equal(body.occurrences, payload.occurrences);
+    const [one, more] = await Promise.all([dashboardReport({ ...payload, occurrences: 1 }), dashboardReport({ ...payload, occurrences: 25 })]);
+    assert.equal(Object.hasOwn(one, 'occurrences'), false);
+    assert.equal(more.occurrences, 25);
+    assert.equal(one.report_id, more.report_id);
+    // Which file was asked for and which came, only with the extra-diagnostics consent.
+    assert.deepEqual((await dashboardReport(reports.automaticComplete)).context, {
+      expected_file_id: reports.automaticComplete.diagnostics.file.expectedId, received_file_id: reports.automaticComplete.diagnostics.file.receivedId });
+    assert.deepEqual(body.context, {});
 
-    // Discord sends one message per fault and window; the dashboard still receives the repeat, under the
-    // same id, so it stores the report once. The relay does not know or care which.
+    // The same report again reaches the dashboard under the same id, so it is stored once.
     copies.length = 0; discord.length = 0;
     const repeat = automatic();
     await send(env(), repeat);
     response = await send(env(), repeat);
     assert.equal((await response.json()).duplicate, true);
-    assert.equal(discord.length, 1);
+    assert.equal(discord.length, 0);
     assert.equal(copies.length, 2);
     assert.equal(copies[0].body.report_id, copies[1].body.report_id, 'a retry carries the same report id');
+    // A relay without a webhook of its own is enough while the dashboard shows the reports.
+    assert.equal((await send(env({ DISCORD_WEBHOOK_URL: undefined }), automatic())).status, 200);
 
     // Not copied: manual reports, other origins, invalid or rate-limited requests, or no service binding.
     copies.length = 0;
@@ -216,34 +230,41 @@ async function dashboardCopyTests() {
     await send(env(), automatic(), { headers: { 'cf-connecting-ip': 'not-an-address' } });
     assert.equal(copies.length, 0, 'a copy needs a valid client address for the dashboard limit');
 
-    // A copy that fails never changes the answer, and its incident line carries no report text.
-    incidents.length = 0;
-    for (const DIAGNOSTICS of [service(() => new Response('PRIVATE upstream body', { status: 503 })),
-      { async fetch() { throw new Error('PRIVATE service failure'); } }]) {
-      response = await send(env({ DIAGNOSTICS }), automatic());
+    // Whatever keeps the dashboard from showing a report, the relay posts it itself, once per fault and
+    // window. Its incident line carries no report text.
+    incidents.length = 0; discord.length = 0;
+    const down = [service(() => new Response('PRIVATE upstream body', { status: 503 })),
+      { async fetch() { throw new Error('PRIVATE service failure'); } },
+      service(() => new Response('not json')),
+      service(() => Response.json({ ok: true, duplicate: false, discord: false }, { status: 202 })),
+      service(() => Response.json({ ok: true, duplicate: false }, { status: 202 }))];
+    for (const [index, DIAGNOSTICS] of down.entries()) {
+      const report = automatic();
+      response = await send(env({ DIAGNOSTICS }), report);
       assert.equal(response.status, 200);
       assert.equal((await response.json()).ok, true);
+      assert.equal(discord.length, index + 1, `case ${index}: not lost`);
+      assert.equal((await (await send(env({ DIAGNOSTICS }), report)).json()).duplicate, true);
+      assert.equal(discord.length, index + 1, `case ${index}: and said once`);
     }
     const failed = incidents.filter((line) => line.event === 'dashboard_copy_failed');
-    assert.equal(failed.length, 2);
+    assert.equal(failed.length, 6, 'the last two were stored; only Discord was missing');
     assert.equal(failed[0].status, 503);
     assert.equal(JSON.stringify(failed).includes('Private cause text'), false);
     assert.equal(JSON.stringify(failed).includes('PRIVATE upstream body'), false);
 
-    // The response does not wait for the dashboard.
-    let release;
-    let finished = false;
-    const stalled = new Promise((resolve) => { release = resolve; });
-    const slow = { async fetch() { await stalled; finished = true; return Response.json({ ok: true }, { status: 202 }); } };
-    const pending = [];
-    const answer = await worker.fetch(new Request('https://relay.test/v1/report', { method: 'POST', body: JSON.stringify(automatic()),
-      headers: { origin, 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.200' } }),
-    env({ DIAGNOSTICS: slow }), { waitUntil(promise) { pending.push(promise); } });
-    assert.equal(answer.status, 200);
-    assert.equal(finished, false, 'answered while the copy is still in flight');
-    release();
-    await Promise.all(pending);
-    assert.equal(finished, true, 'the copy runs under waitUntil');
+    // A dashboard that hangs costs a few seconds, and the whole answer still fits in the extension's 15 s.
+    assert.ok(DASHBOARD_WAIT_MS + DELIVERY_OPTIONS.budgetMs < 15_000);
+    const setTimer = globalThis.setTimeout;
+    globalThis.setTimeout = (task, ms, ...rest) => setTimer(task, ms === DASHBOARD_WAIT_MS ? 5 : ms, ...rest);
+    try {
+      let aborted = false;
+      const hung = { fetch: (request) => new Promise(() => { request.signal.addEventListener('abort', () => { aborted = true; }); }) };
+      discord.length = 0;
+      assert.equal((await send(env({ DIAGNOSTICS: hung }), automatic())).status, 200);
+      assert.equal(discord.length, 1);
+      assert.equal(aborted, true);
+    } finally { globalThis.setTimeout = setTimer; }
   } finally {
     globalThis.fetch = externalFetch;
   }

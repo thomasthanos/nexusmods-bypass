@@ -117,7 +117,7 @@ test('D1 creates strict tables and enables relational integrity', (t) => {
 test('the migrations upgrade an existing D1 schema without changing old records and are repeatable', (t) => {
   const canonical = readFileSync(schemaUrl, 'utf8');
   // Applied in name order by `wrangler d1 migrations apply`; schema.sql ends with all of them, in that order.
-  const names = ['0001_store_analytics.sql', '0002_issue_auto_fixes.sql', '0003_environment_issues.sql'];
+  const names = ['0001_store_analytics.sql', '0002_issue_auto_fixes.sql', '0003_environment_issues.sql', '0004_plain_problems.sql'];
   const migrations = names.map((name) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), 'utf8'));
   assert.deepEqual(readdirSync(new URL('../migrations/', import.meta.url)).sort(), names,
     'every migration is checked here');
@@ -130,7 +130,8 @@ test('the migrations upgrade an existing D1 schema without changing old records 
   const before = db.prepare("SELECT name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name").all();
   for (const migration of [...migrations, ...migrations]) db.exec(migration);
   for (const row of before) assert.equal(db.prepare('SELECT sql FROM sqlite_master WHERE name=?').get(row.name).sql, row.sql);
-  for (const name of ['analytics_cache','store_monitor_state','store_reviews','store_review_deliveries','issue_auto_fixes']) {
+  for (const name of ['analytics_cache','store_monitor_state','store_reviews','store_review_deliveries','issue_auto_fixes',
+    'report_repeats','issue_discord_messages','issue_views','notification_settings','github_monitor_state','github_activity']) {
     assert.equal(db.prepare('PRAGMA table_list').all().find((row) => row.name === name)?.strict,1,name);
   }
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[]);

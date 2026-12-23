@@ -17,6 +17,9 @@
 // the Worker log (`wrangler tail`, or Workers Logs) and to e-mail when that is configured.
 
 import { COLORS, clip, quiet, fitEmbed, postWebhook } from './discord.js';
+import { problemMessage } from '../diagnostics/src/services/issue-message.ts';
+import { plainIssue } from '../diagnostics/src/services/plain.ts';
+import { classifyReport } from '../diagnostics/src/services/classify.ts';
 
 export { fitEmbed };
 export const MAX_BODY_BYTES = 64 * 1024;
@@ -30,6 +33,9 @@ export const DELIVERY_OPTIONS = Object.freeze({ maxAttempts: 3, budgetMs: 9000, 
 export const DIAGNOSTICS_TIMEOUT_MS = 10000;
 const DIAGNOSTICS_ROUTES = Object.freeze({ '/v1/diagnostics': '/api/ingest', '/v1/heartbeat': '/api/heartbeat' });
 const DASHBOARD_COPY_PATH = '/api/ingest/automatic';
+// An automatic report waits this long for the dashboard to show it in Discord before the relay posts it
+// itself, which has to fit in the same 15 s.
+export const DASHBOARD_WAIT_MS = 5000;
 const DIAGNOSTICS_ORIGIN = 'https://diagnostics.thomast.uk';
 const DIAGNOSTICS_RESPONSE_BYTES = 4096;
 const DIAGNOSTICS_EXTENSION_ORIGIN = /^(?:chrome-extension:\/\/[a-p]{32}|moz-extension:\/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
@@ -207,18 +213,6 @@ async function allow(env, scope, now, log, limit) {
   return true;
 }
 
-// Crashes and user bug reports are red and ping the owner; other automatic faults (network trouble,
-// a failed queue item, Nexus changing its pages or API) are amber. GitHub automation uses the same
-// palette from tools/discord-notification.mjs.
-export const SEVERITY_COLORS = Object.freeze({ critical: COLORS.critical, error: COLORS.warning, report: COLORS.critical });
-export function severityOf(p) {
-  if (p.kind !== 'auto') return 'report';
-  if (p.severity === 'critical') return 'critical';
-  const status = Number(p.error?.status) || 0;
-  if (status >= 500 || /crash|uncaught|fatal|unhandled/i.test(p.error?.code || '')) return 'critical';
-  return 'error';
-}
-
 // Version age and fault type are independent: an older client's failure is not claimed to be fixed.
 const WARNING_CODES = new Set(['nexus_page_changed', 'nexus_api_changed', 'network_error', 'timeout',
   'NETWORK_FAILED', 'NETWORK_TIMEOUT', 'NETWORK_DISCONNECTED', 'NETWORK_SERVER_DOWN',
@@ -238,16 +232,6 @@ function classificationOf(p, relayVersion = '') {
   };
 }
 
-// Who needs pinging: a user's own bug report, or an automatic error from a current (or newer) client.
-// A warning (connection trouble, Nexus changing a page, a transient download failure) or an older
-// release's report still arrives, quietly: each new one used to ping once a day, so most pings were
-// faults already fixed or nobody could act on.
-export function mentionWorthy(p, relayVersion = '') {
-  if (p.kind !== 'auto') return true;
-  const { level, client } = classificationOf(p, relayVersion);
-  return client !== 'older' && level === 'error';
-}
-
 // Never attach the raw automatic request: older clients or third parties may include unknown fields.
 // Manual attachments remain the exact diagnostics their user reviewed.
 function automaticAttachment(p, relayVersion) {
@@ -262,10 +246,9 @@ function automaticAttachment(p, relayVersion) {
   return out;
 }
 
-// Old and new clients share these limits. Summaries have a separate daily mention cooldown.
+// Old and new clients share these limits.
 export const DEDUPE_WINDOW_MS = 60 * 60 * 1000;
 export const NETWORK_WINDOW_MS = 6 * DEDUPE_WINDOW_MS;
-export const MENTION_WINDOW_MS = 24 * DEDUPE_WINDOW_MS;
 function reportWindow(p) {
   return ['network_error', 'timeout'].includes(p.error?.causeCode || p.error?.code) ? NETWORK_WINDOW_MS : DEDUPE_WINDOW_MS;
 }
@@ -290,40 +273,6 @@ export async function markSeen(env, fp, now = Date.now(), windowMs = DEDUPE_WIND
   return rememberSignal(env, 'fp', fp, windowMs, now, incidentLogger(env));
 }
 
-// Keep technical identifiers in the footer; the body explains what happened in plain language.
-const AUTO_ERROR_COPY = {
-  uncaught_exception: ['Extension error', 'An extension script failed unexpectedly. Use the technical cause and script position below to investigate.'],
-  unhandled_rejection: ['Extension promise failed', 'An extension task failed without handling its result. Use the technical cause and script position below to investigate.'],
-  background_error: ['Background task failed', 'An extension background task failed. See the action and technical cause below.'],
-  queue_item_failed: ['Collection download failed', 'A queued file could not finish downloading. See the technical cause and download flow below.'],
-  requires_login: ['Sign in to Nexus Mods', 'Nexus Mods needs a signed-in account for this download. Sign in, return to the file or collection page, then retry.'],
-  cloudflare: ['Browser verification needed', 'Open the Nexus file page and complete the browser check, then retry.'],
-  rate_limited: ['Nexus requests paused', 'Nexus is receiving too many requests. Wait before retrying; a paused collection queue resumes automatically.'],
-  account_suspended: ['Downloads temporarily paused by Nexus', 'Nexus has temporarily stopped further download requests. Wait before trying again; repeated attempts may extend the pause.'],
-  timeout: ['Nexus took too long to respond', 'A download link did not arrive in time. Check your connection, then retry.'],
-  offline: ['No internet connection', 'Reconnect to the internet, then retry.'],
-  network_error: ['Nexus request could not complete', 'The browser could not complete the request or read the response. The cause may be a connection problem, a blocked request or an unreadable redirect. See the technical cause below.'],
-  request_failed: ['Download request failed', 'The request could not be completed. Retry; if it keeps happening, send a bug report from Help & Bugs.'],
-  previous_download_not_retired: ['Previous download needs attention', 'A previous download is preventing the collection from starting. Check the browser Downloads list, stop any previous transfer, then retry the collection.'],
-  server_error: ['Nexus is having trouble', 'Nexus returned a server error. Wait a little, then retry.'],
-  access_denied: ['Download access denied', 'Check your Nexus account permissions and the file page before retrying.'],
-  file_not_found: ['File no longer available', 'The file may have been removed or the link may be outdated. Check the mod page for another version.'],
-  mod_unavailable: ['Mod no longer available', 'The mod has been hidden or removed. Check its Nexus page for details.'],
-  moderation_hold: ['File awaiting Nexus review', 'Nexus is reviewing this file. It cannot be downloaded until the review is complete.'],
-  missing_file: ['No file selected', 'Open the mod Files tab and choose a file to download.'],
-  nexus_page_changed: ['Nexus page may have changed', 'The page no longer matches what the extension expects. Send a bug report from Help & Bugs.'],
-  nexus_api_changed: ['Nexus response may have changed', 'The extension could not read the Nexus response. Send a bug report from Help & Bugs.'],
-  invalid_response: ['Unexpected response from Nexus', 'Refresh the file page, then retry.'],
-  no_download_url: ['No download link received', 'Nexus did not return a usable file link. Open the file page, check your sign-in, then retry.'],
-  no_nmm_link: ['No Vortex link received', 'Nexus did not return a signed nxm:// link for Vortex. Check the file page and retry, or switch to browser downloads.'],
-  popup_error: ['Popup action failed', 'An action in the extension popup could not complete. See the technical cause below.'],
-  unsafe_download_url: ['Download link blocked for safety', 'The returned link was not a trusted download destination. Do not open it manually; send a bug report from Help & Bugs.'],
-  short_file: ['Download incomplete', 'The download stopped before the whole file arrived. Retry from the file page.'],
-  empty_file: ['Downloaded file is empty', 'Retry from the Nexus file page. If the file is still empty, check the mod page for another version.'],
-  not_a_file: ['Nexus returned a page instead of a file', 'Open the file page, check your sign-in and any browser verification, then retry.'],
-  download_not_started: ['Browser download did not start', 'Check your browser download settings and folder, then retry.']
-};
-
 function compactBrowser(value) {
   const ua = String(value || '').trim();
   // Check derivatives first: Edge and Opera user agents also contain Chrome/Safari.
@@ -341,47 +290,10 @@ function compactBrowser(value) {
   return short ? `${short[1]} ${short[2]}` : 'Unknown browser';
 }
 
-export function discordMessage(p, id, mentionUserId = '', relayVersion = '') {
+// A user's own bug report, which pings the owner.
+export function discordMessage(p, id, mentionUserId = '') {
   // Only trusted Worker configuration can nominate a recipient, never report input.
   const recipient = typeof mentionUserId === 'string' && /^\d{17,20}$/.test(mentionUserId) ? mentionUserId : '';
-  const identity = {
-    username: 'NexusMods Bypass · User reports',
-    ...(recipient ? { content: `<@${recipient}>` } : {}),
-    allowed_mentions: recipient ? { parse: [], users: [recipient] } : { parse: [] }
-  };
-  if (p.kind === 'auto') {
-    const error = p.error;
-    const classification = classificationOf(p, relayVersion);
-    const securityBlocked = ['FILE_VIRUS_INFECTED', 'FILE_BLOCKED', 'FILE_SECURITY_CHECK_FAILED'].includes(error.causeCode)
-      || /\b(?:FILE_VIRUS_INFECTED|FILE_BLOCKED|FILE_SECURITY_CHECK_FAILED)\b/.test(error.message || '');
-    const [title, description] = securityBlocked
-      ? ['Download blocked by security software', 'The browser or security software blocked this file. Keep the protection enabled and check the file with its author or Nexus Mods.']
-      : Object.hasOwn(AUTO_ERROR_COPY, error.code)
-      ? AUTO_ERROR_COPY[error.code]
-      : ['Action could not complete', error.message?.trim()
-        ? 'An extension action could not complete. See the technical cause below.'
-        : 'Try again. If the problem continues, send a bug report from Help & Bugs.'];
-    const fields = [];
-    const context = [p.page, error.context?.trim().split(/\r?\n/)[0], error.action].filter(Boolean);
-    if (context.length) fields.push({ name: 'Context', value: clip(quiet(context.join(' · ')), 450), inline: false });
-    if (error.message?.trim()) fields.push({ name: 'Technical cause', value: clip(quiet(error.message), 300), inline: false });
-    const diagnostics = [error.frame ? `Script: ${error.frame}` : '', error.causeCode ? `Cause: ${error.causeCode}` : '',
-      p.occurrences ? `Occurrences: ${p.occurrences}` : ''];
-    if (p.firstAt && p.lastAt) diagnostics.push(p.firstAt === p.lastAt
-      ? `Observed (UTC): ${p.firstAt}` : `Observed (UTC): ${p.firstAt} → ${p.lastAt}`);
-    if (diagnostics.some(Boolean)) fields.push({ name: 'Diagnostics', value: clip(quiet(diagnostics.filter(Boolean).join('\n')), 650), inline: false });
-    const status = Number(error.status);
-    const http = Number.isInteger(status) && status >= 100 && status <= 599 ? ` · HTTP ${status}` : '';
-    return {
-      ...identity,
-      embeds: [fitEmbed({
-        title: `Automatic ${classification.level} · ${title}`, description,
-        color: classification.level === 'warning' ? COLORS.warning : COLORS.critical, fields,
-        footer: { text: quiet(`v${clip(p.version, 20)} · ${compactBrowser(p.browser)} · ${clip(error.code, 80)}${http}${p.reference ? ` · ${p.reference}` : ''}${classification.client === 'older' ? ` · older client (relay baseline v${classification.relayVersion})` : ''} · id ${clip(id, 40)}`) },
-        timestamp: new Date().toISOString()
-      })]
-    };
-  }
   const fields = [
     { name: 'Version', value: clip(p.version, 40), inline: true },
     { name: 'Kind', value: p.kind, inline: true },
@@ -399,15 +311,32 @@ export function discordMessage(p, id, mentionUserId = '', relayVersion = '') {
   // The report sits in a code block, so its own fences are broken up rather than closing it early.
   const reportBlock = p.report ? `\`\`\`\n${clip(p.report, 1500).replace(/```/g, '``\u200b`')}\n\`\`\`` : '';
   return {
-    ...identity,
+    username: 'NexusMods Bypass · User reports',
+    ...(recipient ? { content: `<@${recipient}>` } : {}),
+    allowed_mentions: recipient ? { parse: [], users: [recipient] } : { parse: [] },
     embeds: [fitEmbed({
       title: `Bug report · ${clip(quiet(p.summary || 'User report'), 160)}`,
       // Discord rejects an embed over 6000 characters in total; fields take at most ~2600 here.
       description: clip(quiet(p.note || reportBlock), 3000),
-      color: SEVERITY_COLORS[severityOf(p)],
+      color: COLORS.critical,
       fields,
       footer: { text: `id ${id}` },
       timestamp: new Date().toISOString()
+    })]
+  };
+}
+
+// An automatic report the dashboard could not show. The dashboard keeps one message per problem and edits
+// it; this says the same thing about the one report, in the same words, and pings nobody.
+export async function automaticMessage(p, receivedAt = Date.now()) {
+  const report = await dashboardReport(p, receivedAt);
+  return {
+    username: 'NexusMods Bypass',
+    allowed_mentions: { parse: [] },
+    embeds: [problemMessage({
+      plain: plainIssue({ ...report, ...classifyReport(report) }), failures: p.occurrences || 1,
+      lastSeenAt: Number.isFinite(Date.parse(p.lastAt)) ? Math.min(Date.parse(p.lastAt), receivedAt) : receivedAt,
+      versions: [p.version], browsers: [report.browser]
     })]
   };
 }
@@ -587,28 +516,51 @@ export async function dashboardReport(p, receivedAt = Date.now()) {
       stage: 'extension', action: 'debug_log', status: line.level === 'error' ? 'error' : line.level === 'warn' ? 'warn' : 'ok',
       metadata: { detail: text(line.text, 400) }
     })),
-    context: {}
+    context: fileContext(p.diagnostics)
   };
   const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(report))));
   digest[6] = (digest[6] & 0x0f) | 0x40;
   digest[8] = (digest[8] & 0x3f) | 0x80;
   const hex = Array.from(digest.slice(0, 16), (byte) => byte.toString(16).padStart(2, '0')).join('');
-  return { ...report, report_id: `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}` };
+  // How many failures the report stands for stays out of the id: a client whose answer was lost sends the
+  // same report again with the repeats it has seen since, and the dashboard keeps the larger count.
+  return { ...report, report_id: `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`,
+    ...(p.occurrences > 1 ? { occurrences: p.occurrences } : {}) };
 }
 
-// Runs beside the request through waitUntil: the dashboard copy never delays or fails a report.
-async function copyToDashboard(env, payload, origin, ip, log) {
-  try {
+// Public file identifiers, sent only with the extra-diagnostics consent.
+function fileContext(diagnostics) {
+  const file = diagnostics?.consent === 'extended-v1' ? diagnostics.file : null;
+  return { ...(file?.expectedId ? { expected_file_id: file.expectedId } : {}), ...(file?.receivedId ? { received_file_id: file.receivedId } : {}) };
+}
+
+// Whether the dashboard has the report in its Discord message. A copy it could not take, or could not show
+// in time, is the relay's to post.
+async function shownByDashboard(env, payload, origin, ip, log) {
+  const controller = new globalThis.AbortController();
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => { controller.abort(); reject(new Error('Dashboard timeout')); }, DASHBOARD_WAIT_MS);
+  });
+  const copy = async () => {
     const response = await env.DIAGNOSTICS.fetch(new Request(`${DIAGNOSTICS_ORIGIN}${DASHBOARD_COPY_PATH}`, {
       method: 'POST', headers: { 'content-type': 'application/json', origin, 'cf-connecting-ip': ip },
-      body: JSON.stringify(await dashboardReport(payload)), redirect: 'manual',
-      ...(typeof globalThis.AbortSignal?.timeout === 'function' ? { signal: globalThis.AbortSignal.timeout(DIAGNOSTICS_TIMEOUT_MS) } : {})
+      body: JSON.stringify(await dashboardReport(payload)), redirect: 'manual', signal: controller.signal
     }));
-    void response.body?.cancel().catch(() => undefined);
-    if (![200, 202].includes(response.status)) log('dashboard_copy_failed', { code: payload.error?.code, version: payload.version, status: response.status });
+    if (![200, 202].includes(response.status)) {
+      void response.body?.cancel().catch(() => undefined);
+      log('dashboard_copy_failed', { code: payload.error?.code, version: payload.version, status: response.status });
+      return false;
+    }
+    const raw = await readBodyCapped(response, DIAGNOSTICS_RESPONSE_BYTES, true);
+    return raw !== null && JSON.parse(raw)?.discord === true;
+  };
+  try {
+    return await Promise.race([copy(), timeout]);
   } catch (cause) {
     log('dashboard_copy_failed', { code: payload.error?.code, version: payload.version, cause });
-  }
+    return false;
+  } finally { clearTimeout(timer); }
 }
 
 async function handleRequest(request, env, ctx, headers, log) {
@@ -646,31 +598,27 @@ async function handleRequest(request, env, ctx, headers, log) {
     return json({ error: 'rate limited' }, 429, { ...headers, 'retry-after': String(secondsUntilNextHour(now)) });
   }
 
-  // Automatic reports from extension pages also go to the private dashboard, ahead of the Discord
-  // duplicate check: the dashboard counts every report, Discord gets one message per fault and window.
+  const fp = fingerprintOf(payload);
+  const id = crypto.randomUUID().slice(0, 8);
+  // Automatic reports from extension pages go to the private dashboard, which counts every one of them and
+  // keeps one Discord message per problem up to date. The relay posts only what it could not show.
   const origin = request.headers.get('origin') || '';
   const clientIp = connectingIp(request.headers.get('cf-connecting-ip'));
-  if (payload.kind === 'auto' && DIAGNOSTICS_EXTENSION_ORIGIN.test(origin) && headers['access-control-allow-origin'] === origin
-    && clientIp && typeof env.DIAGNOSTICS?.fetch === 'function') {
-    const copy = copyToDashboard(env, payload, origin, clientIp, log);
-    if (ctx?.waitUntil) ctx.waitUntil(copy);
-  }
+  const shown = payload.kind === 'auto' && DIAGNOSTICS_EXTENSION_ORIGIN.test(origin) && headers['access-control-allow-origin'] === origin
+    && clientIp && typeof env.DIAGNOSTICS?.fetch === 'function'
+    && await shownByDashboard(env, payload, origin, clientIp, log);
 
-  if (!env.DISCORD_WEBHOOK_URL) return json({ error: 'relay not configured' }, 503, headers);
-  const fp = fingerprintOf(payload);
+  if (!shown && !env.DISCORD_WEBHOOK_URL) return json({ error: 'relay not configured' }, 503, headers);
+  // One e-mail per fault and window, and one message where the relay posts.
   if (await hasSignal(env, 'fp', fp, now, log)) return json({ ok: true, duplicate: true }, 200, headers);
-  const id = crypto.randomUUID().slice(0, 8);
-  const mention = mentionWorthy(payload, env.RELAY_EXTENSION_VERSION)
-    && (!fp || !await hasSignal(env, 'ping', fp, now, log));
-  const message = discordMessage(payload, id, mention ? env.REPORT_MENTION_USER_ID : '', env.RELAY_EXTENSION_VERSION);
-  const body = new FormData();
   const attachment = payload.kind === 'manual' ? payload : automaticAttachment(payload, env.RELAY_EXTENSION_VERSION);
-  const filename = payload.kind === 'manual' ? `nexusmods-report-${id}.json` : `SPOILER_nexusmods-auto-report-${id}.json`;
-  if (payload.kind === 'auto') message.attachments = [{ id: 0, filename, is_spoiler: true, description: 'Technical diagnostics (JSON)' }];
-  body.set('payload_json', JSON.stringify(message));
-  // Spoiler-mark the automatic attachment so its JSON preview does not duplicate the compact embed.
-  body.set('files[0]', new Blob([JSON.stringify(attachment, null, 2)], { type: 'application/json' }), filename);
-  const delivery = await postWebhook(env.DISCORD_WEBHOOK_URL, body, DELIVERY_OPTIONS);
+  let delivery = { ok: true };
+  if (payload.kind === 'manual') {
+    const body = new FormData();
+    body.set('payload_json', JSON.stringify(discordMessage(payload, id, env.REPORT_MENTION_USER_ID)));
+    body.set('files[0]', new Blob([JSON.stringify(attachment, null, 2)], { type: 'application/json' }), `nexusmods-report-${id}.json`);
+    delivery = await postWebhook(env.DISCORD_WEBHOOK_URL, body, DELIVERY_OPTIONS);
+  } else if (!shown) delivery = await postWebhook(env.DISCORD_WEBHOOK_URL, await automaticMessage(payload, now), DELIVERY_OPTIONS);
   const email = sendEmail(env, attachment, id, log);
   if (ctx?.waitUntil) ctx.waitUntil(email);
 
@@ -689,9 +637,7 @@ async function handleRequest(request, env, ctx, headers, log) {
   }
   // Bookkeeping after delivery cannot fail the request: the report is already in Discord, and an
   // error here would make the client send it again.
-  const deliveredAt = Date.now();
-  await rememberSignal(env, 'fp', fp, reportWindow(payload), deliveredAt, log);
-  if (message.content) await rememberSignal(env, 'ping', fp, MENTION_WINDOW_MS, deliveredAt, log);
+  await rememberSignal(env, 'fp', fp, reportWindow(payload), Date.now(), log);
   return json({ ok: true, id }, 200, headers);
 }
 

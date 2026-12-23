@@ -210,6 +210,15 @@ export async function acceptErrorReport(
       LEFT JOIN reports ON reports.id = receipts.id
       WHERE receipts.id = ?
     `).bind(report.report_id),
+    // Kept outside the immutable report: a retry whose first answer was lost can carry more repeats than
+    // the stored one, and is the same report. The larger count holds all of them.
+    db.prepare(`
+      INSERT INTO report_repeats (report_id, issue_id, extra, created_at)
+      SELECT receipts.id, receipts.issue_id, ?, receipts.created_at FROM report_receipts AS receipts
+      JOIN issues ON issues.id = receipts.issue_id
+      WHERE receipts.id = ? AND receipts.install_id = ? AND issues.fingerprint = ? AND ? > 0
+      ON CONFLICT (report_id) DO UPDATE SET extra = max(extra, excluded.extra)
+    `).bind(report.occurrences - 1, report.report_id, report.install_id, identity.fingerprint, report.occurrences - 1),
   ]);
   if (results.some((result) => !result.success)) throw new Error('Report transaction failed');
 

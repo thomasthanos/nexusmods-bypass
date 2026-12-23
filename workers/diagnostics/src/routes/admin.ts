@@ -11,12 +11,16 @@ import { sendTestNotification } from '../services/notifications.ts';
 import { getGithubIssues } from '../services/github.ts';
 import { getGithubDiscussions } from '../services/github-discussions.ts';
 import { autoFixOf } from '../services/auto-fix.ts';
-import { countedInstall, relayedReportCount } from '../utils/installs.ts';
+import { ENVIRONMENT_CATEGORIES } from '../services/ruleEngine.ts';
+import { codesMatching, plainIssue } from '../services/plain.ts';
+import { syncIssueDiscord } from '../services/issue-discord.ts';
+import { countedInstall, failureCount, relayedReportCount } from '../utils/installs.ts';
 import { sanitizeText } from '../utils/sanitize.ts';
 
 type SqlValue = string | number | null;
-type IssueRow = Record<string, unknown> & {
+export type IssueRow = Record<string, unknown> & {
   id: number; status: string; muted: number; fixed_in_version: string | null;
+  error_code: string; error_category: string; category: string; fault_origin: string;
   github_issue_url: string | null; updated_at: number;
 };
 type ReportRow = Record<string, unknown> & {
@@ -47,6 +51,8 @@ const issueQuerySchema = z.strictObject({
   destination: destinationSchema.optional(), download_mode: z.enum(['manual', 'auto']).optional(), status: statusSchema.optional(),
   // open: still needs attention (new, investigating, regressed); closed: fixed or ignored.
   state: z.enum(['open', 'closed']).optional(),
+  // own: something a release could fix; other: a person's connection or antivirus, or Nexus being down.
+  side: z.enum(['own', 'other']).optional(),
   fault_origin: faultSchema.optional(), category: categorySchema.optional(), severity: severitySchema.optional(),
   muted: z.enum(['true', 'false']).optional(), q: z.string().trim().min(1).max(200).optional()
 });
@@ -54,6 +60,9 @@ const releaseQuerySchema = z.strictObject({ ...releaseFields, ...paginationField
 const compareQuerySchema = z.strictObject({ ...releaseFields, before: versionSchema, after: versionSchema });
 const overviewQuerySchema = z.strictObject(releaseFields);
 const reportQuerySchema = z.strictObject(paginationFields);
+// Minutes east of UTC, as the phone counts its days.
+export const timezoneSchema = z.string().regex(/^-?[0-9]{1,3}$/).transform(Number).pipe(z.number().int().min(-840).max(840)).default(0);
+const issueDetailSchema = z.strictObject({ tz: timezoneSchema });
 
 function githubIssue(value: string): boolean {
   if (!/^https:\/\/github\.com\/[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9_.-]+\/issues\/[1-9][0-9]*$/.test(value)) return false;
@@ -83,13 +92,15 @@ const subscriptionSchema = z.strictObject({
 });
 const testPushSchema = z.strictObject({});
 
-function badRequest(c: Context<AppEnv>) { return c.json({ error: 'Invalid request' }, 400); }
+export function badRequest(c: Context<AppEnv>) { return c.json({ error: 'Invalid request' }, 400); }
 function notFound(c: Context<AppEnv>) { return c.json({ error: 'Not found' }, 404); }
 function conflict(c: Context<AppEnv>) { return c.json({ error: 'Resource changed; refresh and retry' }, 409); }
-function issueValue(row: IssueRow) {
+/** What every query of issues adds for issueValue. */
+export const issueCounts = (issue: string): string => `${relayedReportCount(issue)},${failureCount(issue)} AS failures_count`;
+export function issueValue(row: IssueRow) {
   // Issue membership counts the placeholder of relayed reports once; it is not an installation.
   const relayed = Number(row.relayed_report_count) || 0;
-  return { ...row, muted: row.muted === 1, relayed_report_count: relayed,
+  return { ...row, plain: plainIssue(row), muted: row.muted === 1, relayed_report_count: relayed,
     affected_installs_count: Math.max(0, Number(row.affected_installs_count) - (relayed > 0 ? 1 : 0)) };
 }
 function reportValue(row: ReportRow) {
@@ -103,7 +114,12 @@ function identifier(value: string): number | null {
   const id = Number(value);
   return Number.isSafeInteger(id) ? id : null;
 }
-function query<T extends z.ZodType>(c: Context<AppEnv>, schema: T): z.output<T> | null {
+/** The start of today where the phone is. */
+export function dayStart(now: number, tz: number): number {
+  const shift = tz * 60_000;
+  return Math.max(0, Math.floor((now + shift) / DAY) * DAY - shift);
+}
+export function query<T extends z.ZodType>(c: Context<AppEnv>, schema: T): z.output<T> | null {
   const values: Record<string, string> = Object.create(null) as Record<string, string>;
   for (const [key, value] of new URL(c.req.url).searchParams) {
     if (Object.hasOwn(values, key)) return null;
@@ -228,6 +244,10 @@ adminRoutes.get('/issues', async (c) => {
     if (input[name]) { conditions.push(`i.${name}=?`); values.push(input[name]); }
   }
   if (input.state) conditions.push(input.state === 'open' ? "i.status IN ('new','investigating','regressed')" : "i.status IN ('fixed','ignored')");
+  if (input.side) {
+    conditions.push(`i.category ${input.side === 'own' ? 'NOT ' : ''}IN (${ENVIRONMENT_CATEGORIES.map(() => '?').join(',')})`);
+    values.push(...ENVIRONMENT_CATEGORIES);
+  }
   if (input.muted !== undefined) { conditions.push('i.muted=?'); values.push(input.muted === 'true' ? 1 : 0); }
   const reportConditions = ['r.issue_id=i.id', 'r.created_at>=?', 'r.created_at<=?'];
   const reportValues: SqlValue[] = [window.start, window.end];
@@ -238,15 +258,18 @@ adminRoutes.get('/issues', async (c) => {
   if (input.os) reportConditions.push(`r.install_id<>'${RELAYED_INSTALL_ID}'`);
   if (input.q) {
     const search = `%${input.q.replace(/[\\%_]/g, '\\$&')}%`;
+    // The words the app shows are not stored, so they are looked up as the codes they belong to.
+    const known = JSON.stringify(codesMatching(input.q));
     const issueSearch = `i.fingerprint LIKE ? ESCAPE '\\' OR i.category LIKE ? ESCAPE '\\'
-      OR i.error_code LIKE ? ESCAPE '\\' OR i.normalized_top_frame LIKE ? ESCAPE '\\'`;
+      OR i.error_code LIKE ? ESCAPE '\\' OR i.normalized_top_frame LIKE ? ESCAPE '\\'
+      OR i.error_code IN (SELECT value FROM json_each(?)) OR '#'||i.id=?`;
     if (hasReportDimension) {
       reportConditions.push(`(${issueSearch} OR r.error_message LIKE ? ESCAPE '\\')`);
-      reportValues.push(search, search, search, search, search);
+      reportValues.push(search, search, search, search, known, input.q, search);
     } else {
       conditions.push(`(${issueSearch} OR EXISTS (SELECT 1 FROM reports search_report WHERE search_report.issue_id=i.id
         AND search_report.created_at>=? AND search_report.created_at<=? AND search_report.error_message LIKE ? ESCAPE '\\'))`);
-      values.push(search, search, search, search, window.start, window.end, search);
+      values.push(search, search, search, search, known, input.q, window.start, window.end, search);
     }
   }
   const reportMatch = `EXISTS (SELECT 1 FROM reports r WHERE ${reportConditions.join(' AND ')})`;
@@ -256,7 +279,7 @@ adminRoutes.get('/issues', async (c) => {
   const where = conditions.join(' AND ');
   const [total, items] = await c.env.DB.batch([
     c.env.DB.prepare(`SELECT COUNT(*) AS total FROM issues i WHERE ${where}`).bind(...values),
-    c.env.DB.prepare(`SELECT i.*,${relayedReportCount('i')} FROM issues i WHERE ${where} ORDER BY i.last_seen_at DESC,i.id DESC LIMIT ? OFFSET ?`)
+    c.env.DB.prepare(`SELECT i.*,${issueCounts('i')} FROM issues i WHERE ${where} ORDER BY i.last_seen_at DESC,i.id DESC LIMIT ? OFFSET ?`)
       .bind(...values, input.limit, (input.page - 1) * input.limit)
   ]);
   const count = total?.results[0] as { total: number } | undefined;
@@ -278,14 +301,18 @@ adminRoutes.get('/issues/:id/reports', async (c) => {
 
 adminRoutes.get('/issues/:id', async (c) => {
   const id = identifier(c.req.param('id'));
-  if (id === null || !query(c, z.strictObject({}))) return badRequest(c);
-  const [issueResult, summaryResult, latestResult] = await c.env.DB.batch([
-    c.env.DB.prepare(`SELECT *,${relayedReportCount('issues')} FROM issues WHERE id=?`).bind(id),
+  const input = query(c, issueDetailSchema);
+  if (id === null || !input) return badRequest(c);
+  const today = dayStart(c.get('serverNow'), input.tz);
+  const [issueResult, summaryResult, latestResult, todayResult] = await c.env.DB.batch([
+    c.env.DB.prepare(`SELECT *,${issueCounts('issues')} FROM issues WHERE id=?`).bind(id),
     c.env.DB.prepare(`SELECT COUNT(*) AS retained_report_count,COUNT(DISTINCT ${countedInstall('install_id')}) AS retained_distinct_installs,
       json_group_array(DISTINCT browser) AS browsers_json,
       (SELECT json_group_array(version) FROM (SELECT DISTINCT version FROM reports WHERE issue_id=? ORDER BY version LIMIT 101)) AS versions_json,
       json_group_array(DISTINCT os) FILTER (WHERE install_id<>'${RELAYED_INSTALL_ID}') AS operating_systems_json FROM reports WHERE issue_id=?`).bind(id, id),
-    c.env.DB.prepare(`SELECT * FROM reports WHERE issue_id=? ORDER BY ${newestReportsFirst} LIMIT 1`).bind(id)
+    c.env.DB.prepare(`SELECT * FROM reports WHERE issue_id=? ORDER BY ${newestReportsFirst} LIMIT 1`).bind(id),
+    c.env.DB.prepare(`SELECT (SELECT COUNT(*) FROM reports WHERE issue_id=? AND created_at>=?)
+      +(SELECT COALESCE(SUM(extra),0) FROM report_repeats WHERE issue_id=? AND created_at>=?) AS count`).bind(id, today, id, today)
   ]);
   const issue = issueResult?.results[0] as IssueRow | undefined;
   if (!issue) return notFound(c);
@@ -295,6 +322,7 @@ adminRoutes.get('/issues/:id', async (c) => {
   // Marked fixed by the Worker itself (services/auto-fix.ts) and left so since: when, and on what evidence.
   const autoFix = issue.status === 'fixed' ? await autoFixOf(c.env.DB, id) : null;
   return c.json({ issue: { ...issueValue(issue), auto_fix: autoFix }, report_summary: {
+    failures_today: (todayResult?.results[0] as { count: number } | undefined)?.count ?? 0,
     retained_report_count: summary.retained_report_count, retained_distinct_installs: summary.retained_distinct_installs,
     browsers: JSON.parse(summary.browsers_json) as string[], versions: versions.slice(0, 100), versions_truncated: versions.length > 100,
     operating_systems: JSON.parse(summary.operating_systems_json) as string[]
@@ -320,9 +348,13 @@ adminRoutes.patch('/issues/:id', boundedJson, zValidator('json', issuePatchSchem
   const muted = input.muted === undefined ? previous.muted : input.muted ? 1 : 0;
   if ((nextStatus === 'fixed' || nextStatus === 'regressed') && fixedVersion === null) return badRequest(c);
   const changed = await c.env.DB.prepare(`UPDATE issues SET status=?,fixed_in_version=?,github_issue_url=?,muted=?,updated_at=max(updated_at,?)
-    WHERE id=? AND status=? AND fixed_in_version IS ? AND github_issue_url IS ? AND muted=? AND updated_at=? RETURNING *,${relayedReportCount('issues')}`)
+    WHERE id=? AND status=? AND fixed_in_version IS ? AND github_issue_url IS ? AND muted=? AND updated_at=? RETURNING *,${issueCounts('issues')}`)
     .bind(nextStatus, fixedVersion, githubUrl, muted, c.get('serverNow'), id, previous.status, previous.fixed_in_version, previous.github_issue_url, previous.muted, previous.updated_at).first<IssueRow>();
-  return changed ? c.json({ issue: issueValue(changed) }) : conflict(c);
+  if (!changed) return conflict(c);
+  // Its Discord message says so too, where there is one.
+  c.executionCtx.waitUntil(syncIssueDiscord(c.env.DB, id, { webhookUrl: c.env.DISCORD_WEBHOOK_URL, dashboardOrigin: new URL(c.req.url).origin },
+    { now: c.get('serverNow'), force: true }).catch(() => 'failed'));
+  return c.json({ issue: issueValue(changed) });
 });
 
 adminRoutes.get('/releases/compare', async (c) => {
