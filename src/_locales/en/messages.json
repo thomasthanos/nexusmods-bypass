@@ -364,6 +364,14 @@
     "message": "Free up disk space or pick another download folder in settings, then start the download again. Files already downloaded are kept.",
     "description": "Recovery advice for errSaveFailedMsg."
   },
+  "errCanceledInBrowserMsg": {
+    "message": "The download was canceled in the browser, by you or by another extension such as a download manager.",
+    "description": "Why a file was skipped: its download was canceled in the browser, by the person or by another extension (a download manager's extension cancels it and fetches the file itself)."
+  },
+  "errCanceledInBrowserFix": {
+    "message": "If a download manager took the file, look for it there. To download with the browser instead, turn that extension off for Nexus Mods.",
+    "description": "Advice for errCanceledInBrowserMsg, shown once in the log of a collection run."
+  },
   "dlgDownloadIssue": {
     "message": "Download issue",
     "description": "Default title of the error dialog."
@@ -1844,6 +1852,10 @@
   "logSkipReasonCloudflare": {
     "message": "Cloudflare check on this page",
     "description": "Why a file was skipped: Cloudflare answered its page with a browser check."
+  },
+  "logSkipReasonCanceled": {
+    "message": "Canceled in the browser",
+    "description": "Why a file was skipped, in brackets after its name: its download was canceled in the browser (errCanceledInBrowserMsg says it in full)."
   },
   "logSkippedSummary_one": {
     "message": "Skipped $1 mod that could not be downloaded:",

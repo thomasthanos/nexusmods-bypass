@@ -112,7 +112,7 @@ Introspection is public. The top-level queries relevant to the extension:
 | `collection` | `slug, domainName, viewAdultContent` | revisions list, `latestPublishedRevision`, game |
 | `collectionRevision` | `slug, revision, domainName, viewAdultContent` | `revisionNumber, latest, status, modCount, totalSize, modFiles{ fileId optional updatePolicy version file{…} }, externalResources, collectionChangelog, gameVersions, installationInfo` |
 | `mod` | `modId, gameId` | `name, version, updatedAt, status, adultContent, endorsements, downloads, viewerEndorsed, viewerTracked, viewerDownloaded, viewerUpdateAvailable, modRequirements` |
-| `modFiles` | `modId, gameId` | `fileId, name, version, category, primary, size/sizeInBytes, date, changelogText, uri` |
+| `modFiles` | `modId, gameId` | `fileId, name, version, category, scannedV2, primary, size/sizeInBytes, date, changelogText, uri`. A removed file stays in the list with `category: REMOVED`; a new upload is `scannedV2: NOT_SCANNED` for its first minutes; a hidden or unknown mod gives an empty list (checked 2026-12-23). `nnw.js` `fileStanding` asks it when Nexus has no download for a file, to say whether the file was removed or is still being scanned (diagnostics #5, #10) |
 | `legacyModsByDomain` | `ids[{gameDomain, modId}], offset, count` | **batch** mod metadata in one request |
 | `modsByUid` / `modFilesByUid` | `uids, offset, count` | batch by global uid |
 | `fileHash` | `md5` | identify an archive from its hash |

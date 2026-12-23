@@ -53,7 +53,7 @@ window.NexusExt = window.NexusExt || {};
     CollectionRevisionMods: `query CollectionRevisionMods ($revision: Int, $slug: String!, $viewAdultContent: Boolean) { collectionRevision (revision: $revision, slug: $slug, viewAdultContent: $viewAdultContent) { revisionNumber, collection { name }, revisionStatus, latest, externalResources { id, name, resourceType, resourceUrl }, modFiles { fileId, optional, updatePolicy, version, file { ${MOD_FILE_FIELDS} } } } }`,
     CollectionRevisions: 'query CollectionRevisions ($domainName: String, $slug: String!) { collection (domainName: $domainName, slug: $slug) { revisions {adultContent, createdAt, discardedAt, id, latest, revisionNumber, revisionStatus, totalSize, modCount, collectionChangelog { description, id}, gameVersions { reference } } } }',
     GameId: 'query GameId ($domainName: String) { game (domainName: $domainName) { id, domainName } }',
-    ModFiles: 'query ModFiles ($modId: ID!, $gameId: ID!) { modFiles (modId: $modId, gameId: $gameId) { fileId, name, version, category, groupId, date, size, uri } }',
+    ModFiles: 'query ModFiles ($modId: ID!, $gameId: ID!) { modFiles (modId: $modId, gameId: $gameId) { fileId, name, version, category, scannedV2, groupId, date, size, uri } }',
     ModsByDomain: 'query ModsByDomain ($ids: [CompositeDomainWithIdInput!]!, $count: Int) { legacyModsByDomain (ids: $ids, count: $count) { nodes { uid, modId, name, version, updatedAt, viewerEndorsed, viewerTracked, viewerUpdateAvailable, game { domainName, id, name } } } }',
     FileHash: 'query FileHash ($md5: String!) { fileHash (md5: $md5) { md5, fileName, fileSize, gameId, modFileId, modFile { fileId, name, version, mod { modId, name, game { domainName, id, name } } } } }',
     EndorseMod: 'mutation EndorseMod ($modUid: String!) { createModEndorsement (modUid: $modUid) { success } }',
@@ -462,7 +462,7 @@ window.NexusExt = window.NexusExt || {};
       return id ? String(id) : '';
     }
 
-    async function modFiles({ modId, gameId: gid, signal }) {
+    async function modFiles({ modId, gameId: gid, signal, timeoutMs }) {
       if (!/^\d+$/.test(String(modId)) || !/^\d+$/.test(String(gid))) return null;
       const { data: d } = await data({
         query: QUERIES.ModFiles,
@@ -471,6 +471,7 @@ window.NexusExt = window.NexusExt || {};
         context: 'Loading mod files',
         optional: true,
         signal,
+        timeoutMs,
         cacheKey: `files:${gid}:${modId}`,
         ttlMs: TTL.modFiles
       });
@@ -587,6 +588,30 @@ window.NexusExt = window.NexusExt || {};
     return latest && String(latest.fileId) !== String(fileId) ? latest : null;
   }
 
+  // Why Nexus has no download for a file, by the mod's own list (modFiles): { code, listed }, an error code
+  // and the words for a report, each '' when the list does not say. Checked on 2026-12-23: a removed file
+  // stays in the list as REMOVED, and a new upload is NOT_SCANNED there for its first minutes. A file that is
+  // not in the list is gone or another mod's, unless it is newer than all of it: the list can be some minutes
+  // behind. An empty list says nothing, since a hidden or unknown mod has one too.
+  const SCAN_HOLDS = new Set(['QUEUED', 'WAITING_REPORT', 'QUARANTINED']);
+  const FIRST_SCAN_MS = 24 * 60 * 60 * 1000;
+  function fileStanding(files, fileId, now = Date.now()) {
+    const list = Array.isArray(files) ? files : [];
+    const id = Number(fileId);
+    if (!list.length || !(id > 0)) return { code: '', listed: '' };
+    const file = list.find((f) => Number(f?.fileId) === id);
+    if (!file) {
+      const older = list.some((f) => Number(f?.fileId) > id);
+      return { code: older ? 'file_not_found' : '', listed: 'not in the list' };
+    }
+    const scan = String(file.scannedV2 || '');
+    const held = SCAN_HOLDS.has(scan) || (scan === 'NOT_SCANNED' && now - Number(file.date) * 1000 < FIRST_SCAN_MS);
+    return {
+      code: file.category === 'REMOVED' ? 'file_not_found' : held ? 'file_flagged' : '',
+      listed: [file.category, scan].filter(Boolean).join(', ')
+    };
+  }
+
   NexusExt.NexusApi = Object.freeze({
     V2_URL,
     ROUTER_URL,
@@ -596,6 +621,7 @@ window.NexusExt = window.NexusExt || {};
     createNexusApi,
     latestInGroup,
     resolveByPolicy,
+    fileStanding,
     fallbackWorthy,
     // Shared instance for the page; created on first use so tests can load the file without chrome.
     shared: () => sharedInstance()

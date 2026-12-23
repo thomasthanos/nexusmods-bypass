@@ -1224,6 +1224,42 @@ function createHarness(choice) {
       assert.deepEqual(retried, [['B.7z'], 'all'], 'Retry failed queues only the failed files');
     }
 
+    // Diagnostics #27: a download manager's extension takes every file of a collection from the browser. The
+    // files are listed as skipped, each with that reason, none as failed, and what to do about it is said
+    // once: not again for each of a collection's hundreds of files.
+    {
+      const harness = createHarness('browser');
+      const { ndc } = harness;
+      delete ndc.downloadBrowserQueue;
+      NXTK.createQueueEta = shared.NXTK.createQueueEta; NXTK.formatBytes = shared.NXTK.formatBytes; NXTK.MAX_TRACKED_SKIPS = shared.NXTK.MAX_TRACKED_SKIPS;
+      ndc.ui.setProgress = () => {}; ndc.ui.setTimeLeft = () => {}; ndc.ui.setDownloadStatus = () => {}; ndc.ui.endDownload = () => {};
+      const logged = [];
+      ndc.ui.logText = (text) => logged.push(text);
+      let listener = null; let card = null;
+      const savedChrome = global.chrome; const savedDoc = global.document; const savedSummary = NexusExt.UI.showRunSummary;
+      global.document = { addEventListener: () => {}, removeEventListener: () => {}, visibilityState: 'visible' };
+      global.chrome = { runtime: { onMessage: { addListener: (fn) => { listener = fn; }, removeListener: () => {} } } };
+      NexusExt.Storage.sendDownloadCommand = async (command) => (command === 'NDC_QUEUE_START'
+        ? { ok: true, value: { jobId: 'job-taken' } }
+        : { ok: true, value: { status: 'running', index: 0 } });
+      NexusExt.UI.showRunSummary = (summary) => { card = summary; };
+      const names = ['A.7z', 'B.7z', 'C.7z'];
+      const run = ndc.downloadBrowserQueue(names.map((name, i) => vortexMod(i + 1, name, i + 1)), 'all', {});
+      for (let i = 0; i < 50 && !(listener && ndc.backgroundJobId); i += 1) await new Promise((r) => setTimeout(r, 10));
+      const reason = 'canceled_in_browser';
+      names.forEach((itemName, i) => listener({ jobId: 'job-taken', type: 'NXT_NDC_PROGRESS', itemState: 'skipped', itemName, error: reason, index: i + 1, total: 3 }));
+      assert.equal(logged.filter((text) => /^Skipped: .\.7z \(Canceled in the browser\)$/.test(text)).length, 3, 'each file is named with a short reason');
+      assert.equal(logged.filter((text) => text === `${reason} — full advice`).length, 1, 'what to do about it is said once');
+      listener({ jobId: 'job-taken', type: 'NXT_NDC_DONE', outcome: 'partial', skipped: names.map((name) => ({ name, pageUrl: '', reason })) });
+      await run;
+      global.chrome = savedChrome; global.document = savedDoc; NexusExt.UI.showRunSummary = savedSummary;
+      assert.deepEqual([card.sent.length, card.skipped.map(({ name, reason: why }) => [name, why]), card.failed.length],
+        [0, names.map((name) => [name, 'Canceled in the browser']), 0], 'the card counts none of them as failed or downloaded');
+      assert.equal(card.note, `${reason} — full advice`, 'and says what to do, which the log behind it said too');
+      ndc.showBrowserRunSummary({ sent: [], failed: [], alreadyHad: [] }, [{ name: 'D.7z', pageUrl: '', reason: 'mod_unavailable' }], 'all');
+      assert.equal(ndc.lastRunSummary.note, '', 'a mod that is gone needs no such note');
+    }
+
     // Discussion #64: Vortex installs files sent one by one with an installer each. The card of a Vortex run
     // offers the collection itself, which installs them with the choices saved in it: the revision that was
     // sent, never for a Wabbajack list, and not when nothing was sent.

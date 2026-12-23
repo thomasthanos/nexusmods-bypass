@@ -928,6 +928,12 @@
   "errSaveFailedFix": {
     "message": "디스크 공간을 확보하거나 설정에서 다른 다운로드 폴더를 선택한 뒤 다시 다운로드를 시작하세요. 이미 다운로드한 파일은 유지됩니다."
   },
+  "errCanceledInBrowserMsg": {
+    "message": "브라우저에서 다운로드가 취소되었습니다. 직접 취소했거나 다운로드 관리자 같은 다른 확장 프로그램이 취소했습니다."
+  },
+  "errCanceledInBrowserFix": {
+    "message": "다운로드 관리자가 파일을 가져갔다면 그곳에서 확인하세요. 브라우저로 다운로드하려면 Nexus Mods에서 그 확장 프로그램을 끄세요."
+  },
   "alertImportSkippedFiles": {
     "message": "모드 아카이브가 아닌 파일은 건너뛰었습니다."
   },
@@ -1438,6 +1444,9 @@
   "logSkipReasonCloudflare": {
     "message": "이 페이지의 Cloudflare 확인"
   },
+  "logSkipReasonCanceled": {
+    "message": "브라우저에서 취소됨"
+  },
   "logSkippedSummary_other": {
     "message": "다운로드할 수 없는 모드 $1개를 건너뛰었습니다:",
     "placeholders": {
@@ -1498,10 +1507,10 @@
     "message": "대신 GitHub 이슈 열기"
   },
   "rpAuto": {
-    "message": "Send technical error reports automatically"
+    "message": "기술 오류 보고서 자동 전송"
   },
   "rpAutoDesc": {
-    "message": "Off by default. Sends only technical errors, extension and browser versions, action and page type. Repeated errors are grouped; up to ten reports a day. No page content, history or settings. Failed sends retry automatically."
+    "message": "기본값은 꺼짐입니다. 기술 오류, 확장 프로그램과 브라우저 버전, 작업, 페이지 종류만 보냅니다. 반복되는 오류는 묶어서 처리하며 하루 최대 10건입니다. 페이지 내용, 기록, 설정은 보내지 않습니다. 전송에 실패하면 자동으로 다시 시도합니다."
   },
   "rpSent": {
     "message": "보고서를 보냈습니다. 감사합니다! 참조 번호: $1"
@@ -2269,25 +2278,25 @@
     "message": "Vortex가 이미 열려 있었다면 이 테스트로는 앞으로 가져올 수 없습니다. Vortex를 닫고 다시 테스트하세요."
   },
   "autoPromptTitle": {
-    "message": "Help fix errors faster"
+    "message": "오류를 더 빨리 고칠 수 있게 도와주세요"
   },
   "autoPromptBody": {
-    "message": "If the extension fails, it can send a small technical report to the developer's private Discord channel. No page content, download history or settings is sent. Reports stay off unless you enable them; you can turn them off in Help & Bugs."
+    "message": "확장 프로그램에 오류가 생기면 짧은 기술 보고서를 개발자의 비공개 Discord 채널로 보낼 수 있습니다. 페이지 내용, 다운로드 기록, 설정은 보내지 않습니다. 직접 켜기 전까지 보고는 꺼져 있으며, \"도움말 및 버그\"에서 끌 수 있습니다."
   },
   "autoEnable": {
-    "message": "Enable automatic reports"
+    "message": "자동 보고 켜기"
   },
   "autoNoThanks": {
-    "message": "No thanks"
+    "message": "아니요, 괜찮습니다"
   },
   "autoPrivacyLink": {
-    "message": "What is shared?"
+    "message": "무엇이 공유되나요?"
   },
   "autoEnabled": {
-    "message": "Automatic reports are on. Thank you for helping improve the extension."
+    "message": "자동 보고가 켜졌습니다. 확장 프로그램 개선을 도와주셔서 감사합니다."
   },
   "autoEnableFailed": {
-    "message": "Reports could not be enabled. Please try again."
+    "message": "보고를 켤 수 없습니다. 다시 시도하세요."
   },
   "rpAutoDetails": {
     "message": "추가 진단 정보도 자동으로 보내기"
@@ -2299,22 +2308,22 @@
     "message": "보고서 페이지를 열 수 없습니다. 다시 시도해 주세요."
   },
   "errorAddDetails": {
-    "message": "Add details"
+    "message": "세부 정보 추가"
   },
   "setSectionDiagnostics": {
     "message": "개인정보 및 오류 보고"
   },
   "setPrivateDiagnosticsLabel": {
-    "message": "Private diagnostics dashboard"
+    "message": "비공개 진단 대시보드"
   },
   "setPrivateDiagnosticsDesc": {
-    "message": "Separate opt-in, off by default. Requires automatic error reports. Stores sampled technical errors, extension/browser versions, OS and a random installation hash in the developer's private dashboard, with Discord/push alerts. Extra debug lines require the separate extra diagnostics choice. No download-success telemetry. Turning this off deletes unsent dashboard reports."
+    "message": "별도로 동의해야 하며 기본값은 꺼짐입니다. 자동 오류 보고가 켜져 있어야 합니다. 기술 오류 일부, 확장 프로그램과 브라우저 버전, 운영체제, 무작위 설치 해시를 개발자의 비공개 대시보드에 저장하고 Discord와 푸시로 알립니다. 추가 디버그 줄은 별도의 추가 진단 정보 설정이 필요합니다. 성공한 다운로드는 기록하지 않습니다. 끄면 아직 보내지 않은 대시보드 보고서가 삭제됩니다."
   },
   "setShortPrivateDiagnostics": {
-    "message": "Also send the OS and a random installation ID with technical errors."
+    "message": "기술 오류와 함께 운영체제와 무작위 설치 ID도 보냅니다."
   },
   "setShortAutoErrorReports": {
-    "message": "Off until you choose. Send sampled technical errors."
+    "message": "직접 켜기 전까지 꺼져 있습니다. 기술 오류 일부를 보냅니다."
   },
   "rdTitle": {
     "message": "이어받기 가능한 다운로드"
@@ -2404,28 +2413,28 @@
     "message": "이어받기 가능한 다운로드 안내"
   },
   "setJDownloaderEnabledLabel": {
-    "message": "Send browser downloads to JDownloader"
+    "message": "브라우저 다운로드를 JDownloader로 보내기"
   },
   "setJDownloaderEnabledDesc": {
-    "message": "For Browser Download (single mods and collections): instead of saving each file in the browser, which can ask where to save every time, send its link to JDownloader. JDownloader must be running with its External Interface on (Settings > Advanced Settings > RemoteAPI > Extern Interface, port 9666); the first time, JDownloader asks whether to allow this extension. Files are saved where JDownloader saves them, so the browser download folder and .meta files do not apply. The collection summary shows the links sent to JDownloader. Check its list for completed downloads."
+    "message": "\"브라우저 다운로드\"용(개별 모드와 컬렉션): 매번 저장 위치를 물을 수 있는 브라우저에 파일을 저장하는 대신 링크를 JDownloader로 보냅니다. JDownloader가 실행 중이고 External Interface가 켜져 있어야 합니다(Settings > Advanced Settings > RemoteAPI > Extern Interface, 포트 9666). 처음에는 JDownloader가 이 확장 프로그램을 허용할지 묻습니다. 파일은 JDownloader가 저장하는 위치에 저장되므로 브라우저 다운로드 폴더와 .meta 파일은 적용되지 않습니다. 컬렉션 요약에는 JDownloader로 보낸 링크가 표시됩니다. 완료된 다운로드는 JDownloader 목록에서 확인하세요."
   },
   "setJDownloaderAutostartLabel": {
-    "message": "Start JDownloader downloads at once"
+    "message": "JDownloader 다운로드 바로 시작"
   },
   "setJDownloaderAutostartDesc": {
-    "message": "On: links go straight into JDownloader's download list and start. Off: they wait in its LinkGrabber until you confirm them. Only used with Send browser downloads to JDownloader."
+    "message": "켜짐: 링크가 JDownloader 다운로드 목록에 바로 들어가 시작됩니다. 꺼짐: 확인할 때까지 LinkGrabber에서 기다립니다. \"브라우저 다운로드를 JDownloader로 보내기\"를 켠 경우에만 적용됩니다."
   },
   "setShortJDownloaderEnabled": {
-    "message": "Send links to JDownloader instead of the browser's save prompt."
+    "message": "브라우저 저장 창 대신 링크를 JDownloader로 보냅니다."
   },
   "setShortJDownloaderAutostart": {
-    "message": "Start sent files at once instead of waiting in the LinkGrabber."
+    "message": "보낸 파일을 LinkGrabber에서 기다리지 않고 바로 시작합니다."
   },
   "toastSentToJDownloader": {
     "message": "JDownloader로 보냈습니다"
   },
   "errJdownloaderUnreachableMsg": {
-    "message": "The extension could not confirm that JDownloader accepted the link."
+    "message": "JDownloader가 링크를 받았는지 확인할 수 없습니다."
   },
   "errJdownloaderUnreachableFix": {
     "message": "JDownloader가 열려 있고 External Interface가 켜져 있는지 확인하세요. 다시 시도하기 전에 JDownloader의 LinkGrabber를 확인하세요. 링크가 이미 있을 수 있습니다."
@@ -2443,7 +2452,7 @@
     "message": "완료되었습니다. 이제 링크가 JDownloader로 전송됩니다. 이 탭을 닫고 다운로드를 다시 시작하세요."
   },
   "jdAccessDenied": {
-    "message": "허용되지 않았습니다. 허용하거나 \"Send browser downloads to JDownloader\"을(를) 끌 때까지 링크는 JDownloader로 전송되지 않습니다."
+    "message": "허용되지 않았습니다. 허용하거나 \"브라우저 다운로드를 JDownloader로 보내기\"을(를) 끌 때까지 링크는 JDownloader로 전송되지 않습니다."
   },
   "fnAccessTitle": {
     "message": "Nexus 파일을 원래 이름으로 저장"
@@ -2485,6 +2494,6 @@
     "message": "JDownloader로 링크를 보내려면 NexusMods Bypass에 권한이 필요합니다. 아무것도 전송되지 않았습니다."
   },
   "errJdownloaderPermissionFix": {
-    "message": "열린 페이지에서 허용을 선택한 뒤 다시 시도하세요. 또는 설정에서 \"Send browser downloads to JDownloader\"을(를) 끄세요."
+    "message": "열린 페이지에서 허용을 선택한 뒤 다시 시도하세요. 또는 설정에서 \"브라우저 다운로드를 JDownloader로 보내기\"을(를) 끄세요."
   }
 }

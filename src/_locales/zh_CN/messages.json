@@ -971,6 +971,12 @@
   "errSaveFailedFix": {
     "message": "请释放磁盘空间或在设置中选择其他下载文件夹，然后重新开始下载。已下载的文件会保留。"
   },
+  "errCanceledInBrowserMsg": {
+    "message": "下载已在浏览器中取消：由您取消，或由其他扩展（如下载管理器）取消。"
+  },
+  "errCanceledInBrowserFix": {
+    "message": "如果文件被下载管理器接管，请到那里查找。若要用浏览器下载，请针对 Nexus Mods 关闭该扩展。"
+  },
   "alertImportSkippedFiles": {
     "message": "已跳过非模组压缩包的文件。"
   },
@@ -1438,6 +1444,9 @@
   "logSkipReasonCloudflare": {
     "message": "此页面上的 Cloudflare 验证"
   },
+  "logSkipReasonCanceled": {
+    "message": "已在浏览器中取消"
+  },
   "logSkippedSummary_other": {
     "message": "已跳过 $1 个无法下载的模组：",
     "placeholders": {
@@ -1498,10 +1507,10 @@
     "message": "改为打开 GitHub Issue"
   },
   "rpAuto": {
-    "message": "Send technical error reports automatically"
+    "message": "自动发送技术错误报告"
   },
   "rpAutoDesc": {
-    "message": "Off by default. Sends only technical errors, extension and browser versions, action and page type. Repeated errors are grouped; up to ten reports a day. No page content, history or settings. Failed sends retry automatically."
+    "message": "默认关闭。仅发送技术错误、扩展和浏览器版本、操作及页面类型。重复的错误会合并；每天最多十份报告。不包含页面内容、历史记录或设置。发送失败会自动重试。"
   },
   "rpSent": {
     "message": "报告已发送，谢谢！参考编号：$1"
@@ -2269,25 +2278,25 @@
     "message": "如果 Vortex 已经打开，此测试无法将它切换到前台。请关闭 Vortex 后再测试一次。"
   },
   "autoPromptTitle": {
-    "message": "Help fix errors faster"
+    "message": "帮助更快修复错误"
   },
   "autoPromptBody": {
-    "message": "If the extension fails, it can send a small technical report to the developer's private Discord channel. No page content, download history or settings is sent. Reports stay off unless you enable them; you can turn them off in Help & Bugs."
+    "message": "扩展出错时，可以向开发者的私有 Discord 频道发送一份简短的技术报告。不会发送页面内容、下载历史或设置。除非你启用，否则报告一直保持关闭；你可以在“帮助与问题”中关闭报告。"
   },
   "autoEnable": {
-    "message": "Enable automatic reports"
+    "message": "启用自动报告"
   },
   "autoNoThanks": {
-    "message": "No thanks"
+    "message": "不用了，谢谢"
   },
   "autoPrivacyLink": {
-    "message": "What is shared?"
+    "message": "会共享哪些内容？"
   },
   "autoEnabled": {
-    "message": "Automatic reports are on. Thank you for helping improve the extension."
+    "message": "自动报告已开启。感谢你帮助改进此扩展。"
   },
   "autoEnableFailed": {
-    "message": "Reports could not be enabled. Please try again."
+    "message": "无法启用报告，请重试。"
   },
   "rpAutoDetails": {
     "message": "自动附加额外诊断信息"
@@ -2299,22 +2308,22 @@
     "message": "无法打开报告页面。请重试。"
   },
   "errorAddDetails": {
-    "message": "Add details"
+    "message": "添加详细信息"
   },
   "setSectionDiagnostics": {
     "message": "隐私与报告"
   },
   "setPrivateDiagnosticsLabel": {
-    "message": "Private diagnostics dashboard"
+    "message": "私有诊断面板"
   },
   "setPrivateDiagnosticsDesc": {
-    "message": "Separate opt-in, off by default. Requires automatic error reports. Stores sampled technical errors, extension/browser versions, OS and a random installation hash in the developer's private dashboard, with Discord/push alerts. Extra debug lines require the separate extra diagnostics choice. No download-success telemetry. Turning this off deletes unsent dashboard reports."
+    "message": "需单独同意，默认关闭。需要先开启自动错误报告。会将部分技术错误、扩展和浏览器版本、操作系统以及随机的安装哈希保存到开发者的私有面板，并通过 Discord 和推送提醒。额外的调试日志行需要另外开启额外诊断信息选项。不记录成功的下载。关闭后会删除尚未发送的面板报告。"
   },
   "setShortPrivateDiagnostics": {
-    "message": "Also send the OS and a random installation ID with technical errors."
+    "message": "随技术错误一并发送操作系统和随机安装 ID。"
   },
   "setShortAutoErrorReports": {
-    "message": "Off until you choose. Send sampled technical errors."
+    "message": "在你开启之前保持关闭。发送部分技术错误。"
   },
   "rdTitle": {
     "message": "可续传下载"
@@ -2404,28 +2413,28 @@
     "message": "了解可续传下载"
   },
   "setJDownloaderEnabledLabel": {
-    "message": "Send browser downloads to JDownloader"
+    "message": "将浏览器下载发送到 JDownloader"
   },
   "setJDownloaderEnabledDesc": {
-    "message": "For Browser Download (single mods and collections): instead of saving each file in the browser, which can ask where to save every time, send its link to JDownloader. JDownloader must be running with its External Interface on (Settings > Advanced Settings > RemoteAPI > Extern Interface, port 9666); the first time, JDownloader asks whether to allow this extension. Files are saved where JDownloader saves them, so the browser download folder and .meta files do not apply. The collection summary shows the links sent to JDownloader. Check its list for completed downloads."
+    "message": "用于“浏览器下载”（单个模组和合集）：浏览器可能每次都询问保存位置，因此不在浏览器中保存文件，而是把链接发送到 JDownloader。JDownloader 必须正在运行，且其 External Interface 已启用（Settings > Advanced Settings > RemoteAPI > Extern Interface，端口 9666）；首次使用时，JDownloader 会询问是否允许此扩展。文件保存在 JDownloader 的保存位置，因此浏览器下载文件夹和 .meta 文件不适用。合集摘要会显示已发送到 JDownloader 的链接。已完成的下载请在 JDownloader 的列表中查看。"
   },
   "setJDownloaderAutostartLabel": {
-    "message": "Start JDownloader downloads at once"
+    "message": "立即开始 JDownloader 下载"
   },
   "setJDownloaderAutostartDesc": {
-    "message": "On: links go straight into JDownloader's download list and start. Off: they wait in its LinkGrabber until you confirm them. Only used with Send browser downloads to JDownloader."
+    "message": "开启：链接直接进入 JDownloader 的下载列表并开始。关闭：链接在 LinkGrabber 中等待你确认。仅在启用“将浏览器下载发送到 JDownloader”时有效。"
   },
   "setShortJDownloaderEnabled": {
-    "message": "Send links to JDownloader instead of the browser's save prompt."
+    "message": "将链接发送到 JDownloader，而不使用浏览器的保存提示。"
   },
   "setShortJDownloaderAutostart": {
-    "message": "Start sent files at once instead of waiting in the LinkGrabber."
+    "message": "立即开始已发送的文件，无需在 LinkGrabber 中等待。"
   },
   "toastSentToJDownloader": {
     "message": "已发送到 JDownloader"
   },
   "errJdownloaderUnreachableMsg": {
-    "message": "The extension could not confirm that JDownloader accepted the link."
+    "message": "扩展无法确认 JDownloader 是否已接受链接。"
   },
   "errJdownloaderUnreachableFix": {
     "message": "请确认 JDownloader 已打开且其 External Interface 已启用。重试前请查看 JDownloader 的 LinkGrabber：链接可能已经在那里了。"
@@ -2443,7 +2452,7 @@
     "message": "完成。链接现在会发送到 JDownloader。你可以关闭此标签页，然后重新开始下载。"
   },
   "jdAccessDenied": {
-    "message": "未允许。在你允许或关闭“Send browser downloads to JDownloader”之前，链接不会发送到 JDownloader。"
+    "message": "未允许。在你允许或关闭“将浏览器下载发送到 JDownloader”之前，链接不会发送到 JDownloader。"
   },
   "fnAccessTitle": {
     "message": "用 Nexus 文件本来的名字保存"
@@ -2485,6 +2494,6 @@
     "message": "NexusMods Bypass 需要你的许可才能把链接发送到 JDownloader。未发送任何内容。"
   },
   "errJdownloaderPermissionFix": {
-    "message": "在打开的页面中选择“允许”，然后重试。或者在设置中关闭“Send browser downloads to JDownloader”。"
+    "message": "在打开的页面中选择“允许”，然后重试。或者在设置中关闭“将浏览器下载发送到 JDownloader”。"
   }
 }

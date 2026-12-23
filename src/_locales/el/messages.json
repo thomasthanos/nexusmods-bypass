@@ -1014,6 +1014,12 @@
   "errSaveFailedFix": {
     "message": "Ελευθερώστε χώρο στον δίσκο ή επιλέξτε άλλον φάκελο λήψεων στις ρυθμίσεις και ξεκινήστε ξανά τη λήψη. Τα αρχεία που έχουν ήδη κατέβει διατηρούνται."
   },
+  "errCanceledInBrowserMsg": {
+    "message": "Η λήψη ακυρώθηκε στον browser: από εσάς ή από άλλη επέκταση, π.χ. download manager."
+  },
+  "errCanceledInBrowserFix": {
+    "message": "Αν το αρχείο το πήρε download manager, θα το βρείτε εκεί. Για να κατεβαίνει με τον browser, κλείστε εκείνη την επέκταση για το Nexus Mods."
+  },
   "alertImportSkippedFiles": {
     "message": "Παραλείφθηκαν αρχεία που δεν είναι αρχεία mod."
   },
@@ -1513,6 +1519,9 @@
   },
   "logSkipReasonCloudflare": {
     "message": "Έλεγχος Cloudflare σε αυτή τη σελίδα"
+  },
+  "logSkipReasonCanceled": {
+    "message": "Ακυρώθηκε στον browser"
   },
   "logSkippedSummary_one": {
     "message": "Παραλείφθηκε $1 mod που δεν ήταν δυνατό να ληφθεί:",
@@ -2488,28 +2497,28 @@
     "message": "Σχετικά με τις λήψεις με συνέχιση"
   },
   "setJDownloaderEnabledLabel": {
-    "message": "Send browser downloads to JDownloader"
+    "message": "Αποστολή λήψεων περιηγητή στο JDownloader"
   },
   "setJDownloaderEnabledDesc": {
-    "message": "For Browser Download (single mods and collections): instead of saving each file in the browser, which can ask where to save every time, send its link to JDownloader. JDownloader must be running with its External Interface on (Settings > Advanced Settings > RemoteAPI > Extern Interface, port 9666); the first time, JDownloader asks whether to allow this extension. Files are saved where JDownloader saves them, so the browser download folder and .meta files do not apply. The collection summary shows the links sent to JDownloader. Check its list for completed downloads."
+    "message": "Για τη «Λήψη μέσω περιηγητή» (μεμονωμένα mods και συλλογές): αντί να αποθηκεύεται κάθε αρχείο στον περιηγητή, που μπορεί να ρωτάει κάθε φορά πού να το βάλει, στέλνει το link του στο JDownloader. Το JDownloader πρέπει να είναι ανοιχτό, με ενεργό το External Interface (Settings > Advanced Settings > RemoteAPI > Extern Interface, θύρα 9666). Την πρώτη φορά το JDownloader ρωτάει αν επιτρέπεις αυτή την επέκταση. Τα αρχεία αποθηκεύονται εκεί που τα βάζει το JDownloader, οπότε ο φάκελος λήψεων περιηγητή και τα αρχεία .meta δεν ισχύουν. Η σύνοψη της συλλογής δείχνει τα links που στάλθηκαν στο JDownloader. Για τις λήψεις που ολοκληρώθηκαν, κοίτα τη λίστα του."
   },
   "setJDownloaderAutostartLabel": {
-    "message": "Start JDownloader downloads at once"
+    "message": "Άμεση έναρξη λήψεων στο JDownloader"
   },
   "setJDownloaderAutostartDesc": {
-    "message": "On: links go straight into JDownloader's download list and start. Off: they wait in its LinkGrabber until you confirm them. Only used with Send browser downloads to JDownloader."
+    "message": "Ανοιχτό: τα links μπαίνουν κατευθείαν στη λίστα λήψεων του JDownloader και ξεκινούν. Κλειστό: περιμένουν στο LinkGrabber μέχρι να τα επιβεβαιώσεις. Ισχύει μόνο με το «Αποστολή λήψεων περιηγητή στο JDownloader»."
   },
   "setShortJDownloaderEnabled": {
-    "message": "Send links to JDownloader instead of the browser's save prompt."
+    "message": "Στέλνει τα links στο JDownloader, χωρίς το παράθυρο αποθήκευσης του περιηγητή."
   },
   "setShortJDownloaderAutostart": {
-    "message": "Start sent files at once instead of waiting in the LinkGrabber."
+    "message": "Τα αρχεία ξεκινούν αμέσως, χωρίς να περιμένουν στο LinkGrabber."
   },
   "toastSentToJDownloader": {
     "message": "Στάλθηκε στο JDownloader"
   },
   "errJdownloaderUnreachableMsg": {
-    "message": "The extension could not confirm that JDownloader accepted the link."
+    "message": "Η επέκταση δεν μπόρεσε να επιβεβαιώσει ότι το JDownloader δέχτηκε το link."
   },
   "errJdownloaderUnreachableFix": {
     "message": "Βεβαιωθείτε ότι το JDownloader είναι ανοιχτό και ότι το External Interface του είναι ενεργό. Πριν δοκιμάσετε ξανά, κοιτάξτε στο LinkGrabber του JDownloader: ο σύνδεσμος μπορεί να είναι ήδη εκεί."
@@ -2527,7 +2536,7 @@
     "message": "Έγινε. Τα links πηγαίνουν πλέον στο JDownloader. Μπορείτε να κλείσετε αυτή την καρτέλα και να ξεκινήσετε ξανά τη λήψη."
   },
   "jdAccessDenied": {
-    "message": "Δεν επιτράπηκε. Τα links δεν στέλνονται στο JDownloader μέχρι να το επιτρέψετε ή να απενεργοποιήσετε το \"Send browser downloads to JDownloader\"."
+    "message": "Δεν επιτράπηκε. Τα links δεν στέλνονται στο JDownloader μέχρι να το επιτρέψετε ή να απενεργοποιήσετε το \"Αποστολή λήψεων περιηγητή στο JDownloader\"."
   },
   "fnAccessTitle": {
     "message": "Αποθήκευση των αρχείων του Nexus με το δικό τους όνομα"
@@ -2569,6 +2578,6 @@
     "message": "Το NexusMods Bypass χρειάζεται την άδειά σας για να στέλνει links στο JDownloader. Δεν στάλθηκε τίποτα."
   },
   "errJdownloaderPermissionFix": {
-    "message": "Επιλέξτε «Να επιτρέπεται» στη σελίδα που άνοιξε και δοκιμάστε ξανά. Ή απενεργοποιήστε το \"Send browser downloads to JDownloader\" στις Ρυθμίσεις."
+    "message": "Επιλέξτε «Να επιτρέπεται» στη σελίδα που άνοιξε και δοκιμάστε ξανά. Ή απενεργοποιήστε το \"Αποστολή λήψεων περιηγητή στο JDownloader\" στις Ρυθμίσεις."
   }
 }

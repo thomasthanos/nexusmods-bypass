@@ -1311,6 +1311,168 @@ async function completeEventRequiresCompleteRecord() {
   }
 }
 
+// The downloads API once another add-on has removed a download from the list. Firefox's cancel fails for
+// an id it does not have, Chrome's answers success all the same.
+function downloadsWithoutRecord({ firefox, starts = [], unreadable = () => false }) {
+  return {
+    search: (query, callback) => {
+      if (unreadable()) global.chrome.runtime.lastError = { message: 'Download list unavailable' };
+      callback(unreadable() ? undefined : starts.filter(({ id }) => id === query?.id));
+      global.chrome.runtime.lastError = null;
+    },
+    cancel: (id, callback) => {
+      if (firefox) global.chrome.runtime.lastError = { message: `Invalid download id ${id}` };
+      callback();
+      global.chrome.runtime.lastError = null;
+    },
+    download: (options, callback) => {
+      const id = 5000 + starts.length;
+      starts.push({ id, state: 'in_progress', url: options.url });
+      callback(id);
+    },
+    removeFile: (_id, callback) => callback(),
+    resume: (_id, callback) => callback()
+  };
+}
+
+// Diagnostics #27 (Firefox, 4.1.1 and 4.1.7): a download manager's add-on cancels each download the
+// queue starts, removes it from the browser's list and fetches the file itself. Every file then ended as
+// failed ("download-record-missing") once the page had asked again, 7 seconds later; in Chrome as
+// "USER_CANCELED [user]". One the person canceled in Firefox's own list was downloaded again. A download
+// canceled in the browser is not a failure: the file is skipped with that reason, the run goes on at once,
+// and nothing is reported.
+async function downloadTakenByAnotherAddOnIsSkipped() {
+  const saved = { downloads: global.chrome.downloads, sendMessage: global.chrome.tabs.sendMessage };
+  const jobId = 'testjob-taken-over';
+  const messages = [];
+  const items = [81, 82].map((fileId) => ({ fileId, historyId: String(fileId), gameId: '1704', name: `Taken ${fileId}.7z`,
+    pageUrl: `https://www.nexusmods.com/newvegas/mods/${fileId}`, sizeKb: 163, optional: false }));
+  const canceled = { state: 'interrupted', error: 'USER_CANCELED', paused: false, canResume: false,
+    exists: false, bytesReceived: 0, totalBytes: -1, fileSize: -1, filename: '/home/u/dl/Taken 81.7z' };
+  global.chrome.tabs.sendMessage = (_tabId, message, callback) => { messages.push(message); callback?.(); };
+  try {
+    // Firefox's event gives no reason: the transfer has not stopped yet when it is sent.
+    for (const [label, downloadId, firefox, stillListed, reason] of [
+      ['Firefox, record gone', 1301, true, false, null],
+      ['Chrome, record gone', 1303, false, false, 'USER_CANCELED'],
+      ['Firefox, canceled and still in the list', 1305, false, true, null],
+      ['Chrome, canceled and still in the list', 1307, false, true, 'USER_CANCELED']
+    ]) {
+      const starts = stillListed ? [{ ...canceled, id: downloadId }] : [];
+      messages.length = 0;
+      await seedTerminalRegressionJob({ jobId, downloadId, fileId: 81 });
+      const seeded = await readNdcJob(jobId);
+      await storageSetLocal(`nxtk_ndc_items:${jobId}`, items);
+      await storageSetLocal(NDC_JOBS_KEY, { [jobId]: { ...seeded, itemCount: 2, transferAttempts: 1 } });
+      vm.runInContext('ndcItemsCache.clear()', context);
+      await storageSetLocal(NXTK.ERROR_LOG_KEY, []);
+      global.chrome.downloads = downloadsWithoutRecord({ firefox, starts });
+
+      const next = await handleNdcDownloadTerminal(downloadId, 'interrupted', reason);
+      let job = await readNdcJob(jobId);
+      assert.equal(next, jobId, `${label}: the run goes on with the next file at once`);
+      assert.deepEqual({ index: job.index, active: job.activeDownloadId, completed: job.completed, attempts: job.transferAttempts },
+        { index: 1, active: null, completed: 0, attempts: 0 }, `${label}: and is past this one`);
+      assert.deepEqual(job.skipped.map(({ fileId, reason }) => ({ fileId, reason })),
+        [{ fileId: 81, reason: 'canceled_in_browser' }], `${label}: the file is skipped, with the reason`);
+      assert.equal(jobFailureCount(job), 0, `${label}: it did not fail`);
+      assert.deepEqual(await storageGetLocal(STORAGE_HISTORY_KEY, {}), {}, `${label}: and is not in the download history`);
+      assert.deepEqual(messages.filter(({ itemState }) => itemState).map(({ itemState, error }) => ({ itemState, error })),
+        [{ itemState: 'skipped', error: 'canceled_in_browser' }], `${label}: the page is told once`);
+
+      // The next file goes the same way. One note in the error log for the whole run: it tells whoever
+      // reads a report what happened, without a line for each of a collection's hundreds of files.
+      await storageSetLocal(NDC_JOBS_KEY, { [jobId]: { ...job, activeDownloadId: downloadId + 1 } });
+      if (stillListed) starts.push({ ...canceled, id: downloadId + 1 });
+      await handleNdcDownloadTerminal(downloadId + 1, 'interrupted', reason);
+      job = await readNdcJob(jobId);
+      assert.equal(job.index, 2);
+      assert.equal(job.skipped.length, 2);
+      const log = await storageGetLocal(NXTK.ERROR_LOG_KEY, []);
+      assert.deepEqual(log.map(({ code, causeCode }) => ({ code, causeCode })),
+        [{ code: 'queue_item_failed', causeCode: 'canceled_in_browser' }], `${label}: one note for the run`);
+      assert.ok(starts.every(({ id }) => id < 5000), `${label}: no file is downloaded a second time`);
+    }
+  } finally {
+    global.chrome.downloads = saved.downloads;
+    global.chrome.tabs.sendMessage = saved.sendMessage;
+    global.chrome.runtime.lastError = null;
+    await storageSetLocal(NDC_JOBS_KEY, {});
+    await storageSetLocal(NXTK.ERROR_LOG_KEY, []);
+  }
+}
+
+// An add-on that clears finished downloads from the list: the browser has said the file is complete, and
+// by the time the queue looks its record is gone. Each file was counted as failed in Firefox and
+// downloaded a second time in Chrome.
+async function finishedDownloadClearedFromTheListCounts() {
+  const savedDownloads = global.chrome.downloads;
+  const jobId = 'testjob-cleared-complete';
+  const downloadId = 1311;
+  let listUnreadable = true;
+  const starts = [];
+  try {
+    await seedTerminalRegressionJob({ jobId, downloadId, fileId: 83 });
+    global.chrome.downloads = downloadsWithoutRecord({ firefox: true, starts, unreadable: () => listUnreadable });
+    await handleNdcDownloadTerminal(downloadId, 'complete', null);
+    let job = await readNdcJob(jobId);
+    assert.equal(job.activeDownloadId, downloadId, 'a list that cannot be read proves nothing: the file stays the current one');
+    assert.equal(job.completed, 0);
+
+    listUnreadable = false;
+    await handleNdcDownloadTerminal(downloadId, 'complete', null);
+    job = await readNdcJob(jobId);
+    assert.deepEqual({ completed: job.completed, index: job.index, active: job.activeDownloadId, failed: jobFailureCount(job) },
+      { completed: 1, index: 1, active: null, failed: 0 }, 'the file counts as downloaded');
+    assert.deepEqual((await storageGetLocal(STORAGE_HISTORY_KEY, {}))['1704']['col-83'].all, ['83'], 'and is in the download history');
+    assert.equal(await storageGetLocal(NXTK.TOTAL_DOWNLOADS_KEY, 0), 1);
+    assert.equal(starts.length, 0, 'nothing is downloaded again');
+  } finally {
+    global.chrome.downloads = savedDownloads;
+    global.chrome.runtime.lastError = null;
+    await storageSetLocal(NDC_JOBS_KEY, {});
+    await storageSetLocal(STORAGE_HISTORY_KEY, {});
+    await storageSetLocal(NXTK.TOTAL_DOWNLOADS_KEY, 0);
+  }
+}
+
+// No event said how a download ended and the browser no longer lists it. Nothing is left that could run
+// beside a new attempt, so the file is asked for once more; in Firefox it failed at once, because the
+// cancel of an unknown id fails there. An interruption the browser did explain keeps its own reason.
+async function missingDownloadGetsOneMoreAttempt() {
+  const savedDownloads = global.chrome.downloads;
+  const savedDelay = NXTK.retryDelayMs;
+  const jobId = 'testjob-missing-record';
+  NXTK.retryDelayMs = () => 0;
+  try {
+    for (const [error, retries, firstId] of [['download-record-missing', 1, 1321], ['NETWORK_FAILED', 2, 1331]]) {
+      const starts = [];
+      await seedTerminalRegressionJob({ jobId, downloadId: firstId, fileId: 84 });
+      vm.runInContext('ndcItemsCache.clear()', context);
+      global.chrome.downloads = downloadsWithoutRecord({ firefox: true, starts });
+      for (let attempt = 1; attempt <= retries; attempt += 1) {
+        await handleNdcDownloadTerminal(firstId + attempt - 1, 'interrupted', error);
+        const job = await readNdcJob(jobId);
+        assert.deepEqual({ index: job.index, active: job.activeDownloadId, attempts: job.transferAttempts },
+          { index: 0, active: null, attempts: attempt }, `${error}: attempt ${attempt} is followed by another`);
+        assert.equal(context.jobSkipCount(job), 0, `${error}: nobody canceled it`);
+        await storageSetLocal(NDC_JOBS_KEY, { [jobId]: { ...job, activeDownloadId: firstId + attempt } });
+      }
+      await handleNdcDownloadTerminal(firstId + retries, 'interrupted', error);
+      const job = await readNdcJob(jobId);
+      assert.equal(job.index, 1, `${error}: after ${retries} more the run moves on`);
+      assert.match(job.failed[0].code, new RegExp(`^${error}`), `${error}: and the file is listed as failed, by its reason`);
+      assert.equal(starts.length, 0);
+    }
+  } finally {
+    global.chrome.downloads = savedDownloads;
+    NXTK.retryDelayMs = savedDelay;
+    global.chrome.runtime.lastError = null;
+    await storageSetLocal(NDC_JOBS_KEY, {});
+    await storageSetLocal(NXTK.ERROR_LOG_KEY, []);
+  }
+}
+
 // Stop can land while a terminal handler is still reading the item. The final state change is a
 // compare-and-set: once Stop clears ownership, the stale terminal work must have no side effects.
 async function stopWinsAgainstInFlightTerminalWork() {
@@ -1533,6 +1695,9 @@ async function newRegressionCoverage() {
     ['stop retires a stuck resumable download in Chrome', stopRetiresStuckResumableDownloadInChrome],
     ['a download Firefox no longer lists never blocks a restart', forgottenDownloadNeverBlocksARestart],
     ['complete event requires a complete record', completeEventRequiresCompleteRecord],
+    ['a download another add-on takes is skipped, not failed', downloadTakenByAnotherAddOnIsSkipped],
+    ['a finished download cleared from the list counts', finishedDownloadClearedFromTheListCounts],
+    ['a missing download gets one more attempt', missingDownloadGetsOneMoreAttempt],
     ['stop wins against terminal work', stopWinsAgainstInFlightTerminalWork]
   ]) {
     try {

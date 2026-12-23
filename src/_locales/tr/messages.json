@@ -928,6 +928,12 @@
   "errSaveFailedFix": {
     "message": "Diskte yer açın veya ayarlardan başka bir indirme klasörü seçin, ardından indirmeyi yeniden başlatın. Önceden indirilen dosyalar korunur."
   },
+  "errCanceledInBrowserMsg": {
+    "message": "İndirme tarayıcıda iptal edildi: siz ya da indirme yöneticisi gibi başka bir eklenti iptal etti."
+  },
+  "errCanceledInBrowserFix": {
+    "message": "Dosyayı bir indirme yöneticisi aldıysa orada bulursunuz. Tarayıcıyla indirmek için o eklentiyi Nexus Mods için kapatın."
+  },
   "alertImportSkippedFiles": {
     "message": "Mod arşivi olmayan dosyalar atlandı."
   },
@@ -1514,6 +1520,9 @@
   "logSkipReasonCloudflare": {
     "message": "Bu sayfada Cloudflare doğrulaması"
   },
+  "logSkipReasonCanceled": {
+    "message": "Tarayıcıda iptal edildi"
+  },
   "logSkippedSummary_one": {
     "message": "İndirilemeyen $1 mod atlandı:",
     "placeholders": {
@@ -1582,10 +1591,10 @@
     "message": "Bunun yerine GitHub sorunu aç"
   },
   "rpAuto": {
-    "message": "Send technical error reports automatically"
+    "message": "Teknik hata raporlarını otomatik gönder"
   },
   "rpAutoDesc": {
-    "message": "Off by default. Sends only technical errors, extension and browser versions, action and page type. Repeated errors are grouped; up to ten reports a day. No page content, history or settings. Failed sends retry automatically."
+    "message": "Varsayılan olarak kapalı. Yalnızca teknik hataları, eklenti ve tarayıcı sürümlerini, işlemi ve sayfa türünü gönderir. Tekrarlanan hatalar gruplanır; günde en fazla on rapor. Sayfa içeriği, geçmiş veya ayarlar gönderilmez. Başarısız gönderimler otomatik olarak yeniden denenir."
   },
   "rpSent": {
     "message": "Rapor gönderildi. Teşekkürler! Referans: $1"
@@ -2353,25 +2362,25 @@
     "message": "Vortex zaten açıksa bu test onu öne getiremez. Vortex'i kapatıp yeniden test edin."
   },
   "autoPromptTitle": {
-    "message": "Help fix errors faster"
+    "message": "Hataların daha hızlı düzeltilmesine yardım edin"
   },
   "autoPromptBody": {
-    "message": "If the extension fails, it can send a small technical report to the developer's private Discord channel. No page content, download history or settings is sent. Reports stay off unless you enable them; you can turn them off in Help & Bugs."
+    "message": "Eklentide bir hata olursa geliştiricinin özel Discord kanalına kısa bir teknik rapor gönderebilir. Sayfa içeriği, indirme geçmişi veya ayarlar gönderilmez. Siz açmadıkça raporlar kapalı kalır; \"Yardım ve hatalar\" bölümünden kapatabilirsiniz."
   },
   "autoEnable": {
-    "message": "Enable automatic reports"
+    "message": "Otomatik raporları aç"
   },
   "autoNoThanks": {
-    "message": "No thanks"
+    "message": "Hayır, teşekkürler"
   },
   "autoPrivacyLink": {
-    "message": "What is shared?"
+    "message": "Neler paylaşılıyor?"
   },
   "autoEnabled": {
-    "message": "Automatic reports are on. Thank you for helping improve the extension."
+    "message": "Otomatik raporlar açık. Eklentinin gelişmesine yardım ettiğiniz için teşekkürler."
   },
   "autoEnableFailed": {
-    "message": "Reports could not be enabled. Please try again."
+    "message": "Raporlar açılamadı. Lütfen yeniden deneyin."
   },
   "rpAutoDetails": {
     "message": "Ek tanılama bilgilerini otomatik ekle"
@@ -2383,22 +2392,22 @@
     "message": "Rapor sayfası açılamadı. Tekrar deneyin."
   },
   "errorAddDetails": {
-    "message": "Add details"
+    "message": "Ayrıntı ekle"
   },
   "setSectionDiagnostics": {
     "message": "Gizlilik ve raporlar"
   },
   "setPrivateDiagnosticsLabel": {
-    "message": "Private diagnostics dashboard"
+    "message": "Özel tanılama paneli"
   },
   "setPrivateDiagnosticsDesc": {
-    "message": "Separate opt-in, off by default. Requires automatic error reports. Stores sampled technical errors, extension/browser versions, OS and a random installation hash in the developer's private dashboard, with Discord/push alerts. Extra debug lines require the separate extra diagnostics choice. No download-success telemetry. Turning this off deletes unsent dashboard reports."
+    "message": "Ayrı bir onaydır, varsayılan olarak kapalı. Otomatik hata raporlarının açık olmasını gerektirir. Teknik hataların bir bölümünü, eklenti ve tarayıcı sürümlerini, işletim sistemini ve rastgele bir kurulum karmasını geliştiricinin özel panelinde saklar; Discord ve anlık bildirimle uyarır. Ek hata ayıklama satırları için ayrı ek tanılama seçeneği gerekir. Başarılı indirmeler kaydedilmez. Kapatıldığında panele henüz gönderilmemiş raporlar silinir."
   },
   "setShortPrivateDiagnostics": {
-    "message": "Also send the OS and a random installation ID with technical errors."
+    "message": "Teknik hatalarla birlikte işletim sistemini ve rastgele bir kurulum kimliğini de gönder."
   },
   "setShortAutoErrorReports": {
-    "message": "Off until you choose. Send sampled technical errors."
+    "message": "Sen açana kadar kapalı. Teknik hataların bir bölümünü gönderir."
   },
   "rdTitle": {
     "message": "Devam ettirilebilir indirme"
@@ -2488,28 +2497,28 @@
     "message": "Devam ettirilebilir indirmeler hakkında"
   },
   "setJDownloaderEnabledLabel": {
-    "message": "Send browser downloads to JDownloader"
+    "message": "Tarayıcı indirmelerini JDownloader'a gönder"
   },
   "setJDownloaderEnabledDesc": {
-    "message": "For Browser Download (single mods and collections): instead of saving each file in the browser, which can ask where to save every time, send its link to JDownloader. JDownloader must be running with its External Interface on (Settings > Advanced Settings > RemoteAPI > Extern Interface, port 9666); the first time, JDownloader asks whether to allow this extension. Files are saved where JDownloader saves them, so the browser download folder and .meta files do not apply. The collection summary shows the links sent to JDownloader. Check its list for completed downloads."
+    "message": "\"Tarayıcıyla indir\" için (tekil modlar ve koleksiyonlar): her seferinde nereye kaydedileceğini sorabilen tarayıcıya kaydetmek yerine dosyanın bağlantısını JDownloader'a gönderir. JDownloader açık ve External Interface'i etkin olmalıdır (Settings > Advanced Settings > RemoteAPI > Extern Interface, bağlantı noktası 9666); ilk seferde JDownloader bu eklentiye izin verilip verilmeyeceğini sorar. Dosyalar JDownloader'ın kaydettiği yere kaydedilir; bu yüzden tarayıcı indirme klasörü ve .meta dosyaları geçerli olmaz. Koleksiyon özeti JDownloader'a gönderilen bağlantıları gösterir. Tamamlanan indirmeler için onun listesine bak."
   },
   "setJDownloaderAutostartLabel": {
-    "message": "Start JDownloader downloads at once"
+    "message": "JDownloader indirmelerini hemen başlat"
   },
   "setJDownloaderAutostartDesc": {
-    "message": "On: links go straight into JDownloader's download list and start. Off: they wait in its LinkGrabber until you confirm them. Only used with Send browser downloads to JDownloader."
+    "message": "Açık: bağlantılar doğrudan JDownloader'ın indirme listesine girer ve başlar. Kapalı: sen onaylayana kadar LinkGrabber'da bekler. Yalnızca \"Tarayıcı indirmelerini JDownloader'a gönder\" açıkken kullanılır."
   },
   "setShortJDownloaderEnabled": {
-    "message": "Send links to JDownloader instead of the browser's save prompt."
+    "message": "Tarayıcının kaydetme penceresi yerine bağlantıları JDownloader'a gönder."
   },
   "setShortJDownloaderAutostart": {
-    "message": "Start sent files at once instead of waiting in the LinkGrabber."
+    "message": "Gönderilen dosyaları LinkGrabber'da bekletmeden hemen başlat."
   },
   "toastSentToJDownloader": {
     "message": "JDownloader'a gönderildi"
   },
   "errJdownloaderUnreachableMsg": {
-    "message": "The extension could not confirm that JDownloader accepted the link."
+    "message": "Eklenti, JDownloader'ın bağlantıyı kabul ettiğini doğrulayamadı."
   },
   "errJdownloaderUnreachableFix": {
     "message": "JDownloader'ın açık ve External Interface'inin etkin olduğundan emin olun. Yeniden denemeden önce JDownloader'ın LinkGrabber'ına bakın: bağlantı zaten orada olabilir."
@@ -2527,7 +2536,7 @@
     "message": "Tamam. Bağlantılar artık JDownloader'a gidiyor. Bu sekmeyi kapatıp indirmeyi yeniden başlatabilirsiniz."
   },
   "jdAccessDenied": {
-    "message": "İzin verilmedi. İzin verene veya \"Send browser downloads to JDownloader\" seçeneğini kapatana kadar bağlantılar JDownloader'a gönderilmez."
+    "message": "İzin verilmedi. İzin verene veya \"Tarayıcı indirmelerini JDownloader'a gönder\" seçeneğini kapatana kadar bağlantılar JDownloader'a gönderilmez."
   },
   "fnAccessTitle": {
     "message": "Nexus dosyalarını kendi adlarıyla kaydet"
@@ -2569,6 +2578,6 @@
     "message": "NexusMods Bypass'ın bağlantıları JDownloader'a göndermek için izninize ihtiyacı var. Hiçbir şey gönderilmedi."
   },
   "errJdownloaderPermissionFix": {
-    "message": "Açılan sayfada İzin ver'i seçin ve yeniden deneyin. Ya da Ayarlar'da \"Send browser downloads to JDownloader\" seçeneğini kapatın."
+    "message": "Açılan sayfada İzin ver'i seçin ve yeniden deneyin. Ya da Ayarlar'da \"Tarayıcı indirmelerini JDownloader'a gönder\" seçeneğini kapatın."
   }
 }

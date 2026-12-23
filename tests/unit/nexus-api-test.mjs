@@ -397,6 +397,36 @@ const netFail = () => ({ ok: false, status: 0, text: '', error: { code: 'network
     assert.equal(NexusApi.resolveByPolicy('unknown', files, 1), null, 'unknown policy never changes a pinned file');
   }
 
+  // ---- Why Nexus has no download for a file, by the mod's own list (diagnostics #5, #10).
+  {
+    const now = Date.parse('2026-12-23T22:00:00Z');
+    const minutesAgo = (minutes) => now / 1000 - minutes * 60;
+    const files = [
+      { fileId: 10, category: 'MAIN', scannedV2: 'VERIFIED', date: minutesAgo(9000) },
+      { fileId: 20, category: 'REMOVED', scannedV2: 'VERIFIED', date: minutesAgo(8000) },
+      { fileId: 30, category: 'OPTIONAL', scannedV2: 'QUARANTINED', date: minutesAgo(7000) },
+      { fileId: 40, category: 'ARCHIVED', scannedV2: 'NOT_SCANNED', date: minutesAgo(6000) },
+      { fileId: 50, category: 'OLD_VERSION', scannedV2: 'TOO_LARGE', date: minutesAgo(5000) },
+      { fileId: 60, category: 'MAIN', scannedV2: 'NOT_SCANNED', date: minutesAgo(3) },
+      { fileId: 70, category: 'MAIN', scannedV2: 'WAITING_REPORT', date: minutesAgo(2) }
+    ];
+    const standing = (fileId, list = files) => { const { code, listed } = NexusApi.fileStanding(list, fileId, now); return [code, listed]; };
+    assert.deepEqual(standing(10), ['', 'MAIN, VERIFIED'], 'a file Nexus offers: the list gives no reason');
+    assert.deepEqual(standing('20'), ['file_not_found', 'REMOVED, VERIFIED'], 'a removed file stays in the list as removed');
+    assert.deepEqual(standing(30), ['file_flagged', 'OPTIONAL, QUARANTINED']);
+    assert.deepEqual(standing(40), ['', 'ARCHIVED, NOT_SCANNED'], 'an old file that was never scanned is offered all the same');
+    assert.deepEqual(standing(50), ['', 'OLD_VERSION, TOO_LARGE']);
+    assert.deepEqual(standing(60), ['file_flagged', 'MAIN, NOT_SCANNED'], 'a new upload is not offered until its scan is done');
+    assert.deepEqual(standing(70), ['file_flagged', 'MAIN, WAITING_REPORT']);
+    assert.deepEqual(standing(35), ['file_not_found', 'not in the list'], 'gone, or another mod\'s file');
+    assert.deepEqual(standing(71), ['', 'not in the list'], 'a file newer than the whole list may just not be in it yet');
+    for (const list of [[], null]) assert.deepEqual(standing(10, list), ['', ''], 'a hidden or unknown mod has an empty list, which says nothing');
+    assert.deepEqual(standing(''), ['', '']);
+    const h = harness({ responses: [ok({ data: { modFiles: files } })] });
+    assert.deepEqual(standing(20, await h.api.modFiles({ modId: 1, gameId: 2 })), ['file_not_found', 'REMOVED, VERIFIED']);
+    assert.match(h.calls[0].body.query, /category, scannedV2,/, 'both are asked for');
+  }
+
   // ---- Every query is valid against the schema snapshot (tools/schema-watch.mjs checks the live one).
   {
     let graphql = null;

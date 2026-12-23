@@ -1126,6 +1126,81 @@ async function queueWaitsOutAServerOutageWith(status, failedStep = 'page') {
   assert.equal(context.connectionFailureCode({ status: 0, error: 'Failed to fetch' }), 'network_error');
 }
 
+// Diagnostics #7: from 4.1.5 to 4.1.7 one file whose own link gave no answer was taken for a lost connection:
+// the run waited on it for 17 minutes and then stopped. Nexus answers that file's page and the generator each
+// time, so the file fails, with the connection failure as its reason, and the run goes on to the next.
+async function oneSilentLinkDoesNotStopTheRun() {
+  const previousFetch = context.fetch;
+  const savedDelays = { retryDelayMs: NXTK.retryDelayMs, queueItemGapMs: NXTK.queueItemGapMs };
+  const savedAlarms = global.chrome.alarms;
+  const savedDownloads = global.chrome.downloads;
+  const savedSendMessage = global.chrome.tabs.sendMessage;
+  const jobId = 'testjob-silent-link';
+  const items = [91, 92].map((fileId) => ({ fileId, historyId: String(fileId), gameId: '1704', name: `File ${fileId}.7z`,
+    pageUrl: `https://www.nexusmods.com/skyrimspecialedition/mods/${fileId}`, sizeKb: 1 }));
+  const link = (fileId) => `https://www.nexusmods.com/downloads/small-file-${fileId}`;
+  const started = [];
+  const run = async (answerLink) => {
+    started.length = 0;
+    context.fetch = async (url, options = {}) => {
+      const target = String(url);
+      if (/small-file-/.test(target)) return answerLink(target, options);
+      const fileId = target.endsWith('?GenerateDownloadUrl') ? new URLSearchParams(options.body).get('fid') : '';
+      return { ok: true, status: 200, url: target, headers: { get: () => '' },
+        text: async () => (fileId ? JSON.stringify({ url: link(fileId) }) : '<a href="/auth/sign_out">Log out</a>') };
+    };
+    await Promise.all([
+      storageSetLocal(NXTK.ERROR_LOG_KEY, []),
+      storageSetLocal(`nxtk_ndc_items:${jobId}`, items),
+      storageSetLocal(NDC_JOBS_KEY, { [jobId]: {
+        id: jobId, tabId: 7, gameId: '1704', collectionId: 'silent', type: 'all', itemCount: 2, index: 0, completed: 0,
+        failed: [], skipped: [], status: 'running', activeDownloadId: null, createdAt: Date.now(), updatedAt: Date.now()
+      } })
+    ]);
+    await advanceNdcJob(jobId);
+    return readNdcJob(jobId);
+  };
+  const refused = () => { throw new TypeError('Failed to fetch'); };
+  const timedOut = () => { throw Object.assign(new Error('timed out'), { name: 'TimeoutError' }); };
+  const savedRequest = context.fetchNdcResponse;
+  try {
+    Object.assign(NXTK, { retryDelayMs: () => 0, queueItemGapMs: () => 0 });
+    global.chrome.alarms = { create: noop, clear: noop };
+    global.chrome.tabs.sendMessage = (_tabId, _message, callback) => callback?.();
+    global.chrome.downloads = { ...savedDownloads, search: (_query, callback) => callback([]),
+      download: (request, callback) => { started.push(request.url); callback(9100 + started.length); } };
+
+    // The link's server never answers, with cookies: no way to it is left.
+    const served = { ok: true, status: 200, headers: { get: (name) => (/content-type/i.test(name) ? 'application/zip' : '') }, body: { cancel: async () => {} }, text: async () => '' };
+    context.fetchNdcResponse = async (url, options, timeoutMs, extra) => (String(url) === link(91)
+      ? { ok: false, status: 0, text: '', url: String(url), error: 'timed out', elapsedMs: 30000 }
+      : savedRequest(url, options, timeoutMs, extra));
+    const passed = await run((url) => ({ ...served, url }));
+    assert.equal(passed.status, 'running', 'the run goes on');
+    assert.deepEqual([passed.index, passed.failed.map(({ fileId, code }) => [fileId, code])], [1, [[91, 'timeout']]], 'past the one file, which keeps its reason');
+    assert.deepEqual([Number(passed.networkStrikes || 0), Number(passed.waitingUntil || 0)], [0, 0], 'nothing is waited out');
+    assert.deepEqual(started, [link(92)], 'and the next file is downloaded');
+    const noted = (await storageGetLocal(NXTK.ERROR_LOG_KEY, [])).filter((line) => line.code === 'queue_item_failed');
+    assert.equal(noted.length, 1);
+    assert.match(noted[0].technicalMessage, /^timeout \| .*generator link: timed out after 30000ms/);
+    context.fetchNdcResponse = savedRequest;
+
+    // Refused at once with cookies, silent without: the browser's own download is given the link.
+    const handed = await run((_url, options) => (options.credentials === 'include' ? refused() : timedOut()));
+    assert.deepEqual([handed.index, handed.failed.length, Number.isInteger(handed.activeDownloadId)], [0, 0, true]);
+    assert.deepEqual(started, [link(91)], 'the first file goes to the browser');
+  } finally {
+    context.fetchNdcResponse = savedRequest;
+    context.fetch = previousFetch;
+    Object.assign(NXTK, savedDelays);
+    global.chrome.alarms = savedAlarms;
+    global.chrome.downloads = savedDownloads;
+    global.chrome.tabs.sendMessage = savedSendMessage;
+    await storageSetLocal(NDC_JOBS_KEY, {});
+    await storageSetLocal(NXTK.ERROR_LOG_KEY, []);
+  }
+}
+
 // A full disk fails every file after the first one too, each after asking Nexus for a link, so the
 // run stops on that file with one error that says what to do, and starting again picks it up.
 async function fullDiskStopsTheRun() {
@@ -1538,6 +1613,7 @@ Promise.resolve()
   .then(historyImportMergesWithRunningQueue)
   .then(rateLimitFromATabKeepsTheLongerWait)
   .then(queueWaitsOutAServerOutage)
+  .then(oneSilentLinkDoesNotStopTheRun)
   .then(reconcileSurvivesAFailingJob)
   .then(historyLimitIsNotACrash)
   .then(expiredApiAnswersAreSwept)

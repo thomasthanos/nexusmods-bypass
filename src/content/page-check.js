@@ -36,17 +36,21 @@ window.NexusExt = window.NexusExt || {};
     deps = { ...deps, ...(next || {}) };
   }
 
+  function fileIdOf(loc = location) {
+    try {
+      return new URLSearchParams(loc.search || '').get('file_id') || '';
+    } catch (_) {
+      return '';
+    }
+  }
+
   function pageTypeOf(doc, loc, isCollectionRoute) {
     const path = String(loc?.pathname || '');
     if (typeof isCollectionRoute === 'function' && isCollectionRoute(path)) return 'collection';
     if (!/^\/[^/]+\/mods\/\d+(?:\/|$)/i.test(path)) return '';
     const notice = doc.querySelector?.('h3[id^="Notice"][id$="-title"]');
     if (notice && !doc.getElementById?.('section')) return 'mod-notice';
-    let fileId = '';
-    try {
-      fileId = new URLSearchParams(loc.search || '').get('file_id') || '';
-    } catch (_) { }
-    return /^\d+$/.test(fileId) ? 'mod-file' : 'mod';
+    return /^\d+$/.test(fileIdOf(loc)) ? 'mod-file' : 'mod';
   }
 
   function isChallengeDocument(doc) {
@@ -94,10 +98,7 @@ window.NexusExt = window.NexusExt || {};
   }
 
   function downloadControlCheck(doc, loc, nnw) {
-    let fileId = '';
-    try {
-      fileId = new URLSearchParams(loc.search || '').get('file_id') || '';
-    } catch (_) { }
+    const fileId = fileIdOf(loc);
     const roots = typeof nnw?.getSearchRoots === 'function' ? nnw.getSearchRoots(doc) : [doc];
     const selectors = [`mod-file-download[file-id="${fileId}"]`, ...DOWNLOAD_CONTROL_SELECTORS];
     for (const root of roots) {
@@ -174,11 +175,12 @@ window.NexusExt = window.NexusExt || {};
 
   const failuresOf = (result) => (result?.checks || []).filter((entry) => !entry.ok);
 
-  // Nexus can have a complete, quiet document containing its header/modals before the mod renders.
+  // Nexus can have a complete, quiet document containing its header/modals before the mod renders, on the
+  // mod's page and on a file's (which then has no download card either; diagnostics #10, Firefox, 4.1.7).
   // This is only evidence to wait once more, never evidence that a persistently missing page is OK.
   function hasOnlyModShell(result, doc = document) {
-    const failed = failuresOf(result);
-    return result?.page === 'mod' && failed.length === 1 && failed[0].id === 'mod-section'
+    const failed = failuresOf(result).map((entry) => entry.id);
+    return failed.includes('mod-section') && failed.every((id) => id === 'mod-section' || id === 'download-control')
       && /nexus/i.test(String(doc.title || ''))
       && !doc.querySelector?.('main, h1')
       && !!doc.querySelector?.('quick-search, create-draft-mod-modal, upload-modal-button');
@@ -314,6 +316,18 @@ window.NexusExt = window.NexusExt || {};
   // kind of title. Never the text, the title or an id. "missing: page content region" alone could not
   // tell a new Nexus layout from an error page or a page that had not finished rendering.
   const MAX_SHAPE_NODES = 5000;
+  const MAX_SHAPE_COMPONENTS = 5;
+  // Every page has these, from Nexus's header. They took the three places a report had for the page's own
+  // elements, so diagnostics #10 never said what a page without its download card had instead.
+  const HEADER_COMPONENTS = new Set(['quick-search', 'mobile-quick-search', 'create-draft-mod-modal', 'upload-modal-button', 'free-trial-banner']);
+  // A page with the header and nothing of the mod says which of these it mentions: the word from this list,
+  // never the text around it. It tells one of Nexus's own messages from a page that was cut short.
+  const BARE_PAGE_WORDS = Object.freeze([
+    ['adult', /\badult\b/i], ['hidden', /\bhidden\b/i], ['removed', /\b(?:removed|deleted|taken down)\b/i],
+    ['not found', /not (?:be )?found|does(?: not|n['’]t) exist|no longer (?:exists|available)/i],
+    ['review', /under (?:\w+ )?review|awaiting (?:approval|moderation)/i], ['sign in', /(?:logged|signed) in to|(?:log|sign) in to (?:view|see|download|continue)/i],
+    ['permission', /permission|not allowed|access denied/i], ['error', /\berror\b|went wrong|try again/i]
+  ]);
   const howMany = (count) => (count === 0 ? 'none' : count === 1 ? 'one' : 'several');
   function pageShape(doc = (typeof document !== 'undefined' ? document : null)) {
     if (!doc?.querySelectorAll) return '';
@@ -321,11 +335,14 @@ window.NexusExt = window.NexusExt || {};
       const scripts = Array.from(doc.querySelectorAll('script[src]') || [], (script) => String(script.src || script.getAttribute?.('src') || ''));
       const app = doc.getElementById?.('__next') || scripts.some((src) => src.includes('/_next/')) ? 'next app'
         : doc.getElementById?.('section') ? 'legacy page' : 'unknown app';
-      const components = new Set();
+      // The download parts come first: they are what the extension looks for.
+      const components = new Set(DOWNLOAD_COMPONENTS.split(', ').filter((tag) => doc.querySelector?.(tag)));
+      let header = false;
       const nodes = doc.body?.getElementsByTagName?.('*') || [];
-      for (let i = 0; i < nodes.length && i < MAX_SHAPE_NODES && components.size < 3; i += 1) {
+      for (let i = 0; i < nodes.length && i < MAX_SHAPE_NODES && components.size < MAX_SHAPE_COMPONENTS; i += 1) {
         const tag = String(nodes[i]?.tagName || '').toLowerCase();
-        if (tag.includes('-') && !tag.startsWith('nxtk-') && /^[a-z][a-z0-9-]{1,40}$/.test(tag)) components.add(tag);
+        if (HEADER_COMPONENTS.has(tag)) header = true;
+        else if (tag.includes('-') && !tag.startsWith('nxtk-') && /^[a-z][a-z0-9-]{1,40}$/.test(tag)) components.add(tag);
       }
       const testIds = new Set();
       for (const node of Array.from(doc.querySelectorAll('[data-e2e-id]') || []).slice(0, 200)) {
@@ -336,14 +353,20 @@ window.NexusExt = window.NexusExt || {};
       }
       const text = String(doc.body?.innerText || doc.body?.textContent || '').trim();
       const title = String(doc.title || '');
+      const [mains, headings, footers] = ['main', 'h1', 'footer'].map((selector) => doc.querySelectorAll(selector).length);
       const parts = [
         app,
-        `main ${howMany(doc.querySelectorAll('main').length)}`,
-        `h1 ${howMany(doc.querySelectorAll('h1').length)}`,
-        `components ${components.size ? [...components].join(', ') : 'none'}`,
+        `main ${howMany(mains)}`,
+        `h1 ${howMany(headings)}`,
+        `footer ${howMany(footers)}`,
+        `components ${components.size ? [...components].join(', ') : header ? 'header only' : 'none'}`,
         `e2e ${testIds.size ? [...testIds].join(', ') : 'none'}`,
         `text ${!text ? 'none' : text.length < 200 ? 'little' : 'some'}`
       ];
+      if (!mains && !headings && !doc.getElementById?.('section')) {
+        const words = BARE_PAGE_WORDS.filter(([, pattern]) => pattern.test(text.slice(0, 20000))).map(([word]) => word);
+        parts.push(`mentions ${words.length ? words.join(', ') : 'none'}`);
+      }
       if (/application error|client-side exception|internal server error|something went wrong/i.test(text.slice(0, 2000))) parts.push('next error text');
       parts.push(`title ${!title ? 'none' : /not\s*found|\b404\b/i.test(title) ? 'not found' : /error/i.test(title) ? 'error' : /nexus/i.test(title) ? 'nexus' : 'other'}`);
       return `shape: ${parts.join('; ')}`;
@@ -352,12 +375,14 @@ window.NexusExt = window.NexusExt || {};
     }
   }
 
-  // A file page whose file is gone: offer the mod's Files tab instead of a silent banner.
+  // A file page whose file is gone, or held by its virus scan (code file_flagged): offer the mod's Files
+  // tab instead of a silent banner.
   let fileMissingShown = false;
-  function notifyFileMissing(doc) {
+  function notifyFileMissing(doc, code = '') {
     if (fileMissingShown) return;
     fileMissingShown = true;
     const t = (key, fallback) => globalThis.NXTK?.t?.(key, null, fallback) || fallback;
+    const held = code === 'file_flagged' && window.NexusExt.Errors?.toLogMessage?.({ code });
     let filesUrl = '';
     try {
       const url = new URL(doc?.location?.href || location.href);
@@ -368,13 +393,15 @@ window.NexusExt = window.NexusExt || {};
     window.NexusExt.UI?.showNotice?.({
       id: 'nxtk-file-missing',
       title: t('noticeFileMissingTitle', 'This file is not available'),
-      detail: t('noticeFileMissingDetail', 'Nexus says the file does not exist: it was removed or hidden, or the link is wrong. Pick another file on the mod\'s Files tab.'),
+      detail: held || t('noticeFileMissingDetail', 'Nexus says the file does not exist: it was removed or hidden, or the link is wrong. Pick another file on the mod\'s Files tab.'),
       ms: 15000,
       actions: filesUrl ? [{ label: t('btnOpenModFiles', 'Open the Files tab'), href: filesUrl }] : []
     });
   }
 
-  function reportFailures(result, build, doc = (typeof document !== 'undefined' ? document : null), { status = answeredStatus() } = {}) {
+  // standing: what the mod's own list says of the file whose download control is missing (nnw.js fileStanding).
+  function reportFailures(result, build, doc = (typeof document !== 'undefined' ? document : null),
+    { status = answeredStatus(), standing = null } = {}) {
     const failed = failuresOf(result);
     if (!failed.length) return;
     let variant = pageVariant(doc);
@@ -382,9 +409,13 @@ window.NexusExt = window.NexusExt || {};
     // moderation, an archived or unavailable file): Nexus says why, and nothing has changed.
     if (!variant && failed.every((entry) => entry.id === 'download-control')
       && doc?.querySelector?.('[id^="Notice"][id$="-title"]')) variant = 'site notice';
-    if (variant === 'file not found') {
-      window.NexusExt.NNW?.Logger?.info?.('This file page says the file does not exist (removed, hidden or a wrong link); nothing to download here.');
-      notifyFileMissing(doc);
+    // The page does not say why it has no download, and the list does.
+    const gone = !variant && failed.every((entry) => entry.id === 'download-control') ? standing?.code || '' : '';
+    if (variant === 'file not found' || gone) {
+      window.NexusExt.NNW?.Logger?.info?.(gone
+        ? `Nexus has no download for this file (its list says ${standing.listed}); nothing to download here.`
+        : 'This file page says the file does not exist (removed, hidden or a wrong link); nothing to download here.');
+      notifyFileMissing(doc, gone);
       return;
     }
     // An error answer (a rate limit, a refusal, an outage) is not the page, so its parts are not missing.
@@ -394,8 +425,9 @@ window.NexusExt = window.NexusExt || {};
       return;
     }
     const signature = `${result.page}:${failed.map((entry) => entry.id).join(',')}`;
-    const missing = failed.map((entry) => `${entry.label} (${entry.detail})`).join('; ');
-    // The selector list goes to the report; the log line says what it means.
+    // What was looked for is in the report's own page-check section (describe); an automatic report has
+    // room for 300 characters, and the selectors, always the same, pushed the page's structure out.
+    const missing = failed.map((entry) => entry.label).join('; ');
     window.NexusExt.NNW?.Logger?.warn?.(`Could not find ${failed.map((entry) => entry.label).join(', ')} on the ${result.label}. Nexus may have changed this page; its own buttons still work.`);
     if (alreadyReported(signature)) return;
     notifyDegraded(result, failed);
@@ -403,7 +435,8 @@ window.NexusExt = window.NexusExt || {};
     globalThis.NXTK?.recordError?.({
       code: 'nexus_page_changed',
       context: `Nexus page check (${result.page})`,
-      technicalMessage: [`missing: ${missing}`, shape, `Nexus build: ${build?.id || 'not detected'}`].filter(Boolean).join(' | ')
+      technicalMessage: [`missing: ${missing}`, standing?.listed ? `Nexus lists it as ${standing.listed}` : '', shape,
+        `Nexus build: ${build?.id || 'not detected'}`].filter(Boolean).join(' | ')
     });
   }
 
@@ -433,8 +466,11 @@ window.NexusExt = window.NexusExt || {};
       }
       buildRecord = await rememberBuild(detectBuild());
       if (stale()) return;
-      lastResult = result ? { ...result, at: Date.now() } : null;
-      if (result) reportFailures(result, buildRecord);
+      const standing = failuresOf(result).some((entry) => entry.id === 'download-control')
+        ? await window.NexusExt.NNW?.fileStanding?.({ fileId: fileIdOf() }) : null;
+      if (stale()) return;
+      lastResult = result ? { ...result, at: Date.now(), listed: standing?.listed || '' } : null;
+      if (result) reportFailures(result, buildRecord, undefined, { standing });
     })().catch(() => undefined);
   }
 
@@ -461,6 +497,7 @@ window.NexusExt = window.NexusExt || {};
       for (const entry of result.checks || []) {
         lines.push(`${entry.ok ? 'ok  ' : 'FAIL'} ${entry.label}${entry.detail ? ` — ${entry.detail}` : ''}`);
       }
+      if (result.listed) lines.push(`Nexus lists this file as: ${result.listed}`);
     } else {
       lines.push('Page:   not one the extension checks');
     }

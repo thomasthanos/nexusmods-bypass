@@ -1100,6 +1100,12 @@
   "errSaveFailedFix": {
     "message": "Освободите место на диске или выберите другую папку загрузок в настройках, затем запустите загрузку снова. Уже загруженные файлы сохраняются."
   },
+  "errCanceledInBrowserMsg": {
+    "message": "Загрузка отменена в браузере: вами или другим расширением, например менеджером загрузок."
+  },
+  "errCanceledInBrowserFix": {
+    "message": "Если файл забрал менеджер загрузок, ищите его там. Чтобы скачивать через браузер, отключите это расширение для Nexus Mods."
+  },
   "alertImportSkippedFiles": {
     "message": "Файлы, не являющиеся архивами модов, пропущены."
   },
@@ -1666,6 +1672,9 @@
   "logSkipReasonCloudflare": {
     "message": "Проверка Cloudflare на этой странице"
   },
+  "logSkipReasonCanceled": {
+    "message": "Отменено в браузере"
+  },
   "logSkippedSummary_one": {
     "message": "Пропущен $1 мод, который не удалось скачать:",
     "placeholders": {
@@ -1750,10 +1759,10 @@
     "message": "Открыть issue на GitHub"
   },
   "rpAuto": {
-    "message": "Send technical error reports automatically"
+    "message": "Автоматически отправлять технические отчёты об ошибках"
   },
   "rpAutoDesc": {
-    "message": "Off by default. Sends only technical errors, extension and browser versions, action and page type. Repeated errors are grouped; up to ten reports a day. No page content, history or settings. Failed sends retry automatically."
+    "message": "По умолчанию выключено. Отправляются только технические ошибки, версии расширения и браузера, действие и тип страницы. Повторяющиеся ошибки группируются; не более десяти отчётов в день. Без содержимого страниц, истории и настроек. Неудачная отправка повторяется автоматически."
   },
   "rpSent": {
     "message": "Отчёт отправлен. Спасибо! Номер: $1"
@@ -2521,25 +2530,25 @@
     "message": "Если Vortex уже был открыт, этот тест не может вывести его на передний план. Закройте Vortex и проверьте ещё раз."
   },
   "autoPromptTitle": {
-    "message": "Help fix errors faster"
+    "message": "Помогите быстрее исправлять ошибки"
   },
   "autoPromptBody": {
-    "message": "If the extension fails, it can send a small technical report to the developer's private Discord channel. No page content, download history or settings is sent. Reports stay off unless you enable them; you can turn them off in Help & Bugs."
+    "message": "Если в расширении произойдёт ошибка, оно может отправить короткий технический отчёт в закрытый Discord-канал разработчика. Содержимое страниц, история загрузок и настройки не отправляются. Отчёты выключены, пока вы их не включите; выключить их можно в разделе «Помощь и ошибки»."
   },
   "autoEnable": {
-    "message": "Enable automatic reports"
+    "message": "Включить автоматические отчёты"
   },
   "autoNoThanks": {
-    "message": "No thanks"
+    "message": "Нет, спасибо"
   },
   "autoPrivacyLink": {
-    "message": "What is shared?"
+    "message": "Что передаётся?"
   },
   "autoEnabled": {
-    "message": "Automatic reports are on. Thank you for helping improve the extension."
+    "message": "Автоматические отчёты включены. Спасибо, что помогаете улучшать расширение."
   },
   "autoEnableFailed": {
-    "message": "Reports could not be enabled. Please try again."
+    "message": "Не удалось включить отчёты. Попробуйте ещё раз."
   },
   "rpAutoDetails": {
     "message": "Автоматически добавлять расширенную диагностику"
@@ -2551,22 +2560,22 @@
     "message": "Не удалось открыть страницу отчёта. Попробуйте ещё раз."
   },
   "errorAddDetails": {
-    "message": "Add details"
+    "message": "Добавить подробности"
   },
   "setSectionDiagnostics": {
     "message": "Конфиденциальность и отчёты"
   },
   "setPrivateDiagnosticsLabel": {
-    "message": "Private diagnostics dashboard"
+    "message": "Закрытая панель диагностики"
   },
   "setPrivateDiagnosticsDesc": {
-    "message": "Separate opt-in, off by default. Requires automatic error reports. Stores sampled technical errors, extension/browser versions, OS and a random installation hash in the developer's private dashboard, with Discord/push alerts. Extra debug lines require the separate extra diagnostics choice. No download-success telemetry. Turning this off deletes unsent dashboard reports."
+    "message": "Отдельное согласие, по умолчанию выключено. Требует автоматических отчётов об ошибках. Сохраняет выборку технических ошибок, версии расширения и браузера, операционную систему и случайный хеш установки в закрытой панели разработчика, с уведомлениями в Discord и push. Для дополнительных строк отладки нужна отдельная настройка расширенной диагностики. Успешные загрузки не записываются. При выключении ещё не отправленные отчёты для панели удаляются."
   },
   "setShortPrivateDiagnostics": {
-    "message": "Also send the OS and a random installation ID with technical errors."
+    "message": "Отправлять с техническими ошибками также ОС и случайный ID установки."
   },
   "setShortAutoErrorReports": {
-    "message": "Off until you choose. Send sampled technical errors."
+    "message": "Выключено, пока не включишь. Отправляет выборку технических ошибок."
   },
   "rdTitle": {
     "message": "Возобновляемая загрузка"
@@ -2656,28 +2665,28 @@
     "message": "О возобновляемых загрузках"
   },
   "setJDownloaderEnabledLabel": {
-    "message": "Send browser downloads to JDownloader"
+    "message": "Отправлять загрузки браузера в JDownloader"
   },
   "setJDownloaderEnabledDesc": {
-    "message": "For Browser Download (single mods and collections): instead of saving each file in the browser, which can ask where to save every time, send its link to JDownloader. JDownloader must be running with its External Interface on (Settings > Advanced Settings > RemoteAPI > Extern Interface, port 9666); the first time, JDownloader asks whether to allow this extension. Files are saved where JDownloader saves them, so the browser download folder and .meta files do not apply. The collection summary shows the links sent to JDownloader. Check its list for completed downloads."
+    "message": "Для «Загрузка через браузер» (отдельные моды и коллекции): вместо сохранения каждого файла в браузере, который может каждый раз спрашивать, куда сохранить, отправляет его ссылку в JDownloader. JDownloader должен быть запущен, а его External Interface включён (Settings > Advanced Settings > RemoteAPI > Extern Interface, порт 9666); в первый раз JDownloader спросит, разрешить ли это расширение. Файлы сохраняются туда, куда их сохраняет JDownloader, поэтому папка загрузок браузера и файлы .meta не действуют. В сводке коллекции показаны ссылки, отправленные в JDownloader. Завершённые загрузки смотри в его списке."
   },
   "setJDownloaderAutostartLabel": {
-    "message": "Start JDownloader downloads at once"
+    "message": "Сразу запускать загрузки в JDownloader"
   },
   "setJDownloaderAutostartDesc": {
-    "message": "On: links go straight into JDownloader's download list and start. Off: they wait in its LinkGrabber until you confirm them. Only used with Send browser downloads to JDownloader."
+    "message": "Включено: ссылки сразу попадают в список загрузок JDownloader и запускаются. Выключено: ждут в LinkGrabber, пока ты их не подтвердишь. Действует только с настройкой «Отправлять загрузки браузера в JDownloader»."
   },
   "setShortJDownloaderEnabled": {
-    "message": "Send links to JDownloader instead of the browser's save prompt."
+    "message": "Отправлять ссылки в JDownloader вместо окна сохранения браузера."
   },
   "setShortJDownloaderAutostart": {
-    "message": "Start sent files at once instead of waiting in the LinkGrabber."
+    "message": "Запускать отправленные файлы сразу, без ожидания в LinkGrabber."
   },
   "toastSentToJDownloader": {
     "message": "Отправлено в JDownloader"
   },
   "errJdownloaderUnreachableMsg": {
-    "message": "The extension could not confirm that JDownloader accepted the link."
+    "message": "Расширение не смогло подтвердить, что JDownloader принял ссылку."
   },
   "errJdownloaderUnreachableFix": {
     "message": "Убедитесь, что JDownloader запущен и его External Interface включён. Прежде чем пробовать снова, загляните в LinkGrabber JDownloader: ссылка, возможно, уже там."
@@ -2695,7 +2704,7 @@
     "message": "Готово. Теперь ссылки отправляются в JDownloader. Можно закрыть эту вкладку и снова начать загрузку."
   },
   "jdAccessDenied": {
-    "message": "Не разрешено. Ссылки не отправляются в JDownloader, пока вы не разрешите это или не отключите «Send browser downloads to JDownloader»."
+    "message": "Не разрешено. Ссылки не отправляются в JDownloader, пока вы не разрешите это или не отключите «Отправлять загрузки браузера в JDownloader»."
   },
   "fnAccessTitle": {
     "message": "Сохранять файлы Nexus под их собственными именами"
@@ -2737,6 +2746,6 @@
     "message": "NexusMods Bypass нужно ваше разрешение, чтобы отправлять ссылки в JDownloader. Ничего не отправлено."
   },
   "errJdownloaderPermissionFix": {
-    "message": "Выберите «Разрешить» на открывшейся странице и повторите попытку. Или отключите «Send browser downloads to JDownloader» в настройках."
+    "message": "Выберите «Разрешить» на открывшейся странице и повторите попытку. Или отключите «Отправлять загрузки браузера в JDownloader» в настройках."
   }
 }

@@ -436,6 +436,16 @@ async function runSummaryTests() {
       card().querySelector('.nxtk-modal-close').click();
       await tick();
 
+      // Diagnostics #27: a run whose downloads were canceled in the browser says what to do, in words.
+      const note = f.w.NexusExt.Errors.toLogMessage({ code: 'canceled_in_browser' });
+      assert.equal(note, `${say('errCanceledInBrowserMsg')} ${say('errCanceledInBrowserFix')}`);
+      f.w.NexusExt.UI.showRunSummary({ method: 'browser', sent: [], failed: [], note, skipped: [{ name: 'A.7z', pageUrl: '', reason: say('logSkipReasonCanceled') }] });
+      await tick();
+      assert.equal(card().querySelector('.nxtk-summary-body').firstElementChild.textContent, note, `${locale}: ahead of the list of files`);
+      assert.match(card().querySelector('.nxtk-summary-skipped li').textContent, new RegExp(`^A\\.7z ${say('logSkipReasonCanceled')}$`));
+      card().querySelector('.nxtk-modal-close').click();
+      await tick();
+
       let added = 0;
       f.w.NexusExt.UI.showRunSummary({ method: 'vortex', sent: [{ name: 'A.7z', pageUrl: '' }], skipped: [], failed: [] }, { onAddCollection: () => { added += 1; } });
       await tick();

@@ -196,6 +196,13 @@ window.NexusExt = window.NexusExt || {};
       userMessage: 'The browser could not save the file: the disk may be full, or the download folder cannot be written to.',
       recovery: 'Free up disk space or pick another download folder in settings, then start the download again. Files already downloaded are kept.',
       retryable: false
+    },
+    // Why the queue skips a file whose download was canceled in the browser (diagnostics #27). A download
+    // manager's extension does that to every download, and fetches the file itself.
+    canceled_in_browser: {
+      userMessage: 'The download was canceled in the browser, by you or by another extension such as a download manager.',
+      recovery: 'If a download manager took the file, look for it there. To download with the browser instead, turn that extension off for Nexus Mods.',
+      retryable: true
     }
   };
 

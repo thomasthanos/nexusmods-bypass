@@ -733,11 +733,11 @@
     });
   }
 
-  // End-of-run card: sent / skipped (with reasons) / failed, the account the links were for, and
-  // Retry failed, Copy list, Open failed pages.
+  // End-of-run card: sent / skipped (with reasons) / failed, the account the links were for, a note about
+  // the whole run (summary.note), and Retry failed, Copy list, Open failed pages.
   const MAX_PAGES_OPENED = 10;
   function showRunSummary(summary, { onRetryFailed = null, onAddCollection = null } = {}) {
-    const { method = 'vortex', sent = [], skipped = [], failed = [], offNexus = [], account = '' } = summary || {};
+    const { method = 'vortex', sent = [], skipped = [], failed = [], offNexus = [], account = '', note: runNote = '' } = summary || {};
     const downloaded = method === 'browser';
     const item = (entry, note) => {
       const name = escapeHtml(entry.name);
@@ -786,6 +786,7 @@
           <button class="nxtk-modal-close" data-close aria-label="${L('ariaClose', 'Close')}">&times;</button>
         </div>
         <div class="nxtk-summary-body">
+          ${runNote ? `<div class="nxtk-summary-next"><span>${escapeHtml(runNote)}</span></div>` : ''}
           ${section('nxtk-summary-failed', NXTK.t('summaryFailed', null, 'Failed'), failed, (e) => e.code)}
           ${section('nxtk-summary-skipped', NXTK.t('summarySkipped', null, 'Skipped'), skipped, (e) => e.reason)}
           ${offNexusSection}

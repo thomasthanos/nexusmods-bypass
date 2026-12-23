@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Locale gate: every catalogue parses, has the English keys and no others, keeps each placeholder the
-// English text has (positional $1 and named $NAME$, with the same content), and holds nothing the code
-// does not use. Exits 1 on any error, so the release gate (tools/build-zip.mjs) stops on it.
+// English text has (positional $1 and named $NAME$, with the same content), leaves no text in English, and
+// holds nothing the code does not use. Exits 1 on any error, so the release gate (tools/build-zip.mjs) stops
+// on it.
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +15,8 @@ const MASTER = 'en';
 const STORE_LIMITS = { appName: 75, appDesc: 132 };
 // Keys the code builds at run time in a way the scan below cannot see. Each entry says where.
 const ALLOW_UNREFERENCED = new Set([]);
+// Texts of several words that are the same in every language: names.
+const SAME_IN_EVERY_LANGUAGE = new Set(['appName']);
 
 const errors = [];
 const warnings = [];
@@ -90,6 +93,8 @@ function placeholderContents(entry) {
   return new Map(Object.entries(entry?.placeholders || {}).map(([name, definition]) => [name.toLowerCase(), definition?.content]));
 }
 
+const wordCount = (message) => (String(message).replace(/\$(?:[1-9]|[A-Za-z0-9_]+\$)/g, ' ').match(/\p{L}+/gu) || []).length;
+
 const locales = readdirSync(localesDir).filter((dir) => existsSync(join(localesDir, dir, 'messages.json')));
 if (!locales.includes(MASTER)) {
   console.error(`FAIL: no ${MASTER} master catalogue in _locales/`);
@@ -165,6 +170,11 @@ for (const locale of locales) {
       else if (typeof declared.get(name) !== 'string' || !declared.get(name)) errors.push(`${locale}: "${key}" placeholder $${name}$ has no content`);
     }
     if (!masterKeys.has(key)) continue;
+
+    // One word can be the same in two languages ("Browser" in German); a text of several was not translated.
+    if (locale !== MASTER && entry.message === master[key].message && wordCount(entry.message) > 1 && !SAME_IN_EVERY_LANGUAGE.has(key)) {
+      errors.push(`${locale}: "${key}" is still the English text`);
+    }
 
     const mine = placeholderSignature(entry);
     const theirs = placeholderSignature(master[key]);

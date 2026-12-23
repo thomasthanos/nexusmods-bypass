@@ -51,6 +51,11 @@ function check(options) {
 const clean = check();
 assert.equal(clean.status, 0, `a consistent tree passes:\n${clean.output}`);
 
+// One word, a name and a text of placeholders alone can be the same in two languages.
+const same = { appName: english.appName, browserLabel: { message: 'Browser' }, outcomeText: { message: '$1. $2.' } };
+const alike = check({ en: { ...english, ...same }, de: { ...german, ...same }, source: `${code}NXTK.t('browserLabel'); NXTK.t('outcomeText', [a, b]);\n` });
+assert.equal(alike.status, 0, `texts that are the same in both languages pass:\n${alike.output}`);
+
 const germanText = JSON.stringify(german, null, 2);
 for (const [label, options, reason] of [
   ['a key defined twice', { deText: germanText.replace('"greeting": {', '"greeting": { "message": "Hi $1" },\n  "greeting": {') }, /"greeting" is defined twice/],
@@ -64,6 +69,9 @@ for (const [label, options, reason] of [
     /"fileCount" uses \$folder\$ with no placeholders entry/],
   ['two names Chrome reads as one', { en: { ...english, Greeting: { message: 'Hi' } }, source: `${code}NXTK.t('Greeting');\n` }, /"Greeting" and "greeting" are the same name to Chrome/],
   ['a name with a character Chrome refuses', { en: { ...english, 'bad-name': { message: 'x' } }, source: `${code}NXTK.t('bad-name');\n` }, /"bad-name" has a character Chrome does not allow/],
+  ['a text left in English', { de: { ...german, appDesc: english.appDesc } }, /de: "appDesc" is still the English text/],
+  ['a text with a placeholder left in English', { en: { ...english, fileSkipped: { message: 'Skipped file $1' } }, de: { ...german, fileSkipped: { message: 'Skipped file $1' } }, source: `${code}NXTK.t('fileSkipped', [n]);\n` },
+    /de: "fileSkipped" is still the English text/],
   ['a key missing from a translation', { de: { appName: german.appName, appDesc: german.appDesc, greeting: german.greeting } }, /de: missing key "fileCount"/],
   ['a key only a translation has', { de: { ...german, stray: { message: 'x' } } }, /de: extra key "stray" not in en/],
   ['a key no code uses', { en: { ...english, unusedThing: { message: 'x' } }, de: { ...german, unusedThing: { message: 'x' } } }, /"unusedThing" is not used anywhere in src/],

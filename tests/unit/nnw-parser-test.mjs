@@ -279,6 +279,61 @@ function parserTests() {
   });
 }
 
+// Diagnostics #5 (4.1.2, 4.1.7): the generator answers [] and the file's page has no card for the file, and
+// says nothing. The mod's own list (official API) says when the file was removed or its virus scan holds it.
+async function fileStandingTests() {
+  const filePage = '<!doctype html><html><body><section id="section" data-game-id="130"><h1>Mod</h1></section></body></html>';
+  const other = { fileId: 900, category: 'MAIN', scannedV2: 'VERIFIED', date: 1 };
+  const file = (details) => [other, { fileId: 200, category: 'MAIN', scannedV2: 'VERIFIED', date: 1, ...details }];
+  function page({ files, isNMM = false, api = true, responses } = {}) {
+    const asked = [];
+    const h = createHarness({ responses: responses || (isNMM ? [response(filePage)] : [response('[]'), response(filePage)]) });
+    vm.runInNewContext(fs.readFileSync('src/content/nexus-api.js', 'utf8'), h.context);
+    h.context.NexusExt.NexusApi = { ...h.context.NexusExt.NexusApi, shared: () => ({
+      gameId: async (domain) => ({ newvegas: '130', skyrim: '110' })[domain] || '',
+      modFiles: async ({ modId, gameId }) => { asked.push(`${gameId}/${modId}`); if (files instanceof Error) throw files; return files; }
+    }) };
+    if (!api) h.hooks.setConfig({ UseOfficialApi: false });
+    return { ...h, asked };
+  }
+  for (const isNMM of [false, true]) {
+    const none = isNMM ? 'no_nmm_link' : 'no_download_url';
+    for (const [name, files, code, said] of [
+      ['a removed file', file({ category: 'REMOVED' }), 'file_not_found', /^Nexus lists it as REMOVED, VERIFIED/],
+      ['a file its virus scan holds', file({ scannedV2: 'QUARANTINED' }), 'file_flagged', /^Nexus lists it as MAIN, QUARANTINED/],
+      ['a file uploaded a moment ago', file({ scannedV2: 'NOT_SCANNED', date: Date.now() / 1000 - 60 }), 'file_flagged', /NOT_SCANNED/],
+      ['a file the mod does not have', [other], 'file_not_found', /^Nexus lists it as not in the list/],
+      ['a file Nexus does offer', file(), none, /^Nexus lists it as MAIN, VERIFIED \| steps: /],
+      ['a list that says nothing', [], none, /^steps: /],
+      ['no answer from the API', null, none, /^steps: /],
+      ['a fault in asking', new Error('boom'), none, /^steps: /]
+    ]) {
+      const h = page({ files, isNMM });
+      const result = await h.api.getDownloadUrl({ fileId: '200', isNMM });
+      assert.equal(result.error?.code, code, `${name}${isNMM ? ' (Vortex)' : ''}`);
+      assert.match(result.error.technicalMessage, said, name);
+      assert.deepEqual(h.asked, ['130/100'], `${name}: this mod's list, asked once`);
+      assert.deepEqual(h.recorded.map((entry) => entry.code), [code], `${name}: recorded once, as what it is`);
+    }
+  }
+  // A collection's file is another mod's, in its own game: its address says which.
+  const queued = page({ files: file({ category: 'REMOVED' }), isNMM: true });
+  const skipped = await queued.api.getDownloadUrl({ fileId: '200', isNMM: true, record: false,
+    href: 'https://www.nexusmods.com/skyrim/mods/77?tab=files&file_id=200&nmm=1' });
+  assert.equal(skipped.error.code, 'file_not_found');
+  assert.deepEqual(queued.asked, ['110/77']);
+  assert.equal(queued.recorded.length, 0, 'the run records how the file ends');
+  // Nothing is asked of a download that worked, one that failed for another reason, or with the API off.
+  const found = page({ files: file({ category: 'REMOVED' }), responses: [response(JSON.stringify({ url: MANUAL_URL }))] });
+  assert.equal((await found.api.getDownloadUrl({ fileId: '200', isNMM: false, gameId: '130' })).url, MANUAL_URL);
+  const denied = page({ files: file({ category: 'REMOVED' }), isNMM: true,
+    responses: [response('', { ok: false, status: 403, error: { code: 'access_denied', retryable: false } })] });
+  assert.equal((await denied.api.getDownloadUrl({ fileId: '200', isNMM: true })).error.code, 'access_denied');
+  const off = page({ files: file({ category: 'REMOVED' }), isNMM: true, api: false });
+  assert.equal((await off.api.getDownloadUrl({ fileId: '200', isNMM: true, gameId: '130' })).error.code, 'no_nmm_link');
+  assert.deepEqual([found.asked, denied.asked, off.asked], [[], [], []]);
+}
+
 async function downloadFlowTests() {
   const bothUrls = JSON.stringify({ downloadUrl: MANUAL_URL, vortexDownloadUrl: VORTEX_URL });
 
@@ -1191,6 +1246,7 @@ Promise.resolve()
   .then(parserTests)
   .then(modPageDetectionTests)
   .then(downloadFlowTests)
+  .then(fileStandingTests)
   .then(apiRouteRecoveryTests)
   .then(removedModFlowTests)
   .then(removedCollectionNoticeTests)

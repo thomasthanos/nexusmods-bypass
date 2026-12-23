@@ -1562,7 +1562,9 @@ function ndcBrowserFileUrl(url, { served = false } = {}) {
   return served || NXTK.downloadNameFromUrl(verdict.url) ? verdict.url : '';
 }
 
-async function resolveNdcBrowserUrl(item, timeoutMs) {
+// sendsCookies: whether what fetches the link is the browser, with its cookies, or JDownloader, without them.
+// linkOnly on a failure: Nexus answered the file's page and the generator, and only this file's own link did not.
+async function resolveNdcBrowserUrl(item, timeoutMs, { sendsCookies = true } = {}) {
   const page = await fetchNdcResponse(item.pageUrl, {
     method: 'GET',
     credentials: 'include'
@@ -1643,8 +1645,9 @@ async function resolveNdcBrowserUrl(item, timeoutMs) {
         // answers with a page. So it is reachable, and it is the cookies' request that is sent on to the
         // file server and refused. The browser's own download sends the cookies, follows the address and
         // is not bound by that rule, as a single download does; verifyTransferSize then catches a page
-        // saved in place of the file.
-        const handed = bare.ok ? ndcBrowserFileUrl(found.url, { served: true }) : '';
+        // saved in place of the file. 4.1.4 reports (Chrome, diagnostics #7): without cookies the address may
+        // not answer at all, for 30 seconds. That says as little about the file, so the browser gets it too.
+        const handed = sendsCookies && (bare.ok || bare.status === 0) ? ndcBrowserFileUrl(found.url, { served: true }) : '';
         if (handed) return { ok: true, url: handed };
       }
     } else {
@@ -1697,6 +1700,7 @@ async function resolveNdcBrowserUrl(item, timeoutMs) {
   return {
     ok: false,
     code: connectionFailure || 'no_download_url',
+    linkOnly: !!connectionFailure,
     detail: [
       `generator HTTP ${generated.status}: ${shape(generated)}`,
       `page HTTP ${page.status}: ${shape(page)}`,
@@ -1860,6 +1864,8 @@ const NDC_RESOLVE_RETRY_MAX_MS = 15000;
 const NDC_RESOLVE_MAX_ATTEMPTS = 3;
 const NDC_TRANSFER_RETRY_BASE_MS = 2000;
 const NDC_TRANSFER_RETRY_MAX_MS = 20000;
+// Why a file is skipped whose download was canceled in the browser (applyNdcDownloadTerminal).
+const CANCELED_IN_BROWSER = 'canceled_in_browser';
 const BLOCKING_RESOLVE_CODES = new Set(['requires_login', 'cloudflare', 'account_suspended']);
 
 // Never finish here: that would report success and clear history for files never downloaded.
@@ -2027,14 +2033,17 @@ async function advanceNdcJob(jobId) {
       if (!job || job.status !== 'running' || job.activeDownloadId !== null) return null;
       if (job.index !== startIndex) continue;
     }
-    const resolved = await resolveNdcBrowserUrl(item, job.requestTimeout);
+    const resolved = await resolveNdcBrowserUrl(item, job.requestTimeout, { sendsCookies: job.jd !== true });
+    // Only Nexus not answering is waited out. Since 4.1.5 one file's link without an answer was as well: the
+    // run waited 17 minutes on that file and then stopped, with every file after it still to come.
+    const unreachable = NDC_CONNECTION_WAIT_CODES.has(resolved.code) && !resolved.linkOnly;
 
     job = await readNdcJob(jobId);
     if (!job || job.status !== 'running' || job.activeDownloadId !== null) return null;
     if (job.index !== startIndex) continue;
 
     // Any answer from Nexus means the connection is back, so a later drop starts its waits afresh.
-    if (!NDC_CONNECTION_WAIT_CODES.has(resolved.code) && Number(job.networkStrikes || 0) > 0) {
+    if (!unreachable && Number(job.networkStrikes || 0) > 0) {
       const transition = await mutateNdcJobIf(
         job.id,
         idleOnItem(startIndex),
@@ -2140,7 +2149,7 @@ async function advanceNdcJob(jobId) {
         await waitMs(NXTK.retryDelayMs(attempts, NDC_RESOLVE_RETRY_DELAY_MS, NDC_RESOLVE_RETRY_MAX_MS));
         continue;
       }
-      if (NDC_CONNECTION_WAIT_CODES.has(resolved.code)) return waitForNdcConnection(job, item, startIndex, resolved);
+      if (unreachable) return waitForNdcConnection(job, item, startIndex, resolved);
       const failureCode = resolved.code || 'request_failed';
       const transition = await mutateNdcJobIf(
         job.id,
@@ -3017,19 +3026,28 @@ async function applyNdcDownloadTerminal(job, downloadId, state, error) {
         return null;
       } else {
         confirmedRecord = afterCancel || confirmedRecord;
+        // Firefox's cancel fails for a download that is no longer in its list. One that is gone from it
+        // can neither run nor resume, so there is nothing left to cancel and a new attempt stands alone.
+        if (!afterCancel && !canceled) canceled = await downloadRecordIsGone(downloadId);
         if (!canceled && retryAllowed) {
           if (await retainUnconfirmedInterrupt(job.id, downloadId)) return null;
           // Two separated observations make this a real failure, but an unsuccessful cancel
           // still does not authorize a second download. Move on instead of risking two copies.
           retryAllowed = false;
         }
+        // Firefox's event for a download somebody cancels gives no reason, as the transfer has not stopped
+        // yet. The record gives it a moment later, unless it has been removed from the list by then.
+        if (!error) error = confirmedRecord ? confirmedRecord.error || null : 'USER_CANCELED';
       }
     }
   }
 
   if (confirmedState === 'complete') {
     const completeRecord = await settledDownloadRecord(downloadId);
-    if (!completeRecord || completeRecord.state !== 'complete') {
+    // The browser said the file is complete and has no record of it any more: another add-on, or the
+    // person, cleared the list. Its size cannot be checked then, and the browser's word stands.
+    const cleared = !completeRecord && await downloadRecordIsGone(downloadId);
+    if (!cleared && completeRecord?.state !== 'complete') {
       await retainLiveDownload(job.id, downloadId, { recheck: true });
       return null;
     }
@@ -3051,7 +3069,7 @@ async function applyNdcDownloadTerminal(job, downloadId, state, error) {
   let effectiveState = confirmedState;
   let effectiveError = error;
   let landedIn = '';
-  if (confirmedState === 'complete') {
+  if (confirmedState === 'complete' && confirmedRecord) {
     const check = await verifyTransferSize(downloadId, item, confirmedRecord);
     landedIn = check.folder || '';
     if (check.suspicious) {
@@ -3067,6 +3085,13 @@ async function applyNdcDownloadTerminal(job, downloadId, state, error) {
   let plannedOutcome = effectiveState === 'complete'
     ? 'complete'
     : (retryAllowed && expectedTransferAttempts < interrupt.retries ? 'retrying' : 'failed');
+  // Diagnostics #27: a download manager's add-on cancels each download the browser starts, removes it from
+  // the list and fetches the file itself. Every file of a collection then ended as failed. Whoever canceled
+  // it, the person or an add-on, the file did not fail: it is skipped with that reason.
+  if (plannedOutcome === 'failed' && /\bUSER_CANCELED\b/.test(String(effectiveError || ''))) {
+    plannedOutcome = 'skipped';
+    effectiveError = CANCELED_IN_BROWSER;
+  }
   if (plannedOutcome === 'failed' && interrupt && interrupt.kind !== 'unknown' && effectiveError
     && !String(effectiveError).includes(`[${interrupt.kind}]`)) {
     effectiveError = `${effectiveError} [${interrupt.kind}]`;
@@ -3097,6 +3122,7 @@ async function applyNdcDownloadTerminal(job, downloadId, state, error) {
 
   const expectedIndex = Number(job.index || 0);
   let outcome = '';
+  let firstCanceled = false;
   const transition = await mutateNdcJobIf(
     job.id,
     (current) => ndcJobIsActive(current)
@@ -3113,6 +3139,12 @@ async function applyNdcDownloadTerminal(job, downloadId, state, error) {
         if (landedIn) current.landedIn = landedIn;
       } else if (plannedOutcome === 'retrying') {
         current.transferAttempts = Number(current.transferAttempts || 0) + 1;
+      } else if (plannedOutcome === 'skipped') {
+        recordJobSkip(current, item, effectiveError);
+        current.transferAttempts = 0;
+        moveToNextNdcItem(current);
+        firstCanceled = current.canceledInBrowser !== true;
+        current.canceledInBrowser = true;
       } else if (cannotSave) {
         recordJobFailure(current, { fileId: item.fileId, code: effectiveError });
         current.transferAttempts = 0;
@@ -3182,6 +3214,12 @@ async function applyNdcDownloadTerminal(job, downloadId, state, error) {
       });
       // Back off before asking Nexus for the file again, so a flaky connection is not hammered.
       await waitMs(NXTK.retryDelayMs(Number(job.transferAttempts || 1), NDC_TRANSFER_RETRY_BASE_MS, NDC_TRANSFER_RETRY_MAX_MS));
+    } else if (outcome === 'skipped') {
+      // One entry for the run, so a report says what became of its files without one for each of them.
+      if (firstCanceled) await recordQueueItemFailure(job, item, effectiveError);
+      notifyNdcJob(job, 'NXT_NDC_PROGRESS', { itemName: item.name, itemState: 'skipped', error: effectiveError });
+      // A download canceled as soon as it starts takes no time: the next one keeps its distance.
+      await waitMs(NXTK.queueItemGapMs(effectiveError));
     } else {
       await recordQueueItemFailure(job, item, effectiveError || 'interrupted');
       notifyNdcJob(job, 'NXT_NDC_PROGRESS', {

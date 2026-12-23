@@ -928,6 +928,12 @@
   "errSaveFailedFix": {
     "message": "ディスクの空き容量を増やすか、設定で別のダウンロードフォルダーを選んでから、もう一度ダウンロードを開始してください。ダウンロード済みのファイルはそのまま残ります。"
   },
+  "errCanceledInBrowserMsg": {
+    "message": "ダウンロードはブラウザー側でキャンセルされました（ご自身の操作、またはダウンロードマネージャーなどの別の拡張機能によるもの）。"
+  },
+  "errCanceledInBrowserFix": {
+    "message": "ダウンロードマネージャーがファイルを引き継いだ場合は、そちらを確認してください。ブラウザーでダウンロードするには、Nexus Mods でその拡張機能を無効にしてください。"
+  },
   "alertImportSkippedFiles": {
     "message": "MOD のアーカイブではないファイルはスキップされました。"
   },
@@ -1438,6 +1444,9 @@
   "logSkipReasonCloudflare": {
     "message": "このページでの Cloudflare の確認"
   },
+  "logSkipReasonCanceled": {
+    "message": "ブラウザーでキャンセルされました"
+  },
   "logSkippedSummary_other": {
     "message": "ダウンロードできなかった $1 件の MOD をスキップしました:",
     "placeholders": {
@@ -1498,10 +1507,10 @@
     "message": "代わりに GitHub Issue を開く"
   },
   "rpAuto": {
-    "message": "Send technical error reports automatically"
+    "message": "技術的なエラーレポートを自動送信する"
   },
   "rpAutoDesc": {
-    "message": "Off by default. Sends only technical errors, extension and browser versions, action and page type. Repeated errors are grouped; up to ten reports a day. No page content, history or settings. Failed sends retry automatically."
+    "message": "初期設定はオフです。送信するのは、技術的なエラー、拡張機能とブラウザーのバージョン、操作、ページの種類だけです。同じエラーはまとめられ、1 日最大 10 件です。ページの内容、履歴、設定は送信しません。送信に失敗した場合は自動で再試行します。"
   },
   "rpSent": {
     "message": "レポートを送信しました。ありがとうございます！ 参照番号: $1"
@@ -2269,25 +2278,25 @@
     "message": "Vortex が既に開いていた場合、このテストでは前面に表示できません。Vortex を閉じてからもう一度テストしてください。"
   },
   "autoPromptTitle": {
-    "message": "Help fix errors faster"
+    "message": "エラーを早く直すためにご協力ください"
   },
   "autoPromptBody": {
-    "message": "If the extension fails, it can send a small technical report to the developer's private Discord channel. No page content, download history or settings is sent. Reports stay off unless you enable them; you can turn them off in Help & Bugs."
+    "message": "拡張機能でエラーが起きたとき、短い技術レポートを開発者の非公開 Discord チャンネルに送信できます。ページの内容、ダウンロード履歴、設定は送信しません。有効にしない限りレポートはオフのままです。「ヘルプとバグ」でオフにできます。"
   },
   "autoEnable": {
-    "message": "Enable automatic reports"
+    "message": "自動レポートを有効にする"
   },
   "autoNoThanks": {
-    "message": "No thanks"
+    "message": "いいえ、結構です"
   },
   "autoPrivacyLink": {
-    "message": "What is shared?"
+    "message": "何が共有されますか？"
   },
   "autoEnabled": {
-    "message": "Automatic reports are on. Thank you for helping improve the extension."
+    "message": "自動レポートがオンになりました。拡張機能の改善にご協力いただきありがとうございます。"
   },
   "autoEnableFailed": {
-    "message": "Reports could not be enabled. Please try again."
+    "message": "レポートを有効にできませんでした。もう一度お試しください。"
   },
   "rpAutoDetails": {
     "message": "追加の診断情報も自動送信する"
@@ -2299,22 +2308,22 @@
     "message": "レポートページを開けませんでした。もう一度お試しください。"
   },
   "errorAddDetails": {
-    "message": "Add details"
+    "message": "詳細を追加"
   },
   "setSectionDiagnostics": {
     "message": "プライバシーと報告"
   },
   "setPrivateDiagnosticsLabel": {
-    "message": "Private diagnostics dashboard"
+    "message": "非公開の診断ダッシュボード"
   },
   "setPrivateDiagnosticsDesc": {
-    "message": "Separate opt-in, off by default. Requires automatic error reports. Stores sampled technical errors, extension/browser versions, OS and a random installation hash in the developer's private dashboard, with Discord/push alerts. Extra debug lines require the separate extra diagnostics choice. No download-success telemetry. Turning this off deletes unsent dashboard reports."
+    "message": "別途の同意が必要で、初期設定はオフです。自動エラーレポートがオンである必要があります。技術的なエラーの一部、拡張機能とブラウザーのバージョン、OS、ランダムなインストールハッシュを開発者の非公開ダッシュボードに保存し、Discord とプッシュで通知します。追加のデバッグ行には、追加の診断情報の設定が別途必要です。ダウンロードの成功は記録しません。オフにすると、未送信のダッシュボード用レポートは削除されます。"
   },
   "setShortPrivateDiagnostics": {
-    "message": "Also send the OS and a random installation ID with technical errors."
+    "message": "技術的なエラーと一緒に OS とランダムなインストール ID も送信します。"
   },
   "setShortAutoErrorReports": {
-    "message": "Off until you choose. Send sampled technical errors."
+    "message": "オンにするまで送信しません。技術的なエラーの一部を送信します。"
   },
   "rdTitle": {
     "message": "再開可能なダウンロード"
@@ -2404,28 +2413,28 @@
     "message": "再開可能なダウンロードについて"
   },
   "setJDownloaderEnabledLabel": {
-    "message": "Send browser downloads to JDownloader"
+    "message": "ブラウザーのダウンロードを JDownloader に送る"
   },
   "setJDownloaderEnabledDesc": {
-    "message": "For Browser Download (single mods and collections): instead of saving each file in the browser, which can ask where to save every time, send its link to JDownloader. JDownloader must be running with its External Interface on (Settings > Advanced Settings > RemoteAPI > Extern Interface, port 9666); the first time, JDownloader asks whether to allow this extension. Files are saved where JDownloader saves them, so the browser download folder and .meta files do not apply. The collection summary shows the links sent to JDownloader. Check its list for completed downloads."
+    "message": "「ブラウザーでダウンロード」用（単体の Mod とコレクション）：毎回保存先を聞かれることがあるブラウザーで各ファイルを保存する代わりに、リンクを JDownloader に送ります。JDownloader が起動していて External Interface がオンになっている必要があります（Settings > Advanced Settings > RemoteAPI > Extern Interface、ポート 9666）。初回は、この拡張機能を許可するか JDownloader が確認します。ファイルは JDownloader の保存先に保存されるため、ブラウザーのダウンロードフォルダーと .meta ファイルは適用されません。コレクションの概要には JDownloader に送ったリンクが表示されます。完了したダウンロードは JDownloader のリストで確認してください。"
   },
   "setJDownloaderAutostartLabel": {
-    "message": "Start JDownloader downloads at once"
+    "message": "JDownloader のダウンロードをすぐに開始する"
   },
   "setJDownloaderAutostartDesc": {
-    "message": "On: links go straight into JDownloader's download list and start. Off: they wait in its LinkGrabber until you confirm them. Only used with Send browser downloads to JDownloader."
+    "message": "オン：リンクは JDownloader のダウンロードリストに直接入り、すぐに始まります。オフ：確認するまで LinkGrabber で待ちます。「ブラウザーのダウンロードを JDownloader に送る」がオンのときだけ使われます。"
   },
   "setShortJDownloaderEnabled": {
-    "message": "Send links to JDownloader instead of the browser's save prompt."
+    "message": "ブラウザーの保存画面の代わりに、リンクを JDownloader に送ります。"
   },
   "setShortJDownloaderAutostart": {
-    "message": "Start sent files at once instead of waiting in the LinkGrabber."
+    "message": "LinkGrabber で待たずに、送ったファイルをすぐに開始します。"
   },
   "toastSentToJDownloader": {
     "message": "JDownloader に送信しました"
   },
   "errJdownloaderUnreachableMsg": {
-    "message": "The extension could not confirm that JDownloader accepted the link."
+    "message": "JDownloader がリンクを受け付けたことを確認できませんでした。"
   },
   "errJdownloaderUnreachableFix": {
     "message": "JDownloader が起動していて External Interface がオンになっていることを確認してください。再試行の前に JDownloader の LinkGrabber を確認してください。リンクがすでに入っているかもしれません。"
@@ -2443,7 +2452,7 @@
     "message": "完了しました。リンクは JDownloader に送られます。このタブを閉じて、もう一度ダウンロードを始めてください。"
   },
   "jdAccessDenied": {
-    "message": "許可されていません。許可するか「Send browser downloads to JDownloader」をオフにするまで、リンクは JDownloader に送られません。"
+    "message": "許可されていません。許可するか「ブラウザーのダウンロードを JDownloader に送る」をオフにするまで、リンクは JDownloader に送られません。"
   },
   "fnAccessTitle": {
     "message": "Nexus のファイルを本来の名前で保存"
@@ -2485,6 +2494,6 @@
     "message": "JDownloader にリンクを送るには NexusMods Bypass への許可が必要です。何も送られていません。"
   },
   "errJdownloaderPermissionFix": {
-    "message": "開いたページで「許可」を選び、もう一度お試しください。または設定で「Send browser downloads to JDownloader」をオフにしてください。"
+    "message": "開いたページで「許可」を選び、もう一度お試しください。または設定で「ブラウザーのダウンロードを JDownloader に送る」をオフにしてください。"
   }
 }

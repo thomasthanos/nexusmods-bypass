@@ -892,13 +892,56 @@ window.NexusExt = window.NexusExt || {};
     };
   }
 
+  function fileIdFromHref(href) {
+    try {
+      const url = new URL(href, location.href);
+      const apiMatch = url.pathname.match(/\/api\/files\/(\d+)/);
+      return toFileId(apiMatch ? apiMatch[1] : url.searchParams.get('file_id') || url.searchParams.get('id')) || null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // What the official API's list of the mod's files says of one Nexus offers no download for (NexusApi
+  // fileStanding). The mod is the one in the file's own address, else the page's: a collection's files are
+  // other mods' files. Asked only after a failure, and never waited for long.
+  const FILE_STANDING_TIMEOUT_MS = 8000;
+  async function fileStanding({ fileId, href, gameId, signal } = {}) {
+    const unknown = { code: '', listed: '' };
+    const api = officialApi();
+    const page = getModPagePath(href) || getModPagePath();
+    const modId = /\/mods\/(\d+)$/.exec(page)?.[1];
+    const id = toFileId(fileId) || fileIdFromHref(href);
+    if (!api || !modId || !id) return unknown;
+    try {
+      const game = normalizeGameId(gameId) || await prefetchGameIdFromApi(page) || getGameId(page);
+      const files = await api.modFiles({ modId, gameId: game, signal, timeoutMs: FILE_STANDING_TIMEOUT_MS });
+      return NexusExt.NexusApi.fileStanding(files, id);
+    } catch (_) {
+      return unknown;
+    }
+  }
+
+  // No link, and no word from Nexus as to why (diagnostics #5: an empty answer from the generator and a file
+  // page without the file's card). A removed file, or one its virus scan still holds, is called that: the
+  // person is told, and a collection goes on without it. Otherwise the report says how Nexus lists the file.
+  async function withFileStanding(error, { fileId, href, gameId, signal }) {
+    if (!['no_download_url', 'no_nmm_link'].includes(error.code) || signal?.aborted) return error;
+    const { code, listed } = await fileStanding({ fileId, href, gameId, signal });
+    if (!listed) return error;
+    const technicalMessage = [`Nexus lists it as ${listed}`, error.technicalMessage].filter(Boolean).join(' | ');
+    return code
+      ? Errors.create(code, { context: error.context, technicalMessage, pageNotices: error.pageNotices, record: false })
+      : { ...error, technicalMessage };
+  }
+
   // Only the final outcome is an error. A failed route answered by a fallback must not trigger
   // a user error report (or consume the automatic reporting allowance).
   async function getDownloadUrl(options = {}) {
     const trail = [];
     const result = await resolveDownloadUrl({ ...options, trail });
     if (result?.error) {
-      result.error = withTrail(result.error, trail, options.isNMM === true);
+      result.error = withTrail(await withFileStanding(result.error, options), trail, options.isNMM === true);
       // A cancel (Stop, or the page going away) is not a failure, as in nexus-api.js. A caller that
       // retries or waits (the collection run) passes record: false and records only how it ends.
       if (result.error.code !== 'aborted' && options.record !== false) Errors.record?.(result.error);
@@ -2075,15 +2118,6 @@ window.NexusExt = window.NexusExt || {};
       });
     }
 
-    const extractFileId = (href) => {
-      try {
-        const url = new URL(href, location.href);
-        const apiMatch = url.pathname.match(/\/api\/files\/(\d+)/);
-        return toFileId(apiMatch ? apiMatch[1] : url.searchParams.get('file_id') || url.searchParams.get('id')) || null;
-      } catch {}
-      return null;
-    };
-
     const OWN_UI_SELECTOR = `.nxtk-close-toast, .nxtk-modal-backdrop, .nxtk-modal, #nxtk-extension-root, #nxtk-dropdown-portal, #nxtk-settings-fab, [${RD_UI_ATTR}]`;
     const IGNORE_ANCESTORS = 'nav, .nav, .pagination, .comment-container, .comment-content, .forum-post, .header-nav, .search-results, .nxtk-deck';
     const DOWNLOAD_HREF_PATTERNS = ['/Core/Libs/Common/', 'tab=files&file_id=', 'file_id=', 'ModRequirementsPopUp', '/api/files/'];
@@ -2111,10 +2145,10 @@ window.NexusExt = window.NexusExt || {};
               || hrefWantsNmm(modalButton.href || modalButton.getAttribute?.('href'));
             const modalHref = resolveModalHref(modal, modalButton, isNMMModal);
 
-            if (modalHref && !shouldPassThroughToNative(extractFileId(modalHref), isNMMModal)) {
+            if (modalHref && !shouldPassThroughToNative(fileIdFromHref(modalHref), isNMMModal)) {
               event.preventDefault();
               event.stopImmediatePropagation();
-              handleDownload(modalButton, extractFileId(modalHref), isNMMModal, modalHref)
+              handleDownload(modalButton, fileIdFromHref(modalHref), isNMMModal, modalHref)
                 .catch((cause) => handleError(
                   modalButton,
                   Errors.fromException(cause, { context: 'Starting modal download' })
@@ -2150,7 +2184,7 @@ window.NexusExt = window.NexusExt || {};
         return;
       }
       if (!isDownloadHref(linkHref)) return;
-      const fileId = extractFileId(linkHref);
+      const fileId = fileIdFromHref(linkHref);
       if (!fileId) return;
       const isNMM = hrefWantsNmm(linkHref) || matchesAny(element, 'modManagerControl');
       if (shouldPassThroughToNative(fileId, isNMM)) return;
@@ -2244,7 +2278,7 @@ window.NexusExt = window.NexusExt || {};
       if (path.some((node) => DOWNLOAD_MODAL_TAGS.has(node?.tagName))) return;
       for (const node of path) {
         const id = fileIdFromNode(node)
-          || (node?.tagName === 'A' ? extractFileId(node.href || node.getAttribute?.('href') || '') : '');
+          || (node?.tagName === 'A' ? fileIdFromHref(node.href || node.getAttribute?.('href') || '') : '');
         if (/^\d{1,12}$/.test(String(id || ''))) {
           lastFileClick = { id: String(id), at: Date.now() };
           return;
@@ -4005,6 +4039,7 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
     onNavigate,
     updateConfig,
     getDownloadUrl,
+    fileStanding,
     isActionablePage,
     getGameId,
     getSearchRoots,

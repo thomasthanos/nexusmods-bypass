@@ -106,10 +106,15 @@ window.NexusExt = window.NexusExt || {};
     return Errors.create(code, { context, technicalMessage });
   }
 
+  // The worker's reason for a file whose download was canceled in the browser (background.js). A download
+  // manager does that to every file of a run, so what to do about it is said once, not beside each file.
+  const CANCELED_IN_BROWSER = 'canceled_in_browser';
+
   // Why a file was skipped, as a short reason: it sits in brackets after the name, and the advice that
   // goes with an error is no use for a mod that is simply gone. 'cloudflare' reads as the check.
   function skipReasonText(reason) {
     if (reason === 'cloudflare') return T('logSkipReasonCloudflare', 'Cloudflare check on this page');
+    if (reason === CANCELED_IN_BROWSER) return T('logSkipReasonCanceled', 'Canceled in the browser');
     const code = String(reason || 'mod_unavailable').split(' ')[0];
     return Errors.displayText?.({ code }).message || queueErrorText(code);
   }
@@ -941,16 +946,18 @@ window.NexusExt = window.NexusExt || {};
 
     // The same card for a browser-download run, from what the background queue reported.
     showBrowserRunSummary(runLog, skipped = [], type = null) {
+      const passed = Array.isArray(skipped) ? skipped : [];
       const summary = {
         method: runLog.jdownloader ? 'jdownloader' : 'browser',
         sent: runLog.sent,
         skipped: [
           ...runLog.alreadyHad,
-          ...(Array.isArray(skipped) ? skipped : []).map((entry) => ({ name: entry.name, pageUrl: entry.pageUrl, reason: skipReasonText(entry.reason) }))
+          ...passed.map((entry) => ({ name: entry.name, pageUrl: entry.pageUrl, reason: skipReasonText(entry.reason) }))
         ],
         failed: runLog.failed,
         offNexus: this.offNexusFor(type),
-        account: ''
+        account: '',
+        note: passed.some((entry) => entry.reason === CANCELED_IN_BROWSER) ? Errors.toLogMessage({ code: CANCELED_IN_BROWSER }) : ''
       };
       this.lastRunSummary = summary;
       if (!summary.sent.length && !summary.skipped.length && !summary.failed.length) return;
@@ -1298,6 +1305,10 @@ window.NexusExt = window.NexusExt || {};
             } else if (message.itemState === 'skipped') {
               eta?.spoil();
               this.logSkipped(name, message.error);
+              if (message.error === CANCELED_IN_BROWSER && !runLog.canceledNoted) {
+                runLog.canceledNoted = true;
+                this.ui.logText(Errors.toLogMessage({ code: message.error }), 'info');
+              }
             } else if (message.itemState === 'failed') {
               eta?.spoil();
               const reason = queueErrorText(message.error);

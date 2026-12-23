@@ -96,7 +96,7 @@ async function scheduledShellTests() {
   // A complete document and a quiet DOM do not prove hydration has finished.
   const late = harness();
   assert.equal(late.checker.pageShape(late.isolated.document),
-    'shape: unknown app; main none; h1 none; components quick-search, create-draft-mod-modal, upload-modal-button; e2e none; text some; title nexus');
+    'shape: unknown app; main none; h1 none; footer none; components header only; e2e none; text some; mentions none; title nexus');
   late.checker.schedule();
   await late.advance(9000);
   assert.equal(late.errors.length, 0, 'a shell with no main or heading gets one bounded recovery check');
@@ -110,6 +110,59 @@ async function scheduledShellTests() {
   await persistent.advance(15000);
   assert.equal(persistent.errors.length, 1, 'a permanently empty Nexus shell still reports the missing content');
   assert.match(persistent.errors[0].technicalMessage, /missing: page content region/);
+
+  // Diagnostics #10 (Firefox, 4.1.7, 2026-12-19): a file's page with the header alone has neither the mod's
+  // content nor a card. It gets the same extra wait, and what is still missing then is reported.
+  const bareFile = (options) => {
+    const h = harness({ filePage: true, ...options });
+    h.isolated.document = harness().isolated.document;
+    return h;
+  };
+  const lateFile = bareFile();
+  lateFile.checker.schedule();
+  await lateFile.advance(9000);
+  assert.equal(lateFile.errors.length, 0, 'a file\'s page with only the header gets the extra check too');
+  lateFile.isolated.document = fakeDoc({ ids: { section: {} }, title: 'A mod at Nexus Mods', present: ['mod-file-download[file-id="99"]'] });
+  await lateFile.advance(15000);
+  assert.equal(lateFile.errors.length, 0, 'and is not reported when the file is there by then');
+  const emptyFile = bareFile();
+  emptyFile.checker.schedule();
+  await emptyFile.advance(15000);
+  assert.equal(emptyFile.errors.length, 1);
+  assert.match(emptyFile.errors[0].technicalMessage, /^missing: page content region; download control for this file \| shape: unknown app; .*components header only/);
+
+  // Diagnostics #5 and #10 (Chrome, 4.1.7, 2026-12-20): a file's page with the mod but no card and no word
+  // as to why. The mod's own list says when the file was removed, or is held by its virus scan.
+  const listedFile = async (standing) => {
+    const h = harness({ filePage: true });
+    const asked = [];
+    const notices = [];
+    h.isolated.NexusExt.NNW = { ...nnwWith('1704'), fileStanding: async (file) => { asked.push(file.fileId); return standing; } };
+    h.isolated.NexusExt.UI = { showNotice: (notice) => notices.push(notice) };
+    h.isolated.NexusExt.Errors = { toLogMessage: ({ code }) => `why: ${code}` };
+    h.checker.schedule();
+    await h.advance(15000);
+    return { ...h, asked, notices };
+  };
+  const removedFile = await listedFile({ code: 'file_not_found', listed: 'REMOVED, VERIFIED' });
+  assert.deepEqual(removedFile.asked, ['99'], 'the list is asked once, for the file in the address');
+  assert.equal(removedFile.errors.length, 0, 'a removed file is not a changed page');
+  assert.deepEqual(removedFile.notices.map(({ id, title }) => [id, title]), [['nxtk-file-missing', 'This file is not available']],
+    'the person is told the file is gone, not that Nexus changed the page');
+  assert.match(removedFile.notices[0].detail, /it was removed or hidden/);
+  assert.match(removedFile.checker.describe().join('\n'), /\nNexus lists this file as: REMOVED, VERIFIED\n/, 'a manual report has it too');
+  const heldFile = await listedFile({ code: 'file_flagged', listed: 'MAIN, QUARANTINED' });
+  assert.equal(heldFile.errors.length, 0, 'nor is a file its virus scan holds');
+  assert.deepEqual(heldFile.notices.map(({ detail }) => detail), ['why: file_flagged'], 'and the notice says that');
+  const offeredFile = await listedFile({ code: '', listed: 'MAIN, VERIFIED' });
+  assert.equal(offeredFile.errors.length, 1, 'a file Nexus offers and shows no card for is still reported');
+  assert.match(offeredFile.errors[0].technicalMessage, /^missing: download control for this file \| Nexus lists it as MAIN, VERIFIED \| shape: /);
+  assert.equal(offeredFile.notices[0].title, 'Nexus Mods changed this page');
+  const presentFile = harness({ filePage: true, present: ['mod-file-download[file-id="99"]'] });
+  presentFile.isolated.NexusExt.NNW = { ...nnwWith('1704'), fileStanding: async () => assert.fail('a page that has its card asks nothing') };
+  presentFile.checker.schedule();
+  await presentFile.advance(15000);
+  assert.equal(presentFile.errors.length, 0);
 
   const navigated = harness();
   navigated.checker.schedule();
@@ -381,12 +434,25 @@ assert.equal(PageCheck.detectBuild(fakeDoc({ scripts: ['https://ads.example/x.js
   const nodes = [element('DIV'), element('NEXUS-HEADER'), element('MOD-PAGE-HEADER'), element('NXTK-TOAST'),
     element('SECTION', { 'data-e2e-id': 'mod-tile' }), element('DIV', { 'data-e2e-id': 'Tab Files 2394' })];
   const shape = PageCheck.pageShape(nextPage({ nodes }));
-  assert.equal(shape, 'shape: next app; main none; h1 one; components nexus-header, mod-page-header; e2e mod-tile; text some; title nexus');
+  assert.equal(shape, 'shape: next app; main none; h1 one; footer none; components nexus-header, mod-page-header; e2e mod-tile; text some; title nexus');
+  // The header's own elements, on every page, no longer take the places of the page's (diagnostics #10); the
+  // download parts are named first, wherever they are.
+  const crowded = nextPage({ nodes: ['QUICK-SEARCH', 'MOBILE-QUICK-SEARCH', 'FREE-TRIAL-BANNER', 'CREATE-DRAFT-MOD-MODAL', 'UPLOAD-MODAL-BUTTON',
+    'MOD-TABS', 'MOD-STATS', 'NEW-DOWNLOAD-CARD', 'MOD-IMAGES', 'MOD-DOWNLOAD-MODAL', 'MOD-TAGS'].map((tag) => element(tag)) });
+  assert.match(PageCheck.pageShape({ ...crowded, querySelector: (sel) => (sel === 'mod-download-modal' ? {} : null) }),
+    /; components mod-download-modal, mod-tabs, mod-stats, new-download-card, mod-images; /);
+  // A page with the header and nothing of the mod: which of a few fixed words it mentions, never its text.
+  const bare = (text) => PageCheck.pageShape({ title: 'Nexus Mods', body: { innerText: text, getElementsByTagName: () => [element('QUICK-SEARCH')] },
+    getElementById: () => null, querySelector: () => null, querySelectorAll: (sel) => (sel === 'footer' ? [element('FOOTER')] : []) });
+  assert.equal(bare('Games Mods Hidden mod. The author of Secret Name has hidden this mod, or it was removed.'),
+    'shape: unknown app; main none; h1 none; footer one; components header only; e2e none; text little; mentions hidden, removed; title nexus');
+  assert.match(bare('Games Mods Collections Log in Register'), /; mentions none; /, 'the header\'s own Log in is not a message');
+  assert.match(bare('You need to be logged in to view this mod.'), /; mentions sign in; /);
   const contentFailing = PageCheck.runChecks({ doc: fakeDoc(), loc: at('/skyrimspecialedition/mods/268'), auth: signedIn, nnw: nnwWith('1704') });
   const beforeShape = recorded.length;
   PageCheck.reportFailures(contentFailing, record, nextPage({ nodes }));
   assert.equal(recorded.length, beforeShape + 1);
-  assert.match(recorded.at(-1).technicalMessage, /^missing: page content region \(#section or rendered page content\) \| shape: next app; main none; h1 one; components nexus-header, mod-page-header; e2e mod-tile; text some; title nexus \| Nexus build: build-2$/);
+  assert.match(recorded.at(-1).technicalMessage, /^missing: page content region \| shape: next app; main none; h1 one; footer none; components nexus-header, mod-page-header; e2e mod-tile; text some; title nexus \| Nexus build: build-2$/);
   assert.match(PageCheck.pageShape(nextPage({ text: '' })), /text none/);
   assert.match(PageCheck.pageShape(nextPage({ text: 'Application error: a client-side exception has occurred (see the browser console for more information).' })),
     /text little; next error text/, 'a crashed Next.js page says so, since an extension can cause that');
