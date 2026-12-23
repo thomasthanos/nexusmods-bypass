@@ -26,10 +26,10 @@ jobs:
       github.event_name == 'release' || github.event_name == 'discussion' ||
       (github.event.action == 'labeled' && contains(fromJSON('["bug", "enhancement", "question"]'), github.event.label.name))
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
       - name: Post to Discord
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}

@@ -18,10 +18,10 @@ jobs:
   gate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       # The extension's tooling only: the Workers install their own packages in their jobs.
       - run: npm ci --workspaces=false
@@ -40,10 +40,10 @@ jobs:
   visual:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci --workspaces=false
       - run: npx playwright install --with-deps chromium
@@ -53,7 +53,7 @@ jobs:
         run: npm run test:visual
       - name: Upload screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: layout-screenshots
           path: test-results/
@@ -76,7 +76,7 @@ jobs:
       run:
         working-directory: workers/diagnostics
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -94,7 +94,7 @@ jobs:
           fi
           echo deploy=true >> "$GITHUB_OUTPUT"
       - if: steps.plan.outputs.deploy == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -125,7 +125,7 @@ jobs:
       run:
         working-directory: workers/relay
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -143,7 +143,7 @@ jobs:
           fi
           echo deploy=true >> "$GITHUB_OUTPUT"
       - if: steps.plan.outputs.deploy == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm

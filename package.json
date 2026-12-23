@@ -21,7 +21,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.64.1",
-    "addons-linter": "10.15.0",
+    "addons-linter": "10.18.0",
     "ajv": "^8.20.0",
     "eslint": "^10.14.0",
     "globals": "^17.14.0",
@@ -34,5 +34,9 @@
     "addons-linter": {
       "deepmerge": "npm:@shivammathur/deepmerge@4.3.2"
     }
+  },
+  "allowScripts": {
+    "esbuild": true,
+    "workerd": true
   }
 }
