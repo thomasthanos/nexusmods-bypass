@@ -62,6 +62,7 @@ commits remain grouped by date with links to the corresponding changes. Pre-spli
 - **A file you cannot download says why (diagnostics #5, #10).** When Nexus gave no link for a file, the extension told you to check that you are signed in, and then that Nexus had changed the page. It now looks the file up in Nexus's public list, and says when the file was removed, or when its virus scan flagged it or has not finished. A collection sent to Vortex skips such a file with that reason.
 - **Settings in your language.** The settings and questions about JDownloader, automatic error reports and the private diagnostics dashboard, and the **Add details** button on errors, were still in English in most languages. They are now translated in all 13.
 - **Clearer reports about a changed Nexus page.** They now name the page's own parts instead of those of Nexus's header, and say how Nexus lists the file. [PRIVACY.md](PRIVACY.md) lists the new fields.
+- **Error reports count every failure.** With the private diagnostics dashboard on, a report now says how many times the fault happened since the last one, as basic reports already did. Discord shows one short message per problem, without the technical details, and [PRIVACY.md](PRIVACY.md) describes what goes where.
 - **Run summary:** failed and skipped files have their colours again, and links in the summary and the log look like links.
 - **"Hide ads and Premium panels"** now also works on a Nexus download window that is already open when you switch it.
 

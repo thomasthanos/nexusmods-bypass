@@ -96,16 +96,14 @@ Do not rotate or overwrite the existing destination secret just to update the Wo
 - At most 10 reports **of each kind** per IP per hour, so automatic reports cannot exhaust the manual allowance. With a KV namespace bound as `RATE_LIMIT` the counters are
   shared across Cloudflare's edge. Without one, a per-isolate in-memory limiter only slows down bursts.
   For a hard limit, add a Cloudflare Rate Limiting rule on the route. No Durable Object is needed.
-- Posts one compact Discord embed for automatic errors, with a plain-language explanation,
-  page type/action context, a short browser name, an error reference shared with manual reports, occurrence count, observation times, technical cause and packaged script position. Automatic errors include an allowlisted JSON attachment with its preview hidden.
-- Embed colours follow severity: manual bug reports and failed extension actions are red
-  `#ED4245`; network conditions and Nexus page or API drift are amber `#E8B339`. Titles distinguish
-  `Automatic error`, `Automatic warning` and `Bug report`, with a distinct sender name.
-  `REPORT_MENTION_USER_ID` in `wrangler.toml` allows one explicit maintainer mention; it is a public
-  Discord user ID, not a secret. Report input cannot choose recipients, mention roles or ping everyone.
-- Only what needs a person pings: every manual bug report, and an `Automatic error` from a client at
-  or above `RELAY_EXTENSION_VERSION` (once per fault and version in 24 hours). An `Automatic warning`,
-  or any report from an older client, is posted without a ping (`mentionWorthy` in `worker.js`).
+- Hands each automatic report from an extension page to the diagnostics service, which counts it and keeps
+  one Discord message per problem up to date. When that service refuses the report, does not answer within
+  five seconds (`DASHBOARD_WAIT_MS`) or could not reach Discord, the relay posts the same short Greek
+  message about the one report (`automaticMessage`), at most one per fault and window.
+- Automatic messages have no attachment, technical text or ping; the maintainer's phone is told by the app.
+  Every manual bug report is red `#ED4245` and pings. `REPORT_MENTION_USER_ID` in `wrangler.toml` allows
+  that one explicit mention; it is a public Discord user ID, not a secret. Report input cannot choose
+  recipients, mention roles or ping everyone.
 - Manual bug reports still include the full JSON file, preserving the description, reproduction
   steps, expected result and reviewed diagnostics. Mentions from report text are disabled for both report types;
   only the configured maintainer may be pinged.
@@ -122,13 +120,11 @@ manifests are reported as unavailable, never as an unchanged `? → ?` compariso
 
 ## Automatic report diagnostics
 
-Automatic reports have one compact embed (context, technical cause and diagnostic summary) and a
-`SPOILER_nexusmods-auto-report-<id>.json` attachment, to keep the JSON preview hidden until opened.
-Failed actions are red; page/schema checks and network conditions are amber warnings. Older clients
-are identified relative to `RELAY_EXTENSION_VERSION` in `wrangler.toml`, not claimed fixed. Update this
-comparison baseline when deploying the relay for a new extension release. Missing configuration is
-reported as unknown age, not a guessed old/current version. Unknown extra fields such as contact or
-settings are not forwarded in automatic attachments or the email fallback. Manual JSON stays exact.
+The optional e-mail copy of an automatic report is an allowlisted JSON. It marks page/schema checks and
+network conditions as warnings and older clients relative to `RELAY_EXTENSION_VERSION` in `wrangler.toml`,
+without claiming their fault is fixed. Update this comparison baseline when deploying the relay for a new
+extension release. Missing configuration is reported as unknown age. Unknown extra fields such as contact
+or settings are never forwarded. Manual JSON stays exact.
 
 Basic opt-in sends no extra logs or file IDs. A separate **Include extra diagnostics automatically**
 choice on the report page (off by default) enables an optional
@@ -137,25 +133,26 @@ Logs are bounded to twenty redacted entries of the same page type from the two m
 incident, captured locally at that time, not when a retry is sent. IDs are public file identifiers,
 never account IDs or signed links. The relay validates the complete optional structure before delivery.
 Disabling either choice aborts delivery where possible and clears pending diagnostics. Existing rate
-limits, deduplication and notification cooldowns are unchanged.
+limits and deduplication are unchanged.
 
 ## Copy for the private dashboard
 
-Every automatic report from an extension page that passes validation and the rate limits is also sent,
-through the `DIAGNOSTICS` service binding, to the diagnostics service's `/api/ingest/automatic`. The
-copy goes ahead of the Discord duplicate check, so the dashboard counts repeats that Discord groups into
-one message. `dashboardReport()` writes the dashboard's own fields the way the extension's
-private-dashboard reporter does, so a fault groups into the same issue from either path, but without an
-installation identifier or OS, which only that separate consent covers. Its report id is derived from
-the content: a client's retry reaches the same dashboard report. The copy runs under `waitUntil` with a
-ten-second limit and never changes the response; a failure logs `dashboard_copy_failed` with the error
-code, version and status, never report text. Manual reports are not copied, and the dashboard does not
-post copies to Discord again. `test/relay-diagnostics-test.mjs` and the diagnostics package's
+Every automatic report from an extension page that passes validation and the rate limits is sent, through
+the `DIAGNOSTICS` service binding, to the diagnostics service's `/api/ingest/automatic`, ahead of the
+duplicate check, so every repeat is counted. `dashboardReport()` writes the dashboard's own fields the way
+the extension's private-dashboard reporter does, so a fault groups into the same issue from either path, but
+without an installation identifier or OS, which only that separate consent covers. Its report id is derived
+from the content without the occurrence count: a client's retry reaches the same dashboard report, which
+keeps the larger count. The answer says whether Discord shows the report (`discord: true`). A failure logs
+`dashboard_copy_failed` with the error code, version and status, never report text. Manual reports are not
+copied. The relay shares `classify.ts`, `plain.ts` and `issue-message.ts` with the diagnostics service, so
+both say the same thing; a change to them deploys both Workers.
+`test/relay-diagnostics-test.mjs` and the diagnostics package's
 `test/relay-contract.test.mjs` cover both sides.
 
 ## Delivery and failure handling
 
-Not yet deployed: run `npx wrangler deploy` from `workers/relay/` to apply it. Wrangler bundles
+The release workflow deploys the relay from `main`, after the diagnostics service. Wrangler bundles
 `worker.js` with `discord.js`, the dispatcher it shares with the GitHub workflows.
 
 - **Discord rate limits:** a 429 is waited out inside the request when Discord asks for a short pause
