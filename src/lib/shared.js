@@ -442,19 +442,23 @@
   // Whether Vortex opens for this browser profile, as far as the extension has seen.
   //   confirmed: the user said "yes" (or Vortex visibly took over) and nothing failed since
   //   failStreak: hand-offs in a row with no sign of Vortex (a "no", or nothing happening)
+  //   noPrompt: the browser opens nxm:// links without asking first (createNxmPromptGate)
   const VORTEX_OPEN_KEY = 'nxtk_vortex_open';
   const VORTEX_SWITCH_OFFER_STREAK = 2;
   function vortexOpenNext(state, event) {
-    const current = { confirmed: !!state?.confirmed, failStreak: Math.max(0, Number(state?.failStreak) || 0) };
+    const noPrompt = state?.noPrompt === true && event !== 'prompt' ? { noPrompt: true } : {};
+    const current = { confirmed: !!state?.confirmed, failStreak: Math.max(0, Number(state?.failStreak) || 0), ...noPrompt };
     switch (event) {
       case 'opened':
       case 'answeredYes':
-        return { confirmed: true, failStreak: 0 };
+        return { ...current, confirmed: true, failStreak: 0 };
       case 'answeredNo':
       case 'notDetected':
-        return { confirmed: false, failStreak: current.failStreak + 1 };
+        return { ...current, confirmed: false, failStreak: current.failStreak + 1 };
       case 'reset':
-        return { confirmed: false, failStreak: 0 };
+        return { ...current, confirmed: false, failStreak: 0 };
+      case 'noPrompt':
+        return { ...current, noPrompt: true };
       default:
         return current;
     }
@@ -680,6 +684,139 @@
     });
   }
 
+  // Whether the browser's own window has the focus: true, false, or null when that cannot be told.
+  function browserWindowFocused() {
+    return new Promise((resolve) => {
+      const answer = (focused) => {
+        void chrome.runtime.lastError;
+        resolve(typeof focused === 'boolean' ? focused : null);
+      };
+      setTimeout(resolve, 3000, null);
+      try {
+        if (chrome.windows?.getCurrent) chrome.windows.getCurrent((current) => answer(current?.focused));
+        else chrome.runtime.sendMessage({ type: 'WINDOW_FOCUSED' }, (reply) => answer(reply?.focused));
+      } catch (_) {
+        resolve(null);
+      }
+    });
+  }
+
+  // Browsers ask before they open a nxm:// link, for every link until "Always allow" is ticked in that question.
+  // Firefox drops a link that comes while it asks: of a collection of six, one file reached Vortex and the run said
+  // six. Chrome asks six times in a row. A tab that closes takes its question along, and the file with it. So nothing
+  // more is sent, and no tab closes, while the browser may be asking.
+  // Seen in Firefox 140 and 162 and in Chrome 158 (2026-12-23): while it asks, the page has no focus and gets no mouse
+  // or key events, though the browser's window has the focus. That stays so when the person goes to another program
+  // and comes back. With the answer the page has the focus again, for some 50 ms at least, until Vortex comes to the
+  // front.
+  const NXM_PROMPT_MS = 1500;       // the question is up well within this,
+  const NXM_PROMPT_LATE_MS = 4000;  // or within this on a slow computer
+  const PAGE_INPUT_EVENTS = ['focus', 'pointermove', 'pointerdown', 'wheel', 'keydown'];
+
+  //   sent()             goes right before the page opens a link.
+  //   settled(options)   resolves once no question about that link can be open: true, or false when isStopped() said
+  //                      so first. onWait(why) is called when there is something to wait for: 'asking', or 'unseen'
+  //                      when the page was not in front to see. It may return what to do when the wait is over.
+  //   opened(look, ...)  look() says whether another program came to the front (waitForProtocolHandoff). When the
+  //                      browser asked, that only saw the question come and go, so it looks again from the answer on.
+  // A browser that opens links without asking is remembered (vortexOpenNext, noPrompt), so there a page in the
+  // background does not wait for anybody.
+  function createNxmPromptGate({
+    win = globalThis.window,
+    doc = globalThis.document,
+    windowFocused = browserWindowFocused,
+    readMemory = readVortexOpenState,
+    record = recordVortexOpenEvent,
+    promptMs = NXM_PROMPT_MS,
+    lateMs = NXM_PROMPT_LATE_MS,
+    pollMs = 50
+  } = {}) {
+    let watch = null;
+    let noPrompt = null; // null until the memory has been read
+    const shown = () => doc?.visibilityState !== 'hidden';
+    const inFront = () => shown() && (typeof doc?.hasFocus !== 'function' || doc.hasFocus());
+
+    async function remember(value) {
+      if (noPrompt === value) return;
+      noPrompt = value;
+      await record(value ? 'noPrompt' : 'prompt');
+    }
+
+    // How the link went: 'asking', 'unseen', 'quiet' (no question), or 'unknown'.
+    async function watchLink(sentAt) {
+      const sawIt = inFront();
+      noPrompt ??= (await readMemory())?.noPrompt === true;
+      if (!sawIt) return noPrompt ? 'quiet' : 'unseen';
+      const until = sentAt + (noPrompt ? promptMs : lateMs);
+      let looks = 0;
+      while (looks || Date.now() < until) {
+        await new Promise((resolve) => setTimeout(resolve, pollMs));
+        if (inFront()) {
+          looks = 0;
+          continue;
+        }
+        const focused = await windowFocused();
+        if (focused === null) return 'unknown';
+        if (focused && shown()) {
+          looks += 1;
+          if (looks < 2) continue;
+          await remember(false);
+          return 'asking';
+        }
+        // Another program came to the front, Vortex most likely. Or another tab, or something just when a question
+        // may have come up: then nobody can tell.
+        if (!noPrompt && (looks || (focused && Date.now() - sentAt < promptMs))) return 'unseen';
+        break;
+      }
+      await remember(true);
+      return 'quiet';
+    }
+
+    // Resolves once the page has the focus, or the mouse or a key reaches it: no question is open then. 'at once' says
+    // that a hidden page had it as soon as it was shown, so there was no question either.
+    function pageBack(isStopped) {
+      return new Promise((resolve) => {
+        let shownAt = 0;
+        const finish = (value) => {
+          clearInterval(timer);
+          for (const type of PAGE_INPUT_EVENTS) win?.removeEventListener?.(type, onInput, true);
+          doc?.removeEventListener?.('visibilitychange', onShown);
+          resolve(value && Date.now() - shownAt < 300 ? 'at once' : value);
+        };
+        const onInput = (event) => { if (event.isTrusted && (event.type !== 'focus' || inFront())) finish('back'); };
+        const onShown = () => { shownAt = shown() ? Date.now() : 0; };
+        const timer = setInterval(() => {
+          if (isStopped()) finish('');
+          else if (inFront()) finish('back');
+        }, pollMs * 4);
+        for (const type of PAGE_INPUT_EVENTS) win?.addEventListener?.(type, onInput, true);
+        doc?.addEventListener?.('visibilitychange', onShown);
+      });
+    }
+
+    const gate = {
+      sent() {
+        watch = watchLink(Date.now());
+      },
+      async settled({ isStopped = () => false, onWait = null } = {}) {
+        const why = await watch;
+        if (why !== 'asking' && why !== 'unseen') return !isStopped();
+        const over = onWait?.(why);
+        const back = await pageBack(isStopped);
+        watch = null;
+        over?.();
+        if (why === 'unseen' && back === 'at once') await remember(true);
+        return !!back;
+      },
+      async opened(look, options) {
+        const first = look();
+        const asked = await watch === 'asking';
+        await gate.settled(options);
+        return asked ? look() : first;
+      }
+    };
+    return gate;
+  }
 
   // What a browser-download interrupt reason means for a retry. chrome.downloads names the reason
   // (InterruptReason); Firefox uses the same strings. Transient network/server hiccups are retried
@@ -1744,6 +1881,7 @@
     isNxmLinkExpired,
     isNexusUserMismatch,
     waitForProtocolHandoff,
+    createNxmPromptGate,
     MAX_TRACKED_SKIPS,
     queueSkipReason,
     queueItemGapMs,

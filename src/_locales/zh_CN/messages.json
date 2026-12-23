@@ -1908,6 +1908,9 @@
   "dlgVortexCollectionTip": {
     "message": "要下载整个合集？请先在 Vortex 中关闭“Install Mods when downloaded”（Settings → Interface），否则 Vortex 会为每个模组打开安装程序。文件到齐后，再把合集添加到 Vortex：它会按合集中保存的选项安装。"
   },
+  "dlgVortexAlwaysAllowTip": {
+    "message": "如果浏览器询问是否打开 Vortex，请先勾选“始终允许”。否则每个文件都会再问一次。"
+  },
   "dlgVortexOpenedTitle": {
     "message": "Vortex 打开了吗？"
   },
@@ -1928,6 +1931,12 @@
   },
   "noticeVortexNotOpenedDetail": {
     "message": "如果什么都没发生，请检查 Vortex 是否已安装、设置为处理 nxm:// 链接，并已登录与此浏览器相同的 Nexus 账户（并允许浏览器提示），然后再次点击按钮。"
+  },
+  "noticeBrowserAsksTitle": {
+    "message": "浏览器是否在询问要不要打开 Vortex？"
+  },
+  "noticeBrowserAsksDetail": {
+    "message": "请勾选“始终允许”，然后打开链接。回到此页面后，其余文件会自动发送。"
   },
   "summarySent": {
     "message": "已发送"

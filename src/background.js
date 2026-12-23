@@ -1105,6 +1105,9 @@ function sanitizeNdcJobItem(raw) {
   const pageUrl = String(raw?.pageUrl || '').trim();
   const rawSize = Number(raw?.sizeKb);
   const sizeKb = Number.isFinite(rawSize) && rawSize > 0 && rawSize < 1e9 ? Math.round(rawSize) : 0;
+  // The upload time: in Firefox, the last part of Nexus's classic name for the file (NXTK.nexusArchiveBase).
+  const rawDate = Number(raw?.date);
+  const date = Number.isSafeInteger(rawDate) && rawDate > 0 ? rawDate : 0;
   if (!isValidFileId(fileId) || !isValidHistoryId(historyId)
     || !/^\d{1,12}$/.test(gameId) || !name || !pageUrl) return null;
 
@@ -1119,7 +1122,7 @@ function sanitizeNdcJobItem(raw) {
     return null;
   }
 
-  return { fileId, historyId, gameId, name, modName, modId, version, domain, pageUrl, sizeKb, optional: raw?.optional === true };
+  return { fileId, historyId, gameId, name, modName, modId, version, date, domain, pageUrl, sizeKb, optional: raw?.optional === true };
 }
 
 const SHORT_TRANSFER_RATIO = 0.5;
@@ -3231,11 +3234,23 @@ async function stopNdcJobsForTab(tabId) {
 if (chrome.tabs?.onRemoved) {
   chrome.tabs.onRemoved.addListener((tabId) => {
     stopNdcJobsForTab(tabId).catch((cause) => recordBackgroundError('owner tab closed', cause));
+    releaseNdcClaimsOfTab(tabId).catch((cause) => recordBackgroundError('owner tab closed', cause));
   });
 }
 
 const NDC_CLAIM_KEY = 'nxtk_ndc_run_claims';
 const NDC_CLAIM_TTL_MS = 45000;
+
+// The run in a closed tab is over, so another tab may start that collection right away.
+function releaseNdcClaimsOfTab(tabId) {
+  return enqueueStorageTask(NDC_CLAIM_KEY, async () => {
+    const claims = Object.entries(cleanNdcClaims(await storageGetLocal(NDC_CLAIM_KEY, null, { strict: true })));
+    const others = claims.filter(([, claim]) => claim.tabId !== tabId);
+    if (others.length === claims.length) return;
+    await storageSetLocal(NDC_CLAIM_KEY, Object.fromEntries(others));
+    syncDownloadUi({ immediate: true });
+  });
+}
 
 // Chrome's download bubble opens for every file, which on a long collection run is noise. With
 // HideDownloadPopup on, it is switched off while any collection run is active (a page-driven run
@@ -4028,6 +4043,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     openTabBeside(chrome.runtime.getURL('report-page/report.html') + hash, sender)
       .then((tab) => sendResponse({ ok: !!tab }))
       .catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+
+  // Whether the window of the page that asks has the focus. A page cannot see that itself, and it is what tells the
+  // browser's own question about a nxm:// link from Vortex coming to the front (NXTK.createNxmPromptGate).
+  if (msg?.type === 'WINDOW_FOCUSED') {
+    const windowId = sender.tab?.windowId;
+    if (typeof windowId !== 'number' || !chrome.windows?.get) {
+      sendResponse({ ok: false, focused: null });
+      return false;
+    }
+    chrome.windows.get(windowId, (win) => {
+      const gone = getRuntimeError();
+      sendResponse({ ok: !gone, focused: gone ? null : win?.focused === true });
+    });
     return true;
   }
 

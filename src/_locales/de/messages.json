@@ -1992,6 +1992,9 @@
   "dlgVortexCollectionTip": {
     "message": "Ganze Collection herunterladen? Schalte zuerst in Vortex „Install Mods when downloaded“ aus (Settings → Interface), sonst öffnet Vortex für jeden Mod einen Installer. Sind die Dateien da, füge die Collection in Vortex hinzu: Es installiert sie mit der in der Collection gespeicherten Auswahl."
   },
+  "dlgVortexAlwaysAllowTip": {
+    "message": "Wenn dein Browser fragt, ob Vortex geöffnet werden soll, setze zuerst das Häkchen bei „Immer erlauben“. Sonst fragt er bei jeder Datei erneut."
+  },
   "dlgVortexOpenedTitle": {
     "message": "Hat sich Vortex geöffnet?"
   },
@@ -2012,6 +2015,12 @@
   },
   "noticeVortexNotOpenedDetail": {
     "message": "Wenn nichts passiert ist, prüfe, ob Vortex installiert, für nxm://-Links eingerichtet und mit demselben Nexus-Konto wie dieser Browser angemeldet ist (und erlaube die Browser-Abfrage), und klicke dann erneut auf den Button."
+  },
+  "noticeBrowserAsksTitle": {
+    "message": "Fragt dein Browser, ob Vortex geöffnet werden soll?"
+  },
+  "noticeBrowserAsksDetail": {
+    "message": "Setze das Häkchen bei „Immer erlauben“ und öffne dann den Link. Der Rest wird gesendet, sobald du wieder auf dieser Seite bist."
   },
   "summarySent": {
     "message": "Gesendet"

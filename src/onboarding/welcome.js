@@ -191,7 +191,11 @@
       body.innerHTML = `<div class="vortex-dialog-spinner"></div>
         <div class="vortex-dialog-text" style="margin-bottom:0">${t('setupTesting', 'Connecting to Vortex…')}</div>`;
 
-      const watching = NXTK.waitForProtocolHandoff({ timeoutMs: 6000, maxMs: 8000 });
+      // The browser's own question about the link is not Vortex. Its "Always allow" counts for this page, not for
+      // Nexus (Chrome), so nothing is remembered here.
+      const promptGate = NXTK.createNxmPromptGate({ readMemory: async () => null, record: async () => undefined });
+      promptGate.sent();
+      const watching = promptGate.opened(() => NXTK.waitForProtocolHandoff({ timeoutMs: 6000, maxMs: 8000 }));
       try { location.href = NXTK.VORTEX_TEST_LINK; } catch (_) { }
       const opened = await watching;
 

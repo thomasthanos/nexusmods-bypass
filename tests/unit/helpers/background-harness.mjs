@@ -9,6 +9,7 @@ export const finishCallback = (_id, callback) => { if (callback) callback(); };
 export const listener = () => ({ addListener: noop });
 export const messageListeners = [];
 export const installedListeners = [];
+export const tabRemovedListeners = [];
 
 global.chrome = {
   runtime: {
@@ -38,7 +39,7 @@ global.chrome = {
       };
     })()
   },
-  tabs: { create: noop, remove: noop, sendMessage: noop },
+  tabs: { create: noop, remove: noop, sendMessage: noop, onRemoved: { addListener: (fn) => tabRemovedListeners.push(fn), removeListener: noop } },
   // The optional JDownloader host permission (issue #56): granted unless a test says otherwise.
   permissions: { contains: (_query, callback) => callback(true) },
   alarms: { create: noop, clear: noop }

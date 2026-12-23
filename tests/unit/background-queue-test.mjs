@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {
-  noop, finishCallback, messageListeners, context, NXTK, jobFailureCount, ndcScopeKey, sanitizeNdcJobItem,
+  noop, finishCallback, messageListeners, tabRemovedListeners, context, NXTK, jobFailureCount, ndcScopeKey, sanitizeNdcJobItem,
   mutateNdcJob, readNdcJob, saveNdcJob, storageSetLocal, storageGetLocal, enqueueStorageTask, advanceNdcJob,
   processNdcJob, NDC_JOBS_KEY, writeQueues, NDC_QUEUE_HANDLERS, STORAGE_HISTORY_KEY,
   handleNdcDownloadTerminal, DOWNLOAD_HANDLERS
@@ -1369,6 +1369,21 @@ async function vortexSentHistoryIsAccepted() {
   assert.deepEqual([...cleared.value.collection.vortexSent_all], [], 'Redownload can clear the sent list');
 }
 
+// A closed tab's run is over. Its claim stood for up to 45 seconds more, so the collection could not be started
+// again: "already downloading in another tab. Stop it there first, or close that tab."
+async function aClosedTabGivesItsCollectionBack() {
+  const claim = (id, collectionId = 'c-tab') => NDC_QUEUE_HANDLERS.NDC_RUN_CLAIM({ gameId: 'g', collectionId, method: 'vortex' }, { tab: { id } });
+  assert.equal((await claim(71)).granted, true);
+  assert.equal((await claim(72, 'c-other')).granted, true);
+  assert.equal((await claim(73)).granted, false, 'one tab at a time runs a collection');
+  for (const listen of tabRemovedListeners) listen(71);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal((await claim(73)).granted, true, 'the collection starts in a new tab as soon as the old one is closed');
+  assert.equal((await claim(74, 'c-other')).granted, false, 'a tab that is still open keeps its own');
+  await NDC_QUEUE_HANDLERS.NDC_RUN_RELEASE({ gameId: 'g', collectionId: 'c-tab' }, { tab: { id: 73 } });
+  await NDC_QUEUE_HANDLERS.NDC_RUN_RELEASE({ gameId: 'g', collectionId: 'c-other' }, { tab: { id: 72 } });
+}
+
 // Stress: a 2000-mod collection's history fits the storage quota and stays quick to write.
 async function largeHistoryFitsTheQuota() {
   const send = (type, payload) => new Promise((resolve) => {
@@ -1513,6 +1528,7 @@ Promise.resolve()
   .then(activeQueuesAreListed)
   .then(attachingPageGetsTheOutcomesSoFar)
   .then(vortexSentHistoryIsAccepted)
+  .then(aClosedTabGivesItsCollectionBack)
   .then(largeHistoryFitsTheQuota)
   .then(concurrentResumesStartOneDownload)
   .then(controlStormEndsStopped)

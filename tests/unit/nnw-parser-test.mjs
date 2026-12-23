@@ -1014,20 +1014,38 @@ async function autoCloseOnlyExtraTabsTests() {
   const page = 'https://www.nexusmods.com/newvegas/mods/100?tab=files&file_id=200&nmm=1';
   const nxm = `nxm://newvegas/mods/100/files/200?key=abc&expires=${Math.floor(Date.now() / 1000) + 3600}&user_id=7`;
   const card = `<!doctype html><html><body><section id="section"><mod-file-download file-id="200" user-is-logged-in="true" download-url="${nxm.replaceAll('&', '&amp;')}"></mod-file-download></section></body></html>`;
-  const run = async ({ historyLength, firstPage = null, check = true, opened = true, pages = [{ body: card }], fallback = true }) => {
+  // browser: a stand-in for the browser's own question about the link (see the last cases).
+  const run = async ({ historyLength, firstPage = null, check = true, opened = true, pages = [{ body: card }], fallback = true, browser = null }) => {
     const data = new Map(firstPage ? [['nxtk_tab_first_page', JSON.stringify(firstPage)]] : []);
     const storage = { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)), removeItem: key => data.delete(key) };
     const h = createHarness({ href: page, sectionGameId: '130', pages, sessionStorage: storage, history: { length: historyLength } });
     const sent = [];
     const send = h.context.chrome.runtime.sendMessage;
-    h.context.chrome.runtime.sendMessage = (message, ...rest) => { sent.push(message.type); return send(message, ...rest); };
+    h.context.chrome.runtime.sendMessage = (message, ...rest) => {
+      sent.push(message.type);
+      if (message.type !== 'WINDOW_FOCUSED') return send(message, ...rest);
+      return rest[0]?.({ ok: true, focused: browser?.windowFocused !== false });
+    };
     h.hooks.setConfig({ AutoStartDownload: true, AutoCloseTab: true, CloseTabDelay: 0, ShowAlertsOnError: false, CheckVortexOpens: check, CloudflareFallback: fallback });
     let watched = 0;
-    h.context.NXTK.waitForProtocolHandoff = async () => { watched += 1; return opened; };
+    const { NXTK } = h.context;
+    const { waitForProtocolHandoff, createNxmPromptGate } = NXTK;
+    const memory = async () => ({ confirmed: false, failStreak: 0 });
+    NXTK.createNxmPromptGate = (given) => createNxmPromptGate({ ...given, promptMs: 15, lateMs: 25, pollMs: 3, readMemory: memory, record: memory });
+    NXTK.waitForProtocolHandoff = browser
+      ? (given) => waitForProtocolHandoff({ ...given, timeoutMs: 25, maxMs: 40, pollMs: 5 })
+      : async () => { watched += 1; return opened; };
     h.context.NXTK.bumpTotalDownloads = () => {};
     h.context.NXTK.recordVortexOpenEvent = () => {};
+    if (browser) {
+      h.context.document.hasFocus = () => !browser.asking && browser.windowFocused !== false;
+      const assign = h.context.location.assign;
+      h.context.location.assign = (url) => { browser.asking = true; assign(url); };
+      await h.hooks.autoStartDownload();
+      return { fire: h.fire, later: async (ms) => { await new Promise((resolve) => setTimeout(resolve, ms)); return sent.includes('CLOSE_TAB'); } };
+    }
     await h.hooks.autoStartDownload();
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 80));
     return { watched, closed: sent.includes('CLOSE_TAB'), handed: h.navigations.some((url) => String(url).startsWith('nxm:')), first: JSON.parse(data.get('nxtk_tab_first_page') || 'null') };
   };
   const fresh = await run({ historyLength: 1 });
@@ -1056,6 +1074,32 @@ async function autoCloseOnlyExtraTabsTests() {
   assert.equal(otherManager.closed, true, 'and the extra tab closes as usual');
   const otherManagerCollection = await run({ historyLength: 2, firstPage: { page: '/games/witcher3/collections/osehn4#', fresh: true }, check: false });
   assert.equal(otherManagerCollection.closed, false, 'a tab that was another page first still stays open');
+
+  // Chrome 158 and Firefox 162, 2026-12-23: with the browser's own "open this link?" question left alone for 20 s the
+  // tab closed itself, and the file never reached Vortex. The question belongs to the tab and goes with it.
+  for (const check of [true, false]) {
+    const browser = {};
+    const tab = await run({ historyLength: 1, check, browser });
+    assert.equal(await tab.later(200), false, 'a tab stays open while the browser asks about its link');
+    browser.windowFocused = false;
+    assert.equal(await tab.later(200), false, 'also when the person goes to another window without answering');
+    browser.windowFocused = true;
+    await tab.later(20);
+    browser.asking = false; // answered: the page has the focus again
+    if (check) {
+      await tab.later(20);
+      browser.windowFocused = false; // and Vortex comes to the front
+      tab.fire('blur');
+    }
+    assert.equal(await tab.later(250), true, 'once it is answered the extra tab closes as usual');
+  }
+  {
+    const browser = {};
+    const tab = await run({ historyLength: 1, browser });
+    await tab.later(60);
+    browser.asking = false;
+    assert.equal(await tab.later(250), false, 'answered, but no sign of Vortex: the tab stays with its hint');
+  }
 }
 
 // E-0fk41cm: "Failed to fetch after 4580ms … page hidden". A tab that is closed or navigated drops its

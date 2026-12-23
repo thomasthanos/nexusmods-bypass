@@ -1799,6 +1799,8 @@ test('welcome page: setup saves choices and Test Vortex asks when it cannot tell
       onResult?.(opened ? 'blur-persisted' : 'no-signal');
       return opened;
     };
+    // No question from the browser either, so nothing to watch for.
+    globalThis.NXTK.createNxmPromptGate = () => ({ sent() {}, opened: (look) => look() });
   }, verdict);
   await handoff(false);
   await page.locator('#setupTestVortex').click();

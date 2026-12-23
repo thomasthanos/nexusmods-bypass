@@ -1742,18 +1742,29 @@ window.NexusExt = window.NexusExt || {};
   // (the browser prompt cancelled or dismissed, nothing took focus), say what to check.
   let singleHandoffSequence = 0;
 
-  function watchSingleHandoff() {
+  // promptGate watches for the browser's own question about this link (NXTK.createNxmPromptGate). The tab must not
+  // close, nor Vortex count as opened, while that question may be open: closing the tab took the link with it.
+  function watchSingleHandoff(promptGate = null) {
     const wait = NXTK.waitForProtocolHandoff;
     if (typeof wait !== 'function') return Promise.resolve(true);
+    let asked = false;
+    const asking = {
+      onWait: (why) => {
+        asked = why === 'asking';
+        Logger.info(`Vortex hand-off: ${asked ? 'the browser asks whether to open the link' : 'the page was not in front to see whether the browser asks'}; this tab stays open until that is answered`);
+        return () => Logger.info('Vortex hand-off: going on');
+      }
+    };
     // Discussion #44: another mod manager opens the link without looking like Vortex to the page.
     if (cfg.CheckVortexOpens === false) {
       Logger.info('Vortex hand-off: not checking whether Vortex opened (setting off); the link counts as picked up');
-      return Promise.resolve(true);
+      return Promise.resolve(promptGate?.settled(asking)).then(() => true);
     }
     const sequence = ++singleHandoffSequence;
     let reason = '';
     Logger.info('Vortex hand-off: watching whether Vortex opens');
-    return wait({ timeoutMs: SINGLE_HANDOFF_TIMEOUT_MS, maxMs: SINGLE_HANDOFF_MAX_MS, onResult: (r) => { reason = r; } }).then((opened) => {
+    const look = () => wait({ timeoutMs: SINGLE_HANDOFF_TIMEOUT_MS, maxMs: SINGLE_HANDOFF_MAX_MS, onResult: (r) => { reason = r; } });
+    return (promptGate ? promptGate.opened(look, asking) : look()).then((opened) => {
       if (opened) {
         Logger.info(`Vortex hand-off: Vortex opened (${reason || 'page left'})`);
         NXTK.recordVortexOpenEvent?.('opened');
@@ -1768,7 +1779,7 @@ window.NexusExt = window.NexusExt || {};
       // is off, or when the browser opens nxm:// links without asking, and a page in the background
       // sees nothing at all. Counting those offered a switch to browser downloads while every file
       // was reaching Vortex. Only focus coming back after the prompt, or the user, says it failed.
-      const silent = !reason || reason === 'no-signal' || reason === 'started-hidden';
+      const silent = !asked && (!reason || reason === 'no-signal' || reason === 'started-hidden');
       if (!silent) {
         Promise.resolve(NXTK.recordVortexOpenEvent?.('notDetected')).then((next) => {
           if (next && NXTK.shouldOfferBrowserSwitch?.(next)) {
@@ -1975,7 +1986,9 @@ window.NexusExt = window.NexusExt || {};
         statusToast?.dismiss();
         return false;
       }
+      const promptGate = NXTK.createNxmPromptGate?.();
       try {
+        promptGate?.sent();
         location.assign(finalUrl);
       } catch (cause) {
         handleError(button, Errors.fromException(cause, { context: 'Sending link to Vortex' }), {
@@ -1985,7 +1998,7 @@ window.NexusExt = window.NexusExt || {};
       }
       statusToast?.update(NXTK.t('toastSentToVortex', null, 'Sent to Vortex'), SENT_STATE_MS);
       Logger.info('Vortex hand-off: link sent, showing "Sent to Vortex"');
-      handoffVerdict = watchSingleHandoff();
+      handoffVerdict = watchSingleHandoff(promptGate);
       handoffVerdict.then((opened) => { if (!opened) options.claim?.release?.(); }, () => undefined);
       if (button) {
         setButtonState(button, 'sent');
@@ -3460,12 +3473,14 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
   function themeDownloadModal(root) {
     const modals = root.querySelectorAll('.nxm-modal-content');
     if (!modals.length) return;
-    if (!root.querySelector(`style[${MODAL_STYLE_ATTR}]`)) {
-      const style = document.createElement('style');
+    let style = root.querySelector(`style[${MODAL_STYLE_ATTR}]`);
+    if (!style) {
+      style = document.createElement('style');
       style.setAttribute(MODAL_STYLE_ATTR, '');
-      style.textContent = MODAL_CSS + (cfg.HidePremiumUpsells ? SHADOW_UPSELL_CSS : '');
       root.append(style);
     }
+    const css = MODAL_CSS + (cfg.HidePremiumUpsells ? SHADOW_UPSELL_CSS : '');
+    if (style.textContent !== css) style.textContent = css;
     for (const modal of modals) {
       // The extension's own question over a large file's chooser carries its name already.
       if (modal.parentElement?.hasAttribute('data-nxtk-ask')) continue;
@@ -3620,7 +3635,8 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
     pendingUpsellSince = 0;
     pendingUpsellNeedsFullScan = false;
 
-    document.querySelectorAll('.nxtk-upsell-hidden, .nxtk-ad-hidden, [data-nxtk-upsell-hidden]').forEach((el) => {
+    const hidden = '.nxtk-upsell-hidden, .nxtk-ad-hidden, [data-nxtk-upsell-hidden]';
+    [document, ...downloadModalRoots()].flatMap((root) => [...root.querySelectorAll(hidden)]).forEach((el) => {
       let saved = null;
       try { saved = JSON.parse(el.dataset.nxtkUpsellHidden || 'null'); } catch (_) { }
       el.classList.remove('nxtk-upsell-hidden');

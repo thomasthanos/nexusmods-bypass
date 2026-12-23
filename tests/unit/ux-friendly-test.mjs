@@ -58,6 +58,9 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
   assert.equal(S.shouldOfferBrowserSwitch(st), true, 'two failures in a row offer browser downloads');
   st = S.vortexOpenNext(st, 'opened');
   assert.deepEqual(plain(st), { confirmed: true, failStreak: 0 }, 'a success resets the streak');
+  st = S.vortexOpenNext(S.vortexOpenNext(st, 'noPrompt'), 'notDetected');
+  assert.deepEqual(plain(st), { confirmed: false, failStreak: 1, noPrompt: true }, 'a browser that opens links without asking is remembered, whatever Vortex does');
+  assert.deepEqual(plain(S.vortexOpenNext(st, 'prompt')), { confirmed: false, failStreak: 1 }, 'until it asks again');
   assert.equal(S.shouldOfferBrowserSwitch(await S.recordVortexOpenEvent('notDetected')), false);
   assert.equal(S.shouldOfferBrowserSwitch(await S.recordVortexOpenEvent('notDetected')), true, 'the streak is stored per profile');
   assert.equal((await S.readVortexOpenState()).failStreak, 2);
@@ -78,6 +81,116 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
     const watch = S.waitForProtocolHandoff({ win, doc, timeoutMs: 50, maxMs: 300, pollMs: 10 });
     setTimeout(() => { focused = true; }, 200); // "10 s" of an open dialog at this scale, still under maxMs
     assert.equal(await watch, false, 'long-open dialog then cancel is not opened');
+  }
+
+  // The browser's own question about a nxm link (createNxmPromptGate). What each run sees of the page and its window:
+  // shown, focus (the page has it), front (its window has it).
+  {
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+    const target = (own = {}) => {
+      const on = new Map();
+      return Object.assign(own, {
+        addEventListener: (type, fn) => on.set(type, [...(on.get(type) || []), fn]),
+        removeEventListener: (type, fn) => on.set(type, (on.get(type) || []).filter((other) => other !== fn)),
+        fire: (type, isTrusted = true) => (on.get(type) || []).forEach((fn) => fn({ type, isTrusted })),
+        listening: () => [...on.values()].flat().length
+      });
+    };
+    const open = async (seen, { noPrompt = false } = {}) => {
+      const win = target();
+      const doc = target({ get visibilityState() { return seen.shown === false ? 'hidden' : 'visible'; }, hasFocus: () => seen.focus === true });
+      const asked = []; const events = [];
+      const gate = S.createNxmPromptGate({ win, doc, windowFocused: async () => seen.front, readMemory: async () => ({ noPrompt }), record: async (event) => { events.push(event); }, promptMs: 40, lateMs: 80, pollMs: 5 });
+      gate.sent();
+      const run = { win, doc, asked, events, over: 0, done: null, stopped: false };
+      run.settled = gate.settled({ isStopped: () => run.stopped, onWait: (why) => { asked.push(why); return () => { run.over += 1; }; } }).then((value) => { run.done = value; });
+      return run;
+    };
+    const page = { focus: true, front: true };
+
+    const quiet = await open({ ...page });
+    await wait(60);
+    assert.equal(quiet.done, null, 'a browser not known yet is watched until a slow computer would have asked too');
+    await quiet.settled;
+    assert.deepEqual([quiet.done, quiet.asked, quiet.events], [true, [], ['noPrompt']], 'no question: nothing waits, and that is remembered');
+    const known = await open({ ...page }, { noPrompt: true });
+    await wait(65);
+    assert.deepEqual([known.done, known.events], [true, []], 'a known browser is only looked at for the usual time');
+
+    const seen = { focus: false, front: true };
+    const asks = await open(Object.assign(seen, page));
+    seen.focus = false;
+    await wait(60);
+    assert.deepEqual([asks.done, asks.asked, asks.events], [null, ['asking'], []], 'the page loses the focus, its window keeps it: the browser asks');
+    seen.front = false; await wait(30); seen.front = true; await wait(30);
+    asks.win.fire('focus'); // the event alone, with the focus still on the question
+    asks.win.fire('pointermove', false);
+    assert.equal(asks.done, null, 'going to another program and back answers nothing, nor does an event a script made');
+    seen.focus = true; asks.win.fire('focus'); seen.focus = false; // for a moment only: Vortex comes to the front
+    await asks.settled;
+    assert.deepEqual([asks.done, asks.over, asks.win.listening(), asks.doc.listening()], [true, 1, 0, 0], 'the focus is back, however briefly: answered');
+
+    const again = { ...page };
+    const cleared = await open(again, { noPrompt: true });
+    again.focus = false;
+    await wait(30);
+    assert.deepEqual([cleared.asked, cleared.events], [['asking'], ['prompt']], 'a browser that asks again is no longer taken for one that does not');
+    cleared.stopped = true;
+    await cleared.settled;
+    assert.deepEqual([cleared.done, cleared.over], [false, 1], 'Stop ends the wait');
+
+    const vortex = { ...page };
+    const front = await open(vortex);
+    await wait(12);
+    Object.assign(vortex, { focus: false, front: false });
+    await front.settled;
+    assert.deepEqual([front.asked, front.events], [[], ['noPrompt']], 'Vortex coming to the front is no question');
+    const unclear = { ...page };
+    const both = await open(unclear);
+    unclear.focus = false;
+    let looks = 0;
+    Object.defineProperty(unclear, 'front', { get: () => (looks += 1) < 2 });
+    await wait(40);
+    assert.deepEqual([both.asked, both.events], [['unseen'], []], 'a question may have come up just before another program took the front: wait, and learn nothing');
+    both.win.fire('pointermove');
+    await both.settled;
+    assert.equal(both.done, true, 'the mouse reaches the page, so no question is open');
+
+    // A tab opened in the background (middle click): nobody saw whether the browser asks.
+    for (const [question, learned] of [[false, ['noPrompt']], [true, []]]) {
+      const tab = { shown: false, focus: false, front: true };
+      const background = await open(tab);
+      await wait(30);
+      assert.deepEqual([background.done, background.asked], [null, ['unseen']]);
+      tab.shown = true; background.doc.fire('visibilitychange');
+      if (question) await wait(350);
+      assert.equal(background.done, null);
+      tab.focus = true; background.win.fire('focus');
+      await background.settled;
+      assert.deepEqual([background.done, background.events], [true, learned], question ? 'its question was answered first' : 'the page has the focus as soon as it is shown: the browser did not ask');
+    }
+    const hidden = await open({ shown: false, focus: false, front: true }, { noPrompt: true });
+    await hidden.settled;
+    assert.deepEqual([hidden.done, hidden.asked], [true, []], 'where the browser does not ask, a background tab waits for nobody');
+    const noWindow = { ...page };
+    const unknown = await open(noWindow);
+    Object.assign(noWindow, { focus: false, front: null });
+    await unknown.settled;
+    assert.deepEqual([unknown.done, unknown.asked, unknown.events], [true, [], []], 'without word on the window it goes on, as before');
+
+    // opened(): Vortex takes the front after the answer, and only the look from there on sees it.
+    const answers = [];
+    const vortexSeen = { ...page };
+    const win = target(); const doc = target({ visibilityState: 'visible', hasFocus: () => vortexSeen.focus });
+    const gate = S.createNxmPromptGate({ win, doc, windowFocused: async () => vortexSeen.front, readMemory: async () => null, record: async () => {}, promptMs: 20, lateMs: 40, pollMs: 4 });
+    gate.sent();
+    const opened = gate.opened(async () => { answers.push(vortexSeen.focus); return answers.length === 2; });
+    assert.deepEqual(answers, [true], 'the first look starts at once: Vortex may cover the page right away');
+    vortexSeen.focus = false;
+    await wait(30);
+    vortexSeen.focus = true; win.fire('focus');
+    assert.equal(await opened, true);
+    assert.equal(answers.length, 2, 'it looks again from the answer on');
   }
 
   // Item 4: summary text.

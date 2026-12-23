@@ -1908,6 +1908,9 @@
   "dlgVortexCollectionTip": {
     "message": "컬렉션 전체를 다운로드하나요? 먼저 Vortex에서 \"Install Mods when downloaded\"(Settings → Interface)를 끄세요. 켜져 있으면 모드마다 설치 창이 열립니다. 파일이 도착하면 컬렉션을 Vortex에 추가하세요. 컬렉션에 저장된 선택대로 설치됩니다."
   },
+  "dlgVortexAlwaysAllowTip": {
+    "message": "브라우저가 Vortex를 열지 물으면 먼저 \"항상 허용\"을 체크하세요. 그러지 않으면 파일마다 다시 묻습니다."
+  },
   "dlgVortexOpenedTitle": {
     "message": "Vortex가 열렸나요?"
   },
@@ -1928,6 +1931,12 @@
   },
   "noticeVortexNotOpenedDetail": {
     "message": "아무 일도 없었다면 Vortex가 설치되어 있고, nxm:// 링크를 처리하도록 설정되어 있으며, 이 브라우저와 같은 Nexus 계정으로 로그인되어 있는지 확인하고(브라우저 확인 창을 허용한 뒤) 버튼을 다시 클릭하세요."
+  },
+  "noticeBrowserAsksTitle": {
+    "message": "브라우저가 Vortex를 열지 묻고 있나요?"
+  },
+  "noticeBrowserAsksDetail": {
+    "message": "\"항상 허용\"을 체크한 다음 링크를 여세요. 이 페이지로 돌아오면 나머지가 전송됩니다."
   },
   "summarySent": {
     "message": "전송됨"

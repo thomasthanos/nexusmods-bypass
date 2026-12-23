@@ -1992,6 +1992,9 @@
   "dlgVortexCollectionTip": {
     "message": "Κατεβάζετε ολόκληρο collection; Κλείστε πρώτα το «Install Mods when downloaded» στο Vortex (Settings → Interface), αλλιώς το Vortex ανοίγει παράθυρο εγκατάστασης για κάθε mod. Όταν φτάσουν τα αρχεία, προσθέστε το collection στο Vortex: θα τα εγκαταστήσει με τις επιλογές που έχει το collection."
   },
+  "dlgVortexAlwaysAllowTip": {
+    "message": "Αν ο browser ρωτήσει για άνοιγμα του Vortex, τσεκάρετε πρώτα το «Να επιτρέπεται πάντα». Αλλιώς θα ξαναρωτάει για κάθε αρχείο."
+  },
   "dlgVortexOpenedTitle": {
     "message": "Άνοιξε το Vortex;"
   },
@@ -2012,6 +2015,12 @@
   },
   "noticeVortexNotOpenedDetail": {
     "message": "Αν δεν έγινε τίποτα, ελέγξτε ότι το Vortex είναι εγκατεστημένο, ορισμένο για συνδέσμους nxm:// και συνδεδεμένο στον ίδιο λογαριασμό Nexus με αυτόν τον browser (και επιτρέψτε το μήνυμα του browser), και πατήστε ξανά το κουμπί."
+  },
+  "noticeBrowserAsksTitle": {
+    "message": "Μήπως ο browser ρωτάει αν θα ανοίξει το Vortex;"
+  },
+  "noticeBrowserAsksDetail": {
+    "message": "Τσεκάρετε το «Να επιτρέπεται πάντα» και μετά ανοίξτε τον σύνδεσμο. Τα υπόλοιπα στέλνονται μόλις επιστρέψετε σε αυτή τη σελίδα."
   },
   "summarySent": {
     "message": "Στάλθηκαν"

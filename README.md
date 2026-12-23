@@ -130,6 +130,8 @@ Sign in to Nexus Mods and enable **Start downloads automatically** in Page setti
 <summary><b>Vortex does not receive the file</b></summary>
 
 Start Vortex first, and sign it in to the same Nexus account as this browser: Vortex refuses links made for another account. In Vortex, **Settings → Download → Handle Mod Manager Download buttons on nexusmods.com** must be on (on Linux, whichever mod manager registered for `nxm://` last receives the links). If Vortex stays in the background, look in its Downloads tab: the file may already be there.
+
+If the browser asks whether to open the link, tick **Always allow** and then open it. Otherwise it asks again for every file, and a collection waits for each answer.
 </details>
 
 <details>

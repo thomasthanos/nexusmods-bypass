@@ -665,7 +665,7 @@
     };
   }
 
-  function showVortexHandoffModal() {
+  function showVortexHandoffModal({ browserMayAsk = false } = {}) {
     return new Promise((resolve) => {
       const { modal } = openModal({
         id: 'nxtk-vortex-check-modal',
@@ -683,6 +683,7 @@
           <div class="nxtk-history-copy">
             <div class="nxtk-history-lead">${L('logVortexNotice', 'Vortex must be running. Files are recorded once sent to it — the browser cannot see whether Vortex actually received them.')}</div>
             <div class="nxtk-history-text">${L('dlgVortexCollectionTip', 'Downloading a whole collection? First turn off "Install Mods when downloaded" in Vortex (Settings → Interface), or Vortex opens an installer for every mod. When the files have arrived, add the collection to Vortex: it installs them with the choices saved in the collection.')}</div>
+            ${browserMayAsk ? `<div class="nxtk-history-text">${L('dlgVortexAlwaysAllowTip', 'If your browser asks to open Vortex, tick "Always allow" first. Otherwise it asks again for every file.')}</div>` : ''}
           </div>
           <div class="nxtk-history-grid">
             <button type="button" class="nxtk-history-option nxtk-history-option-accent" data-close="vortex">
@@ -1502,6 +1503,14 @@
       announce(paused
         ? NXTK.t('annPaused', null, 'Download paused.')
         : NXTK.t('annResumed', null, 'Download resumed.'));
+    };
+
+    // The run waits for the person (the browser's own question about Vortex), or goes on again.
+    ui.setWaiting = (waiting) => {
+      if (!state.running) return;
+      $('#nxtk-status-text').textContent = waiting
+        ? NXTK.t('outcomeBlocked', null, 'Action required')
+        : statusLabel(ndc.runStatus);
     };
 
     ui.startDownload = (count, { resumed = false } = {}) => {

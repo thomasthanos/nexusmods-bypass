@@ -2352,6 +2352,10 @@
     "message": "Downloading a whole collection? First turn off \"Install Mods when downloaded\" in Vortex (Settings → Interface), or Vortex opens an installer for every mod. When the files have arrived, add the collection to Vortex: it installs them with the choices saved in the collection.",
     "description": "UI string."
   },
+  "dlgVortexAlwaysAllowTip": {
+    "message": "If your browser asks to open Vortex, tick \"Always allow\" first. Otherwise it asks again for every file.",
+    "description": "In the 'Send to Vortex' dialog. 'Always allow' is the box in the browser's own question."
+  },
   "dlgVortexOpenedTitle": {
     "message": "Did Vortex open?",
     "description": "UI string."
@@ -2379,6 +2383,14 @@
   "noticeVortexNotOpenedDetail": {
     "message": "If nothing happened, check that Vortex is installed, set to handle nxm:// links and signed in to the same Nexus account as this browser (and allow the browser prompt), then click the button again.",
     "description": "UI string."
+  },
+  "noticeBrowserAsksTitle": {
+    "message": "Is your browser asking to open Vortex?",
+    "description": "Notice while a Vortex run waits for the answer to the browser's own question."
+  },
+  "noticeBrowserAsksDetail": {
+    "message": "Tick \"Always allow\", then open the link. The rest is sent once you are back on this page.",
+    "description": "Below noticeBrowserAsksTitle. 'Always allow' is the box in the browser's own question."
   },
   "summarySent": {
     "message": "Sent"

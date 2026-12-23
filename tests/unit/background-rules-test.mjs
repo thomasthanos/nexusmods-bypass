@@ -38,6 +38,23 @@ import {
   assert.equal(trusted({ id: 'test-extension-id', tab: { id: 3 } }), false, 'a tab sender with no URL is refused');
   assert.equal(trusted({ id: 'test-extension-id' }), true, 'an extension context with no URL or tab is accepted');
 }
+{
+  // A page asks whether its own window has the focus (the browser's question about a nxm link, or Vortex in front).
+  const ask = (sender) => new Promise((resolve) => messageListeners[0]({ type: 'WINDOW_FOCUSED' }, { id: 'test-extension-id', url: 'https://www.nexusmods.com/x', ...sender }, resolve));
+  const { chrome } = global;
+  const saved = chrome.windows;
+  chrome.windows = { get: (id, callback) => {
+    chrome.runtime.lastError = id === 9 ? { message: 'No window with id: 9.' } : null;
+    callback(id === 9 ? undefined : { id, focused: id === 1 });
+    chrome.runtime.lastError = null;
+  } };
+  assert.deepEqual({ ...await ask({ tab: { id: 5, windowId: 1 } }) }, { ok: true, focused: true });
+  assert.deepEqual({ ...await ask({ tab: { id: 5, windowId: 2 } }) }, { ok: true, focused: false });
+  assert.deepEqual({ ...await ask({ tab: { id: 5, windowId: 9 } }) }, { ok: false, focused: null }, 'a window that is gone says nothing');
+  chrome.windows = undefined;
+  assert.deepEqual({ ...await ask({ tab: { id: 5, windowId: 1 } }) }, { ok: false, focused: null }, 'nor does a browser without windows');
+  chrome.windows = saved;
+}
 assert.equal(retryAfterMilliseconds('', 1, () => 0), 30000, 'first strike backs off 30s');
 assert.equal(retryAfterMilliseconds('', 2, () => 0), 60000, 'second strike doubles');
 assert.equal(retryAfterMilliseconds('', 3, () => 0), 120000, 'third strike doubles again');

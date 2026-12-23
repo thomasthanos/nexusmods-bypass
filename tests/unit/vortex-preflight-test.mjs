@@ -359,6 +359,7 @@ function createHarness(choice) {
     let resolveModal;
     NexusExt.UI.showVortexHandoffModal = () => new Promise((resolve) => { resolveModal = resolve; });
     const choosing = modal.ndc.runCollection([{ fileId: 1 }], null);
+    await new Promise((resolve) => setImmediate(resolve));
     modal.ndc.dispose();
     resolveModal('browser');
     await choosing;
@@ -726,6 +727,197 @@ function createHarness(choice) {
   } finally {
     NexusExt.Errors.request = savedRequest;
     NexusExt.NNW = savedNnw;
+  }
+
+  // A computer whose clock runs ahead of Nexus's took every link for an expired one, so a run sent nothing.
+  // Vortex hands the link to Nexus, which judges it by its own clock.
+  {
+    const realRequest = NexusExt.Errors.request;
+    const realNnw = NexusExt.NNW;
+    const realDocument = global.document;
+    const HOUR = 60 * 60 * 1000;
+    const run = async ({ nexusNow, madeAt, linkFor = (fileId) => fileId, link = null }) => {
+      const { ndc } = createHarness('vortex');
+      const cacheModes = [];
+      const recorded = [];
+      let summary = null;
+      let fileId = 0;
+      Object.assign(ndc, { pauseBetweenDownload: 0, showAlertsOnError: false, smallestFirst: false, checkVortexOpens: false });
+      Object.assign(ndc.ui, { incrementProgress() {}, log() {}, logText() {}, endDownload() {} });
+      ndc.showRunSummary = (value) => { summary = value; };
+      ndc.delayWithPause = async () => {};
+      NexusExt.Errors.record = (error) => { recorded.push(error.code); };
+      NexusExt.Storage.getRateLimit = async () => null;
+      NexusExt.Errors.request = async (url, options) => {
+        fileId = Number(/file_id=(\d+)/.exec(url)[1]);
+        cacheModes.push(options.cache || 'default');
+        return { ok: true, status: 200, finalUrl: url, serverTime: nexusNow,
+          text: link || `nxm://skyrimspecialedition/mods/1/files/${linkFor(fileId)}?key=k&expires=${Math.floor((madeAt + HOUR) / 1000)}&user_id=42` };
+      };
+      NexusExt.NNW = { parseDownloadURLFromResponse: () => null, parseNxmDownloadLink: (text) => text };
+      global.document = { location: {}, querySelector: () => null };
+      await ndc.runCollection([vortexMod(1, 'A.7z', 1), vortexMod(2, 'B.7z', 1)], null);
+      return { cacheModes, recorded, sent: summary.sentMods.map((mod) => mod.file.name), failed: summary.failedDownload.map(({ error }) => error.code), location: global.document.location.href };
+    };
+    const savedParser = globalThis.NXTKDownloadParser;
+    const savedValidate = NXTK.validateDownloadTarget;
+    NXTK.validateDownloadTarget = shared.NXTK.validateDownloadTarget;
+    vm.runInThisContext(fs.readFileSync('src/lib/download-url-parser.js', 'utf8'), { filename: 'src/lib/download-url-parser.js' });
+    try {
+      const now = Date.now();
+      const ahead = await run({ nexusNow: now - 48 * HOUR, madeAt: now - 48 * HOUR });
+      assert.deepEqual(ahead.sent, ['A.7z', 'B.7z'], 'a clock two days ahead does not stop the run');
+      assert.deepEqual(ahead.cacheModes, ['default', 'no-store', 'default'], 'only the first link is asked for twice, past the cache');
+      assert.match(ahead.location, /files\/2\?key=k/);
+
+      const dead = await run({ nexusNow: now, madeAt: now - 3 * HOUR });
+      assert.deepEqual(dead.sent, [], 'a link expired by Nexus\'s own clock is still not sent');
+      assert.deepEqual(dead.failed, ['no_nmm_link', 'no_nmm_link'], 'and is not called an unsafe link');
+      const other = await run({ nexusNow: now, madeAt: now, linkFor: () => 99 });
+      assert.deepEqual(other.failed, ['no_nmm_link', 'no_nmm_link'], 'nor is a link for another file');
+      const unsafe = await run({ nexusNow: now, madeAt: now, link: 'https://evil.example/file.zip' });
+      assert.deepEqual(unsafe.failed, ['unsafe_download_url', 'unsafe_download_url'], 'only a link to somewhere else is');
+      assert.deepEqual((await run({ nexusNow: now, madeAt: now })).cacheModes, ['default', 'default'], 'a good link is asked for once');
+    } finally {
+      NexusExt.Errors.request = realRequest;
+      NexusExt.NNW = realNnw;
+      global.document = realDocument;
+      globalThis.NXTKDownloadParser = savedParser;
+      NXTK.validateDownloadTarget = savedValidate;
+      delete NexusExt.Errors.record;
+    }
+  }
+
+  // Browsers ask before they open a nxm link, for every link until "Always allow" is ticked. As real ones did it
+  // on 2026-12-23: Firefox 162 drops a link that comes while it asks (3 of 6 files reached Vortex when each answer
+  // took 6 s, 1 of 6 when nobody answered, and the run said "6 sent"); Chrome 158 puts its questions in a row. The page
+  // has no focus while it asks, and has it again with the answer, until Vortex comes to the front.
+  {
+    const real = { document: global.document, wait: NXTK.waitForProtocolHandoff, gaps: [NXTK.MIN_HANDOFF_GAP_SECONDS, NXTK.VORTEX_STARTUP_GAP_SECONDS] };
+    // allowed: "Always allow" was ticked before; tickAt: it is ticked in the nth question; drops: Firefox, not Chrome;
+    // front: what Vortex does with a link: '' (stays where it is), 'front' (takes the focus) or 'covers' (hides the page
+    // too); backAfterMs: how long the person looks at Vortex before coming back; away: another program is in front.
+    const run = async ({ allowed = false, tickAt = 0, answerMs = 50, askDelayMs = 0, drops = true, front = '', backAfterMs = 80, away = false, memory = { confirmed: true, failStreak: 0 }, stopAt = 0, check = true, count = 4, retries = 0 }) => {
+      const { ndc } = createHarness('vortex');
+      const browser = { asking: 0, waiting: [], questions: 0, delivered: [], lost: [], order: [], notices: 0, open: 0, dialogs: 0 };
+      const listeners = new Set();
+      const target = {
+        addEventListener: (type, fn) => { listeners.add(`${type}`).add(fn); (fn.types ||= new Set()).add(type); },
+        removeEventListener: (type, fn) => { fn.types?.delete(type); }
+      };
+      const fire = (type) => { for (const fn of [...listeners]) if (fn.types?.has(type)) fn({ type, isTrusted: true }); };
+      let covered = false;
+      const later = (ms, fn) => new Promise((resolve) => setTimeout(() => { fn(); resolve(); }, ms));
+      const jobs = [];
+      const page = () => !away && !browser.asking;
+      const leave = (hide) => {
+        if (!away) { away = true; fire('blur'); if (backAfterMs) jobs.push(later(backAfterMs, comeBack)); }
+        if (hide && !covered) { covered = true; fire('visibilitychange'); }
+      };
+      const comeBack = () => {
+        away = false;
+        if (covered) { covered = false; fire('visibilitychange'); }
+        if (page()) fire('focus');
+      };
+      if (away && backAfterMs) jobs.push(later(backAfterMs, comeBack));
+      const deliver = (id) => {
+        browser.delivered.push(id);
+        if (front) jobs.push(later(6, () => leave(front === 'covers')));
+      };
+      const ask = (id) => {
+        browser.asking = id;
+        browser.questions += 1;
+        const nth = browser.questions;
+        if (!away) fire('blur');
+        if (stopAt === nth) { setTimeout(() => { ndc.runStatus = 3; }, 40); return; }
+        const answer = () => {
+          if (away) { jobs.push(later(10, answer)); return; } // nobody at the page to answer
+          browser.order.push(`answer ${id}`);
+          if (tickAt === nth) allowed = true;
+          browser.asking = 0;
+          fire('focus');
+          deliver(id);
+          if (browser.waiting.length) ask(browser.waiting.shift());
+        };
+        jobs.push(later(answerMs, answer));
+      };
+      const open = (link) => {
+        const id = Number(/files\/(\d+)/.exec(link)[1]);
+        browser.order.push(`link ${id}`);
+        const take = () => {
+          if (allowed) deliver(id);
+          else if (!browser.asking) ask(id);
+          else (drops ? browser.lost : browser.waiting).push(id);
+        };
+        if (askDelayMs) jobs.push(later(askDelayMs, take)); else take();
+      };
+      global.document = { ...target, location: { set href(link) { open(link); } }, querySelector: () => null, get visibilityState() { return covered ? 'hidden' : 'visible'; }, hasFocus: page };
+      NXTK.waitForProtocolHandoff = (given) => shared.NXTK.waitForProtocolHandoff({ ...given, win: target, doc: global.document, timeoutMs: 30, maxMs: 60, pollMs: 5 });
+      NXTK.readVortexOpenState = async () => memory;
+      NXTK.recordVortexOpenEvent = async (event) => { memory = shared.NXTK.vortexOpenNext(memory, event); return memory; };
+      NXTK.shouldAskVortexOpened = shared.NXTK.shouldAskVortexOpened;
+      NXTK.createNxmPromptGate = (given) => shared.NXTK.createNxmPromptGate({ ...given, win: target, doc: global.document, windowFocused: async () => !away, readMemory: NXTK.readVortexOpenState, record: NXTK.recordVortexOpenEvent, promptMs: 20, lateMs: 70, pollMs: 4 });
+      NexusExt.UI.showNotice = () => { browser.notices += 1; browser.open += 1; return { dismiss() { browser.open -= 1; } }; };
+      NexusExt.UI.showVortexOpenedModal = async () => { browser.dialogs += 1; return 'yes'; };
+      Object.assign(ndc, { pauseBetweenDownload: 0, showAlertsOnError: false, smallestFirst: false, checkVortexOpens: check });
+      let summary = null; let outcome = '';
+      Object.assign(ndc.ui, { incrementProgress() {}, log() {}, logText() {}, endDownload(value) { outcome = value; } });
+      ndc.showRunSummary = (value) => { summary = value; };
+      NexusExt.Storage.getRateLimit = async () => null;
+      ndc.fetchDownloadLinkWithRetry = async (mod) => ({ downloadUrl: `nxm://skyrimspecialedition/mods/1/files/${mod.fileId}?key=k&expires=${Math.floor(Date.now() / 1000) + 3600}&user_id=42` });
+      const mods = Array.from({ length: count }, (_, i) => vortexMod(i + 1, `${i + 1}.7z`, 1));
+      if (retries) for (const mod of mods) await ndc.retryMod(mod);
+      else await ndc.runCollection(mods, null);
+      for (let n = -1; n !== jobs.length;) { n = jobs.length; await Promise.all(jobs); }
+      return { ...browser, sent: summary?.sentMods.length, outcome, noPrompt: memory.noPrompt === true };
+    };
+    const openedModal = NexusExt.UI.showVortexOpenedModal;
+    Object.assign(NXTK, { MIN_HANDOFF_GAP_SECONDS: 0.02, VORTEX_STARTUP_GAP_SECONDS: 0 });
+    try {
+      const all = [1, 2, 3, 4];
+      const fresh = { confirmed: false, failStreak: 0 };
+      const slowly = { answerMs: 250 }; // longer than the pause between two files (100 ms at least)
+      const ticked = await run({ tickAt: 1 });
+      assert.deepEqual([ticked.delivered, ticked.lost], [all, []], 'every file reaches Vortex when the first question is answered with the tick');
+      assert.deepEqual(ticked.order, ['link 1', 'answer 1', 'link 2', 'link 3', 'link 4'], 'no link goes out while the browser asks, and the run goes on by itself after the answer');
+      assert.deepEqual([ticked.notices, ticked.open, ticked.noPrompt], [1, 0, true], 'one note while it waits, gone afterwards; this browser is remembered as one that no longer asks');
+      const never = await run(slowly);
+      assert.deepEqual([never.delivered, never.lost, never.questions, never.noPrompt], [all, [], 4, false], 'without the tick it asks each time, and no file is lost');
+      const chrome = await run({ ...slowly, drops: false });
+      assert.equal(chrome.waiting.length, 0);
+      assert.deepEqual(chrome.order, never.order, 'and in Chrome the questions do not pile up');
+      const always = await run({ allowed: true });
+      assert.deepEqual([always.delivered, always.notices, always.noPrompt], [all, 0, true], 'a browser that does not ask changes nothing');
+      const stopped = await run({ stopAt: 1, memory: fresh });
+      assert.deepEqual([stopped.order, stopped.sent, stopped.outcome, stopped.open, stopped.dialogs], [['link 1'], 1, 'stopped', 0, 0], 'Stop ends the wait, and nothing is asked after it');
+      const slow = await run({ askDelayMs: 45, tickAt: 1 });
+      assert.deepEqual([slow.delivered, slow.lost], [all, []], 'a question that comes late (a slow computer) is seen before the next link');
+      const unseen = await run({ away: true, tickAt: 1 });
+      assert.deepEqual([unseen.delivered, unseen.lost], [all, []], 'a question nobody saw come up is waited for as well');
+      const awayAllowed = await run({ away: true, backAfterMs: 0, allowed: true, memory: { confirmed: true, failStreak: 0, noPrompt: true } });
+      assert.deepEqual([awayAllowed.delivered, awayAllowed.notices], [all, 0], 'a browser that no longer asks sends on with nobody at the page');
+      const otherManager = await run({ ...slowly, check: false });
+      assert.deepEqual([otherManager.delivered, otherManager.lost], [all, []], 'the question is the browser\'s: also with "Check that Vortex opens" off');
+      const retried = await run({ retries: 1 });
+      assert.deepEqual([retried.delivered, retried.lost], [all, []], '"Retry failed" sends one after another too');
+
+      // Vortex comes to the front with every link (its default). Nobody sees then whether the browser asks again, so
+      // the run waits for the person until it has seen one link go without a question.
+      for (const front of ['front', 'covers']) {
+        const known = await run({ front, allowed: true, backAfterMs: 0, memory: fresh });
+        assert.deepEqual([known.delivered, known.notices, known.dialogs, known.noPrompt], [all, 0, 0, true], `${front}: a browser that does not ask sends every file without waiting for anybody`);
+        const tickedFirst = await run({ front, tickAt: 1, memory: fresh });
+        assert.deepEqual([tickedFirst.delivered, tickedFirst.lost, tickedFirst.dialogs, tickedFirst.noPrompt], [all, [], 0, true], `${front}: "Did Vortex open?" is not asked when Vortex opened after the answer`);
+        const eachTime = await run({ ...slowly, front, memory: fresh });
+        assert.deepEqual([eachTime.delivered, eachTime.lost, eachTime.questions, eachTime.noPrompt], [all, [], 4, false], `${front}: no file is lost when it asks each time`);
+      }
+    } finally {
+      [NXTK.MIN_HANDOFF_GAP_SECONDS, NXTK.VORTEX_STARTUP_GAP_SECONDS] = real.gaps;
+      NXTK.waitForProtocolHandoff = real.wait;
+      global.document = real.document;
+      if (openedModal) NexusExt.UI.showVortexOpenedModal = openedModal; else delete NexusExt.UI.showVortexOpenedModal;
+      delete NXTK.readVortexOpenState; delete NXTK.recordVortexOpenEvent; delete NXTK.createNxmPromptGate; delete NexusExt.UI.showNotice;
+    }
   }
 
   // Pause holds the run after a skipped file too; the next file used to be sent while "Paused" showed.

@@ -2230,9 +2230,15 @@ async function newerNexusFilesKeepTheirOwnName() {
     await single('', { archiveBase: 'Kaidan Revoiced - Community Expansion (KRCE)-135345-2-0-0-1751561820' });
     assert.equal(started.at(-1).filename, 'Kaidan Revoiced - Community Expansion (KRCE)-135345-2-0-0-1751561820.zip',
       'a single file in Firefox gets Nexus\'s classic name, with its real extension');
-    await context.startNdcDownload({ id: 'job-uuid', folder: collectionFolder },
-      { ...item, modId: '82395', version: '1.0.2', date: 1751561820 }, uuid);
+    // Through the queue's own validation: it dropped the upload time, so a collection's file never got this name.
+    const queued = sanitizeNdcJobItem({ fileId: 798212, historyId: '798212', gameId: 1704, name: 'Animation Queue Fix',
+      modName: 'Animation Queue Fix', modId: 82395, version: '1.0.2', date: 1751561820,
+      pageUrl: 'https://www.nexusmods.com/skyrimspecialedition/mods/82395', sizeKb: 10 });
+    await context.startNdcDownload({ id: 'job-uuid', folder: collectionFolder }, queued, uuid);
     assert.equal(started.at(-1).filename, 'Collection (Rev 54)/Animation Queue Fix-82395-1-0-2-1751561820.zip', 'and so does a collection file');
+    for (const date of [undefined, null, '', 'soon', -1, 0, 1.5, {}, Infinity]) {
+      assert.equal(sanitizeNdcJobItem({ ...queued, date }).date, 0, `no upload time is made up from ${String(date)}`);
+    }
 
     // Issue #62 (Firefox 4.1.5): the CDN exposes no Content-Disposition to the extension without a host
     // permission (Access-Control-Allow-Origin: *, no Access-Control-Expose-Headers), so the published name was

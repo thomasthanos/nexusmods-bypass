@@ -1063,6 +1063,12 @@ await (async () => {
   assert.ok(portal.querySelector('.nxm-modal-header h2 .nxtk-modal-brand'), 'and its name tag');
   assert.equal(portal.querySelectorAll('.nxtk-modal-brand').length, 1, 'once');
   assert.equal(portal.querySelector('.nxm-button').textContent, 'Download', 'Nexus\'s own button is left as it is');
+  // "Hide ads and Premium panels" switched while the window is open: the banner stayed hidden until a reload.
+  const hides = () => [banner.classList.contains('nxtk-upsell-hidden'), /to-premium/.test(portal.querySelector('style[data-nxtk-modal-style]')?.textContent)];
+  for (const on of [false, true]) {
+    w.NexusExt.NNW.updateConfig({ ...w.NXTK.DEFAULTS, AutoStartDownload: false, UseOfficialApi: false, HidePremiumUpsells: on });
+    await waitForState(() => hides().every((hidden) => hidden === on), `switched ${on ? 'on' : 'off'}, the open window ${on ? 'hides' : 'shows'} the banner`);
+  }
   console.log('download window look behavior OK');
 })();
 

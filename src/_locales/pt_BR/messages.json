@@ -1992,6 +1992,9 @@
   "dlgVortexCollectionTip": {
     "message": "Vai baixar uma coleção inteira? Primeiro desative \"Install Mods when downloaded\" no Vortex (Settings → Interface), senão o Vortex abre um instalador para cada mod. Quando os arquivos chegarem, adicione a coleção ao Vortex: ele os instala com as opções salvas na coleção."
   },
+  "dlgVortexAlwaysAllowTip": {
+    "message": "Se o navegador perguntar se deve abrir o Vortex, marque primeiro \"Permitir sempre\". Senão, ele pergunta de novo a cada arquivo."
+  },
   "dlgVortexOpenedTitle": {
     "message": "O Vortex abriu?"
   },
@@ -2012,6 +2015,12 @@
   },
   "noticeVortexNotOpenedDetail": {
     "message": "Se nada aconteceu, verifique se o Vortex está instalado, configurado para links nxm:// e conectado à mesma conta da Nexus que este navegador (e permita o aviso do navegador) e clique no botão novamente."
+  },
+  "noticeBrowserAsksTitle": {
+    "message": "O navegador está perguntando se deve abrir o Vortex?"
+  },
+  "noticeBrowserAsksDetail": {
+    "message": "Marque \"Permitir sempre\" e depois abra o link. O restante é enviado assim que você voltar a esta página."
   },
   "summarySent": {
     "message": "Enviados"

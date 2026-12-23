@@ -146,6 +146,20 @@ test('collection folder setting survives a reload and uses the revision loaded f
   await tab.locator('#nxtk-stop').click();
 });
 
+test('Send to Vortex: the start dialog says to tick "Always allow" until the browser is known not to ask', async () => {
+  const known = { nxtk_vortex_open: { confirmed: true, failStreak: 0, noPrompt: true } };
+  for (const [memory, tips] of [[{}, 1], [known, 0]]) {
+    await resetStorage(ctx, { nxtk_settings: { AutoErrorReports: false, NDC_downloadMethod: 0 }, ...memory });
+    const tab = await nexusPage(COLLECTION_URL);
+    await tab.locator('#nxtk-dl-all').click();
+    const dialog = tab.locator('#nxtk-vortex-check-modal');
+    await expect(dialog.getByText('Install Mods when downloaded')).toBeVisible();
+    await expect(dialog.getByText('tick "Always allow" first')).toHaveCount(tips);
+    await tab.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  }
+});
+
 test('Wabbajack modlist on a collection page: it replaces the collection deck in place, and closing it brings that deck back', async () => {
   const tab = await nexusPage(COLLECTION_URL);
   const collectionDeck = tab.locator('#nxtk-control-deck');

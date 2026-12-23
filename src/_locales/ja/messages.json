@@ -1908,6 +1908,9 @@
   "dlgVortexCollectionTip": {
     "message": "コレクション全体をダウンロードする場合は、先に Vortex の「Install Mods when downloaded」（Settings → Interface）をオフにしてください。オンのままだと、MOD ごとにインストーラーが開きます。ファイルが揃ったらコレクションを Vortex に追加してください。コレクションに保存された選択でインストールされます。"
   },
+  "dlgVortexAlwaysAllowTip": {
+    "message": "ブラウザーが Vortex を開くか確認してきたら、先に「常に許可」にチェックを入れてください。入れないと、ファイルごとに毎回確認されます。"
+  },
   "dlgVortexOpenedTitle": {
     "message": "Vortex は開きましたか？"
   },
@@ -1928,6 +1931,12 @@
   },
   "noticeVortexNotOpenedDetail": {
     "message": "何も起きなかった場合は、Vortex がインストールされ、nxm:// リンクを処理するよう設定され、このブラウザーと同じ Nexus アカウントでサインインしているか確認し（ブラウザーの確認を許可して）、もう一度ボタンをクリックしてください。"
+  },
+  "noticeBrowserAsksTitle": {
+    "message": "ブラウザーが Vortex を開くか確認していませんか？"
+  },
+  "noticeBrowserAsksDetail": {
+    "message": "「常に許可」にチェックを入れてからリンクを開いてください。このページに戻ると残りが送信されます。"
   },
   "summarySent": {
     "message": "送信済み"

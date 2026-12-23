@@ -532,6 +532,8 @@ const netFail = () => ({ ok: false, status: 0, text: '', error: { code: 'network
     const swapped = await on.applyUpdatePolicy([mod(1, 'exact'), mod(1, 'latest'), mod(1, 'prefer'), mod(1, 'unknown')]);
     assert.deepEqual([...swapped].map((m) => m.fileId), [1, 2, 2, 1]);
     assert.equal(swapped[1].file.url, 'https://www.nexusmods.com/skyrimspecialedition/mods/9?tab=files&file_id=2');
+    // Firefox names an archive "<file name>-<mod id>-<version>-<upload time>": all of it the newer file's.
+    assert.equal(swapped[1].file.date, 2, 'the swapped file has its own upload time');
     assert.equal(lookups.length, 2, 'exact and unknown policies cost no request');
     on.followUpdatePolicy = false;
     assert.equal((await on.applyUpdatePolicy([mod(1, 'latest')]))[0].fileId, 1, 'setting off: never swaps');

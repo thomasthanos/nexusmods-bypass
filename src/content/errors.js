@@ -486,6 +486,7 @@ window.NexusExt = window.NexusExt || {};
         finalUrl,
         contentType,
         rateLimit,
+        serverTime: Date.parse(response.headers?.get?.('Date') || '') || 0,
         error: null
       };
     } catch (cause) {

@@ -450,15 +450,18 @@ window.NexusExt = window.NexusExt || {};
     // Nothing here is recorded: the run retries a file and waits out a lost connection, and every
     // attempt was reported on its own (mostly from tabs in the background) even when the file then
     // went through. The run records how a file ends (recordFileFailure).
-    async fetchDownloadLink(mod) {
+    // reload: past the browser's cache, for a link that looks expired (fetchFreshLink).
+    async fetchDownloadLink(mod, { reload = false } = {}) {
       const pageResponse = await Errors.request(this.fileLinkFor(mod), {
-        credentials: 'include'
+        credentials: 'include',
+        ...(reload ? { cache: 'no-store' } : {})
       }, {
         timeoutMs: this.requestTimeout,
         context: 'Loading Vortex download link',
         signal: this.downloadSignal,
         record: false
       });
+      if (reload && pageResponse.serverTime) this.clockOffsetMs = pageResponse.serverTime - Date.now();
       const text = pageResponse.text;
       const pageLoginError = Auth?.getResponseLoginError?.(pageResponse, 'Loading collection download link');
       if (pageLoginError) return { downloadUrl: '', text, rateLimit: pageResponse.rateLimit, error: pageLoginError };
@@ -628,11 +631,11 @@ window.NexusExt = window.NexusExt || {};
       return Errors.normalize(result?.error || Errors.create('no_nmm_link', { record: false }));
     }
 
-    async fetchDownloadLinkWithRetry(mod, { attempts = 2, delayMs = 500, onAttemptFailed = null } = {}) {
+    async fetchDownloadLinkWithRetry(mod, { attempts = 2, delayMs = 500, onAttemptFailed = null, reload = false } = {}) {
       let result;
       for (let attempt = 1; attempt <= attempts; attempt++) {
         try {
-          result = await this.fetchDownloadLink(mod);
+          result = await this.fetchDownloadLink(mod, { reload });
         } catch (cause) {
           result = {
             downloadUrl: '',
@@ -681,6 +684,14 @@ window.NexusExt = window.NexusExt || {};
       return `${mod.file.url}&nmm=1`;
     }
 
+    // Whether Nexus would call the link expired. Judged by Nexus's own clock once one looked expired: on a
+    // computer whose clock runs ahead every link did, and a run sent none, while Vortex takes them (it hands
+    // the link to Nexus and never checks the time itself).
+    linkExpired(link) {
+      return NXTK.isNxmLinkExpired(link, Date.now() + (this.clockOffsetMs || 0));
+    }
+
+    // Hands one link to Vortex. False when it must not be sent; handOffError then says why.
     handOffDownload(mod, downloadUrl, prefix) {
       const sizeStr = convertSize(mod.file.size);
       const fileName = escapeHtml(mod.file.name);
@@ -694,6 +705,7 @@ window.NexusExt = window.NexusExt || {};
           context: 'Validating download target',
           technicalMessage: `rejected: ${verdict.detail} | method=vortex`
         });
+        this.handOffError = error;
         this.ui.log(`${prefix} ${escapeHtml(Errors.toLogMessage(error))} ${link}`, 'error');
         return false;
       }
@@ -709,19 +721,59 @@ window.NexusExt = window.NexusExt || {};
           technicalMessage: 'the nxm link names another file',
           fileIdentity: { expectedId: wanted, receivedId: linkedFile }
         });
+        this.handOffError = error;
         this.ui.log(`${prefix} ${escapeHtml(Errors.toLogMessage(error))} ${link}`, 'error');
         return false;
       }
 
-      if (NXTK.isNxmLinkExpired(downloadUrl)) {
+      if (this.linkExpired(downloadUrl)) {
+        this.handOffError = Errors.create('no_nmm_link', {
+          context: 'Checking the Vortex link',
+          technicalMessage: 'the nxm link has expired'
+        });
         this.ui.log(`${prefix} ${T('logLinkExpired', 'Link expired before it could be sent to Vortex.')} ${link}`, 'error');
         return false;
       }
 
       this.noteVortexAccount(downloadUrl);
       this.ui.log(`${prefix} ${T('logSendingToVortex', 'Sending to Vortex:')} ${link} ${meta}`);
+      this.promptGate ??= NXTK.createNxmPromptGate?.() || null;
+      this.promptGate?.sent();
       document.location.href = downloadUrl;
       return true;
+    }
+
+    // Holds the run while the browser may be asking whether to open the last link in Vortex: Firefox drops the next
+    // one meanwhile, Chrome asks once more for each (NXTK.createNxmPromptGate). It goes on by itself once answered.
+    // False when the run was stopped first.
+    async browserDoneAsking() {
+      if (!this.promptGate) return !this.isStopped();
+      let waited = false;
+      const goOn = await this.promptGate.settled(this.promptWait(() => { waited = true; }));
+      // The link left with the answer only, so Vortex gets the usual time from there on. It also comes to the front in
+      // that time, and not just when the browser asks about the next link.
+      if (goOn && waited) await this.delayWithPause((NXTK.MIN_HANDOFF_GAP_SECONDS || 0) * 1000);
+      return !this.isStopped();
+    }
+
+    promptWait(onOver = null) {
+      return {
+        isStopped: () => this.isStopped() || !!this.downloadSignal?.aborted,
+        onWait: (why) => {
+          const title = T('noticeBrowserAsksTitle', 'Is your browser asking to open Vortex?');
+          const detail = T('noticeBrowserAsksDetail', 'Tick "Always allow", then open the link. The rest is sent once you are back on this page.');
+          NXTK.noteActivity?.('info', [`Vortex hand-off: waiting, ${why === 'asking' ? 'the browser asks whether to open the link' : 'the page was not in front to see whether the browser asks'}`]);
+          this.ui?.logText(`${title} ${detail}`, 'info');
+          this.ui?.setWaiting?.(true);
+          const notice = NexusExt.UI?.showNotice?.({ id: 'browser-asks', title, detail, ms: 0 });
+          return () => {
+            notice?.dismiss?.();
+            this.ui?.setWaiting?.(false);
+            NXTK.noteActivity?.('info', ['Vortex hand-off: going on']);
+            onOver?.();
+          };
+        }
+      };
     }
 
     // Vortex refuses a link signed for another account ("Invalid download links"), and the browser
@@ -745,10 +797,10 @@ window.NexusExt = window.NexusExt || {};
     // is about to) is logged and fetched again once instead of being sent dead.
     async fetchFreshLink(mod, options = {}, prefix = '') {
       let result = await this.fetchDownloadLinkWithRetry(mod, options);
-      if (result.downloadUrl && NXTK.isNxmLinkExpired(result.downloadUrl)) {
+      if (result.downloadUrl && this.linkExpired(result.downloadUrl)) {
         const link = `<a href="${escapeHtml(this.fileLinkFor(mod))}" target="_blank" rel="noopener noreferrer">${escapeHtml(mod.file.name)}</a>`;
         this.ui.log(`${prefix} ${T('logLinkExpiredRefetch', 'Link expired, fetching a new one.')} ${link}`.trim(), 'info');
-        result = await this.fetchDownloadLinkWithRetry(mod, options);
+        result = await this.fetchDownloadLinkWithRetry(mod, { ...options, reload: true });
       }
       return result;
     }
@@ -763,13 +815,15 @@ window.NexusExt = window.NexusExt || {};
       }
       let reason = '';
       NXTK.noteActivity?.('info', ['Vortex hand-off: watching whether Vortex opens (collection)']);
-      const picked = await NXTK.waitForProtocolHandoff({ timeoutMs: VORTEX_CONFIRM_TIMEOUT_MS, maxMs: NXTK.PROTOCOL_BLUR_OPENED_MS, onResult: (r) => { reason = r; } });
+      const look = () => NXTK.waitForProtocolHandoff({ timeoutMs: VORTEX_CONFIRM_TIMEOUT_MS, maxMs: NXTK.PROTOCOL_BLUR_OPENED_MS, onResult: (r) => { reason = r; } });
+      const picked = await (this.promptGate ? this.promptGate.opened(look, this.promptWait()) : look());
       NXTK.noteActivity?.('info', [`Vortex hand-off: ${picked ? 'Vortex opened' : 'no sign Vortex opened'} (${reason || 'unknown'})`]);
       if (picked) {
         await NXTK.recordVortexOpenEvent?.('opened');
         this.ui.logText(T('logVortexOpened', 'Vortex picked up the first link; sending the rest.'), 'info');
         return true;
       }
+      if (this.isStopped()) return true; // nothing left to ask about: the run loop ends it
       // A "yes" is remembered for this browser profile; the question comes back only after a "no"
       // or a hand-off that showed no sign of Vortex.
       const memory = await NXTK.readVortexOpenState?.();
@@ -794,7 +848,7 @@ window.NexusExt = window.NexusExt || {};
     }
 
     async retryMod(mod, { type = null, onSucceeded = null } = {}) {
-      if (this.isStopped()) {
+      if (!(await this.browserDoneAsking())) {
         this.ui?.logText(T('logRetryIgnored', 'Retry ignored: this collection run was stopped.'), 'info');
         return;
       }
@@ -1472,7 +1526,9 @@ window.NexusExt = window.NexusExt || {};
 
       if (this.downloadMethod === DOWNLOAD_METHOD_VORTEX
         && typeof NexusExt.UI?.showVortexHandoffModal === 'function') {
-        const choice = await NexusExt.UI.showVortexHandoffModal();
+        const memory = await NXTK.readVortexOpenState?.();
+        if (stopped()) return;
+        const choice = await NexusExt.UI.showVortexHandoffModal({ browserMayAsk: memory?.noPrompt !== true });
         if (stopped()) return;
         if (choice === 'cancel') {
           this.ui.logText(T('logCanceledBeforeStart', 'Download canceled before start.'), 'info');
@@ -1588,6 +1644,7 @@ window.NexusExt = window.NexusExt || {};
           this.ui.log(`[${modNumber}] ${T('logResendingVortex', 'Sent to Vortex before; sending again (Vortex skips files it already has)')} <a href="${fileUrl}" target="_blank" rel="noopener noreferrer">${fileName}</a>`);
         }
 
+        await this.browserDoneAsking();
         await this.waitOutRateLimit();
         // Pause holds the run here as well. After a skipped or failed file nothing else waits, so the
         // next file was looked up and sent to Vortex while the deck said "Paused".
@@ -1686,10 +1743,7 @@ window.NexusExt = window.NexusExt || {};
           }
         } else if (!this.handOffDownload(mod, downloadResult.downloadUrl, `[${modNumber}]`)) {
           this.advanceVortexRun();
-          failedDownload.push({
-            mod,
-            error: Errors.create('unsafe_download_url', { context: 'Validating download target' })
-          });
+          failedDownload.push({ mod, error: this.handOffError });
         } else {
           this.advanceVortexRun();
           NXTK.bumpTotalDownloads?.();
@@ -1978,6 +2032,7 @@ window.NexusExt = window.NexusExt || {};
             fileId: next.fileId,
             name: next.name || mod.file.name,
             version: next.version || mod.file.version,
+            date: next.date || mod.file.date,
             size: Number(next.size) || mod.file.size,
             uri: next.uri || mod.file.uri,
             url: `https://www.nexusmods.com/${domain}/mods/${mod.file.mod.modId}?tab=files&file_id=${next.fileId}`
