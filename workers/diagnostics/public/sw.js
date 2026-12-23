@@ -2,7 +2,7 @@
 'use strict';
 
 const ROOT = `${self.location.origin}/`;
-const ISSUE_TRIGGERS = new Set(['NEW_CRITICAL', 'REGRESSION', 'SPIKE_DETECTED', 'UPSTREAM_CHANGE']);
+const ISSUE_TRIGGERS = new Set(['NEW_CRITICAL', 'REGRESSION', 'SPIKE_DETECTED', 'UPSTREAM_CHANGE', 'STILL_FAILING']);
 const REVIEW_ID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 
 function notificationUrl(data) {
@@ -14,6 +14,8 @@ function notificationUrl(data) {
     if (data.trigger === 'NEW_REVIEW' && data.issue_id === null && data.fingerprint === null
       && typeof data.review_id === 'string' && REVIEW_ID.test(data.review_id)
       && url.search === `?review=${data.review_id}`) return url.href;
+    if (data.trigger === 'GITHUB_ACTIVITY' && data.issue_id === null && data.fingerprint === null
+      && Number.isSafeInteger(data.github_number) && data.github_number > 0 && url.search === `?github=${data.github_number}`) return url.href;
     if (!ISSUE_TRIGGERS.has(data.trigger) || !Number.isSafeInteger(data.issue_id) || data.issue_id < 1
       || !/^[a-f0-9]{64}$/.test(data.fingerprint) || url.search !== `?issue=${data.issue_id}`) return ROOT;
     return url.href;
@@ -25,7 +27,7 @@ function text(value, limit) {
 }
 
 function notificationPayload(event) {
-  const fallback = { title: 'Diagnostics update', body: 'Open the dashboard to review diagnostics.',
+  const fallback = { title: 'NexusMods Bypass', body: 'Κάτι νέο. Άνοιξε την εφαρμογή για να το δεις.',
     tag: 'diagnostics-update', data: { url: ROOT, trigger: 'FALLBACK' }, badge: null };
   try {
     const input = event.data?.json();
@@ -35,12 +37,13 @@ function notificationPayload(event) {
     const isTest = input.data?.trigger === 'TEST' && input.data?.issue_id === null && input.data?.fingerprint === null
       && input.data?.url === ROOT && input.tag === 'diagnostics-test';
     const isReview = input.data?.trigger === 'NEW_REVIEW' && url !== ROOT && input.tag === `store-review:${input.data.review_id}`;
-    if ((!isTest && url === ROOT) || (!isTest && !isReview && input.tag !== input.data.fingerprint)) return fallback;
+    const isGithub = input.data?.trigger === 'GITHUB_ACTIVITY' && url !== ROOT && input.tag === `github:${input.data.github_number}`;
+    if ((!isTest && url === ROOT) || (!isTest && !isReview && !isGithub && input.tag !== input.data.fingerprint)) return fallback;
     const title = text(input.title, 80); const body = text(input.body, 240);
     if (!title || !body) return fallback;
-    return { title, body, tag: isTest ? 'diagnostics-test' : isReview ? input.tag : input.data.fingerprint,
+    return { title, body, tag: input.tag,
       data: { url, issue_id: input.data.issue_id, fingerprint: input.data.fingerprint, trigger: input.data.trigger,
-        ...(isReview ? { review_id: input.data.review_id } : {}) },
+        ...(isReview ? { review_id: input.data.review_id } : {}), ...(isGithub ? { github_number: input.data.github_number } : {}) },
       badge: typeof input.badge_count === 'number' && Number.isFinite(input.badge_count) ? Math.min(9999, Math.max(0, Math.floor(input.badge_count))) : null };
   } catch { return fallback; }
 }
@@ -48,10 +51,14 @@ function notificationPayload(event) {
 self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
     const payload = notificationPayload(event);
+    // One notification per problem or thread: a phone that does not replace by tag has the older one closed first.
+    try { for (const shown of await self.registration.getNotifications?.({ tag: payload.tag }) ?? []) shown.close(); } catch { /* The new one still shows. */ }
     await self.registration.showNotification(payload.title, {
-      body: payload.body, tag: payload.tag, data: payload.data,
+      body: payload.body, tag: payload.tag, data: payload.data, lang: 'el',
+      // The same problem going on updates its number quietly; anything else is news and rings.
+      renotify: payload.data.trigger !== 'STILL_FAILING',
       icon: '/icons/icon-192.png', badge: '/icons/badge-96.png',
-      actions: [{ action: 'open', title: payload.data.trigger === 'NEW_REVIEW' ? 'Open review' : 'Open dashboard' }, { action: 'close', title: 'Close' }]
+      actions: [{ action: 'open', title: 'Άνοιγμα' }, { action: 'close', title: 'Κλείσιμο' }]
     });
     try {
       if (payload.badge === 0) await self.navigator.clearAppBadge?.();

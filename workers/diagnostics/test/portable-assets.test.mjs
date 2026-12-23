@@ -22,8 +22,8 @@ async function fixture(t, source) {
 
 test('portable files exactly match the public text and binary assets without private caches', async (t) => {
   const f = await fixture(t);
-  assert.equal(Object.keys(f.files).length, 17);
-  assert.ok(f.files['/growth.js']);
+  assert.equal(Object.keys(f.files).length, 24);
+  for (const page of ['home', 'problems', 'problem-sheet', 'store', 'github', 'settings', 'push', 'text']) assert.ok(f.files[`/${page}.js`], page);
   assert.ok(f.files['/ui.js']);
   assert.ok(f.files['/ui-icons.js']);
   assert.ok(!Object.keys(f.files).some((name) => name.includes('.assetsignore')));

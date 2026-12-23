@@ -11,6 +11,7 @@ import { sendTestNotification } from '../services/notifications.ts';
 import { getGithubIssues } from '../services/github.ts';
 import { getGithubDiscussions } from '../services/github-discussions.ts';
 import { autoFixOf } from '../services/auto-fix.ts';
+import { UNSEEN_ISSUE } from '../services/badge.ts';
 import { ENVIRONMENT_CATEGORIES } from '../services/ruleEngine.ts';
 import { codesMatching, plainIssue } from '../services/plain.ts';
 import { syncIssueDiscord } from '../services/issue-discord.ts';
@@ -97,10 +98,13 @@ function notFound(c: Context<AppEnv>) { return c.json({ error: 'Not found' }, 40
 function conflict(c: Context<AppEnv>) { return c.json({ error: 'Resource changed; refresh and retry' }, 409); }
 /** What every query of issues adds for issueValue. */
 export const issueCounts = (issue: string): string => `${relayedReportCount(issue)},${failureCount(issue)} AS failures_count`;
+/** The columns of one row in a list, from `issues i`: also where it was last seen, and whether the owner has seen it. */
+export const ISSUE_ROW = `i.*,${issueCounts('i')},(${UNSEEN_ISSUE}) AS is_new,
+  (SELECT r.browser FROM reports r WHERE r.issue_id=i.id ORDER BY r.created_at DESC,r.rowid DESC LIMIT 1) AS last_browser`;
 export function issueValue(row: IssueRow) {
   // Issue membership counts the placeholder of relayed reports once; it is not an installation.
   const relayed = Number(row.relayed_report_count) || 0;
-  return { ...row, plain: plainIssue(row), muted: row.muted === 1, relayed_report_count: relayed,
+  return { ...row, plain: plainIssue(row), muted: row.muted === 1, is_new: row.is_new === 1, relayed_report_count: relayed,
     affected_installs_count: Math.max(0, Number(row.affected_installs_count) - (relayed > 0 ? 1 : 0)) };
 }
 function reportValue(row: ReportRow) {
@@ -279,7 +283,7 @@ adminRoutes.get('/issues', async (c) => {
   const where = conditions.join(' AND ');
   const [total, items] = await c.env.DB.batch([
     c.env.DB.prepare(`SELECT COUNT(*) AS total FROM issues i WHERE ${where}`).bind(...values),
-    c.env.DB.prepare(`SELECT i.*,${issueCounts('i')} FROM issues i WHERE ${where} ORDER BY i.last_seen_at DESC,i.id DESC LIMIT ? OFFSET ?`)
+    c.env.DB.prepare(`SELECT ${ISSUE_ROW} FROM issues i WHERE ${where} ORDER BY i.last_seen_at DESC,i.id DESC LIMIT ? OFFSET ?`)
       .bind(...values, input.limit, (input.page - 1) * input.limit)
   ]);
   const count = total?.results[0] as { total: number } | undefined;
@@ -305,7 +309,7 @@ adminRoutes.get('/issues/:id', async (c) => {
   if (id === null || !input) return badRequest(c);
   const today = dayStart(c.get('serverNow'), input.tz);
   const [issueResult, summaryResult, latestResult, todayResult] = await c.env.DB.batch([
-    c.env.DB.prepare(`SELECT *,${issueCounts('issues')} FROM issues WHERE id=?`).bind(id),
+    c.env.DB.prepare(`SELECT ${ISSUE_ROW} FROM issues i WHERE i.id=?`).bind(id),
     c.env.DB.prepare(`SELECT COUNT(*) AS retained_report_count,COUNT(DISTINCT ${countedInstall('install_id')}) AS retained_distinct_installs,
       json_group_array(DISTINCT browser) AS browsers_json,
       (SELECT json_group_array(version) FROM (SELECT DISTINCT version FROM reports WHERE issue_id=? ORDER BY version LIMIT 101)) AS versions_json,

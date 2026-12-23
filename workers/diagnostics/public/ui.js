@@ -1,73 +1,79 @@
 import { createIcon } from './ui-icons.js';
 
 /**
- * Shared text-only DOM builders for the dashboard modules.
+ * Text-only DOM builders shared by every page: cards, rows, tiles, buttons.
  * Every value is assigned through textContent or attributes; HTML is never parsed.
  */
 export function createUi(doc) {
-  function el(tag, className = '', text) {
+  function el(tag, className = '', ...content) {
     const node = doc.createElement(tag);
     if (className) node.className = className;
-    if (text !== undefined) node.textContent = String(text);
+    node.append(...content.flat().filter((item) => item !== null && item !== undefined && item !== ''));
     return node;
   }
-  function icon(name, options) { return createIcon(doc, name, options); }
-  function button(label, action, className = 'button') {
-    const node = el('button', className, label); node.type = 'button';
+  const icon = (name) => createIcon(doc, name);
+  function button(label, action, { icon: iconName, kind = '', key, type = 'button' } = {}) {
+    const node = el('button', `button ${kind ? `button-${kind}` : ''}`.trim(), iconName ? icon(iconName) : null, el('span', '', label));
+    node.type = type;
+    if (key) node.dataset.key = key;
     if (action) node.addEventListener('click', action);
     return node;
   }
-  function externalLink(label, href, { className = 'button button-small button-quiet', ariaLabel } = {}) {
-    const link = el('a', className, label); link.href = href; link.target = '_blank'; link.rel = 'noopener noreferrer';
-    if (ariaLabel) link.setAttribute('aria-label', ariaLabel);
-    link.append(icon('external'));
-    return link;
+  /** The dark square an icon sits in; white when it is on, with a small dot for a state. */
+  function tile(name, { tone = '', dot = '' } = {}) {
+    const node = el('span', 'tile', icon(name)); node.setAttribute('aria-hidden', 'true');
+    if (tone) node.dataset.tone = tone;
+    if (dot) { const mark = el('span', 'tile-dot'); mark.dataset.tone = dot; node.append(mark); }
+    return node;
   }
-  /** Card heading: small decorative glyph, a real heading and optional trailing accessories. */
-  function panelHeading(title, { icon: iconName, description, level = 2, accessories = [] } = {}) {
-    const top = el('div', 'panel-heading');
-    if (iconName) top.append(icon(iconName, { tile: true }));
-    const copy = el('div', 'heading-copy'); copy.append(el(`h${level}`, '', title));
-    if (description) copy.append(el('p', 'panel-description', description));
-    top.append(copy, ...accessories);
-    return top;
+  function words(title, sub, note, noteTone) {
+    const copy = el('span', 'words', el('strong', 'words-title', title), sub ? el('span', 'words-sub', sub) : null);
+    if (note) { const line = el('span', 'words-note', note); if (noteTone) line.dataset.tone = noteTone; copy.append(line); }
+    return copy;
   }
-  function panel(title, options = {}) {
-    const root = el('section', `panel ${options.className ?? ''}`.trim());
-    root.append(panelHeading(title, options));
-    return root;
+  /** One line of a list. A link when it has an address, a button when it does something, else plain. */
+  function row({ key, icon: iconName, tone, dot, title, sub, note, noteTone, end, href, action, chevron = Boolean(action) }) {
+    const node = el(href ? 'a' : action ? 'button' : 'div', 'row', iconName ? tile(iconName, { tone, dot }) : null, words(title, sub, note, noteTone), end);
+    if (key) node.dataset.key = key;
+    if (href) { node.href = href; node.target = '_blank'; node.rel = 'noopener noreferrer'; node.append(mark('external')); }
+    else if (action) { node.type = 'button'; node.addEventListener('click', action); if (chevron) node.append(mark('chevron')); }
+    return node;
   }
-  /** One metric in a hairline-separated stat grid; `tone` colours only the value. */
-  function stat({ label, value, note, tone = '', key = '', icon: iconName = '' }) {
-    const item = el('div', 'stat'); if (key) item.dataset.metric = key;
-    const labelNode = el('div', 'stat-label');
-    if (iconName) labelNode.append(icon(iconName));
-    labelNode.append(doc.createTextNode(label));
-    const valueNode = el('div', 'stat-value', value); if (tone) valueNode.dataset.tone = tone;
-    item.append(labelNode, valueNode);
-    if (note) item.append(typeof note === 'string' ? el('div', 'stat-note', note) : note);
-    return item;
+  function mark(name) { const node = el('span', 'row-mark', icon(name)); node.setAttribute('aria-hidden', 'true'); return node; }
+  /** The number at the end of a row, with its word below it. */
+  const figure = (value, unit) => el('span', 'figure', el('strong', '', value), unit ? el('span', '', unit) : null);
+  function card(...content) { return el('section', 'card', ...content); }
+  function cardTitle(title, count, tone) {
+    const heading = el('div', 'card-title', el('h2', '', title));
+    if (count !== undefined && count !== null) { const badge = el('span', 'count', String(count)); if (tone) badge.dataset.tone = tone; heading.append(badge); }
+    return heading;
   }
-  function stats(items, className = '') {
-    const grid = el('div', `stats ${className}`.trim()); grid.append(...items); return grid;
+  const rows = (items) => el('div', 'rows', items);
+  function pageHeader(title, sub, { dot } = {}) {
+    const header = el('header', 'page-header');
+    if (dot) { const light = el('span', 'light'); light.dataset.tone = dot; light.setAttribute('aria-hidden', 'true'); header.append(light); }
+    header.append(el('div', 'page-words', el('h1', '', title), sub ? el('p', '', sub) : null));
+    return header;
   }
-  function tag(text, kind = '') { return el('span', `tag ${kind ? `tag-${kind}` : ''}`.trim(), text); }
-  /** One-line state indicator; healthy states stay small, warnings use the same footprint. */
-  function statusLine(text, tone = '') {
-    const line = el('p', 'status-line'); if (tone) line.dataset.tone = tone;
-    const dot = el('span', 'status-dot'); dot.setAttribute('aria-hidden', 'true');
-    line.append(dot, doc.createTextNode(text)); return line;
+  function empty(title, text, iconName = 'check') { return el('div', 'empty', tile(iconName), words(title, text)); }
+  function loading(text = 'Φορτώνει…') { const node = el('div', 'loading', el('span', 'spinner'), text); node.setAttribute('role', 'status'); return node; }
+  function failure(text, retry) {
+    const box = el('div', 'failure', el('p', '', text)); box.setAttribute('role', 'alert');
+    if (retry) box.append(button('Ξανά', retry, { icon: 'sync', key: 'retry' }));
+    return box;
   }
-  function emptyState(title, description, kind = '') {
-    const box = el('div', `empty-state${kind ? ` empty-state-${kind}` : ''}`);
-    if (kind === 'quiet') { const badge = el('span', 'empty-state-icon'); badge.append(icon('quiet')); box.append(badge); }
-    const copy = el('div', 'empty-state-copy'); copy.append(el('h3', '', title), el('p', 'muted', description));
-    box.append(copy); return box;
+  function toggle({ key, title, sub, icon: iconName, checked, action }) {
+    const input = el('input', 'switch'); input.type = 'checkbox'; input.checked = checked; input.dataset.key = key; input.setAttribute('role', 'switch');
+    input.addEventListener('change', () => { void action(input); });
+    return el('label', 'row', iconName ? tile(iconName) : null, words(title, sub), input);
   }
-  function loadingState(message) {
-    const box = el('div', 'loading-state'); box.setAttribute('role', 'status');
-    const spinner = el('span', 'spinner'); spinner.setAttribute('aria-hidden', 'true');
-    box.append(spinner, doc.createTextNode(message)); return box;
+  /** Replaces what is shown without losing the reader's place: the focused control and the opened parts stay. */
+  function swap(target, ...content) {
+    const focused = target.contains(doc.activeElement) ? doc.activeElement.dataset.key : undefined;
+    const open = new Set([...target.querySelectorAll('details[data-key][open]')].map((item) => item.dataset.key));
+    target.replaceChildren(...content.flat().filter(Boolean));
+    for (const item of target.querySelectorAll('details[data-key]')) if (open.has(item.dataset.key)) item.open = true;
+    if (focused) [...target.querySelectorAll('[data-key]')].find((item) => item.dataset.key === focused)?.focus({ preventScroll: true });
   }
-  return { el, icon, button, externalLink, panelHeading, panel, stat, stats, tag, statusLine, emptyState, loadingState };
+  return { el, icon, button, tile, row, figure, card, cardTitle, rows, pageHeader, empty, loading, failure, toggle, swap };
 }

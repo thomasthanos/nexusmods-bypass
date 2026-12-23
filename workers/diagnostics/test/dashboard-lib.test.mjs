@@ -4,7 +4,7 @@ import { test } from 'node:test';
 let library = {};
 try { library = await import('../public/lib.js'); }
 catch (error) { if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error; }
-const { createApiClient, buildDebugPrompt, formatPercent, queryString, dateRange, safeGithubUrl } = library;
+const { createApiClient, buildDebugPrompt, queryString, repositoryUrl, safeGithubUrl, yearRange } = library;
 const ORIGIN = 'https://diagnostics.test';
 
 test('API client uses same-origin credentials, no-store and rejects redirects while serializing JSON', async () => {
@@ -119,10 +119,7 @@ test('external cancellation remains AbortError and request timeouts are recovera
   await assert.rejects(timed('/overview'), (error) => error.status === 0 && /timed out/i.test(error.message));
 });
 
-test('formatter helpers preserve zero values and encode query text without accidental filters', () => {
-  assert.equal(formatPercent(null), '—');
-  assert.equal(formatPercent(0), '0.0%');
-  assert.equal(formatPercent(99.14), '99.1%');
+test('query text is encoded and an empty filter is left out', () => {
   const value = new URLSearchParams(queryString({ q: "x' & ?", muted: 'false', version: '', os: undefined }).slice(1));
   assert.equal(value.get('q'), "x' & ?");
   assert.equal(value.get('muted'), 'false');
@@ -130,10 +127,15 @@ test('formatter helpers preserve zero values and encode query text without accid
   assert.equal(queryString({}), '');
 });
 
-test('UTC date defaults handle leap years and reject unbounded date ranges', () => {
-  assert.deepEqual(dateRange(30, Date.UTC(2024, 2, 1, 1)), { from: '2024-02-01', to: '2024-03-01' });
-  assert.throws(() => dateRange(367), RangeError);
-  assert.throws(() => dateRange(0), RangeError);
+test('a year of problems is asked for in days the server accepts', () => {
+  assert.deepEqual(yearRange(Date.UTC(2024, 2, 1, 1)), { from: '2023-03-02', to: '2024-03-01' });
+  assert.deepEqual(yearRange(0), { from: '1970-01-01', to: '1970-01-01' });
+});
+
+test('the GitHub list opens only issues, pull requests and discussions of this repository', () => {
+  const home = 'https://github.com/thomasthanos/nexusmods-bypass';
+  for (const path of ['/issues/62', '/issues/62#issuecomment-9', '/pull/57', '/discussions/63#discussioncomment-12']) assert.equal(repositoryUrl(home + path), home + path);
+  for (const value of [`${home}/issues/0`, `${home}/issues/62?x=1`, `${home}/settings`, `${home}/issues/62#other`, 'https://github.com/other/repo/issues/1', 'https://github.com.evil.test/thomasthanos/nexusmods-bypass/issues/1', null]) assert.equal(repositoryUrl(value), null, String(value));
 });
 
 test('GitHub links reject executable, credentialed, lookalike and query-bearing URLs', () => {

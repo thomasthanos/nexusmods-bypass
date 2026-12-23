@@ -8,7 +8,7 @@ import { listGithubActivity, markGithubRead } from '../services/github-activity.
 import { notificationSettings, saveNotificationSettings } from '../services/notification-settings.ts';
 import { ENVIRONMENT_CATEGORIES } from '../services/ruleEngine.ts';
 import { getStoreDashboard } from '../services/store-monitor.ts';
-import { badRequest, dayStart, issueCounts, issueValue, query, timezoneSchema } from './admin.ts';
+import { badRequest, dayStart, ISSUE_ROW, issueValue, query, timezoneSchema } from './admin.ts';
 import type { IssueRow } from './admin.ts';
 
 // What the phone app's pages need in one answer each, and what it reports back: seen, read, switched off.
@@ -43,7 +43,7 @@ appRoutes.get('/summary', async (c) => {
         SELECT ${day('created_at')} AS day,issue_id,COUNT(*) AS n FROM reports WHERE created_at>=? GROUP BY day,issue_id
         UNION ALL SELECT ${day('created_at')} AS day,issue_id,SUM(extra) AS n FROM report_repeats WHERE created_at>=? GROUP BY day,issue_id
       ) failed JOIN issues ON issues.id=failed.issue_id GROUP BY day`).bind(first, first),
-    db.prepare(`SELECT *,${issueCounts('issues')} FROM issues WHERE ${OPEN} AND muted=0 AND NOT ${OTHER} ORDER BY last_seen_at DESC,id DESC LIMIT 3`),
+    db.prepare(`SELECT ${ISSUE_ROW} FROM issues i WHERE ${OPEN} AND muted=0 AND NOT ${OTHER} ORDER BY last_seen_at DESC,id DESC LIMIT 3`),
     db.prepare(`SELECT DISTINCT version FROM reports WHERE created_at>=? LIMIT 100`).bind(Math.max(0, now - 90 * DAY)),
     db.prepare(`SELECT (SELECT COUNT(*) FROM github_activity WHERE read_at IS NULL) AS unread,
       (SELECT MAX(created_at) FROM github_activity) AS last_at,last_success_at FROM (SELECT 1) LEFT JOIN github_monitor_state ON id=1`)

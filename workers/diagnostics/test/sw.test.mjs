@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
-async function worker({ windows = [], badgeFails = false } = {}) {
+async function worker({ windows = [], badgeFails = false, listFails = false } = {}) {
   const handlers = new Map();
-  const shown = []; const badges = []; const opened = [];
+  const shown = []; const badges = []; const opened = []; const closed = [];
   const self = {
     location: { origin: 'https://diagnostics.test' },
     addEventListener: (name, handler) => handlers.set(name, handler),
-    registration: { showNotification: async (title, options) => { shown.push({ title, options }); } },
+    registration: { showNotification: async (title, options) => { shown.push({ title, options }); },
+      getNotifications: async ({ tag }) => { if (listFails) throw Error('Unavailable'); return shown.filter(({ options }) => options.tag === tag).map((item) => ({ close: () => { closed.push(item.title); } })); } },
     navigator: {
       setAppBadge: async (value) => { badges.push(value); if (badgeFails) throw Error('Unavailable'); },
       clearAppBadge: async () => { badges.push(0); if (badgeFails) throw Error('Unavailable'); }
@@ -22,7 +23,7 @@ async function worker({ windows = [], badgeFails = false } = {}) {
     handlers.get(name)({ ...event, waitUntil: (promise) => { pending = promise; } });
     await pending;
   }
-  return { shown, badges, opened, handlers, emit };
+  return { shown, badges, opened, closed, handlers, emit };
 }
 const fingerprint = 'a'.repeat(64);
 const payload = () => ({ title: 'Regression detected', body: 'DOM selector changed', tag: fingerprint,
@@ -40,7 +41,7 @@ test('valid push displays bounded content, full fingerprint tag and validated is
 test('missing or malformed push still displays a safe visible fallback', async () => {
   for (const data of [null, { json() { throw Error('Malformed'); } }, { json: () => null }, { json: () => ['not', 'object'] }]) {
     const sw = await worker(); await sw.emit('push', { data });
-    assert.equal(sw.shown.length, 1); assert.match(sw.shown[0].title, /diagnostics/i);
+    assert.equal(sw.shown.length, 1); assert.equal(sw.shown[0].title, 'NexusMods Bypass'); assert.match(sw.shown[0].options.body, /Άνοιξε την εφαρμογή/);
     assert.equal(sw.shown[0].options.data.url, 'https://diagnostics.test/');
   }
 });
@@ -83,6 +84,25 @@ test('close action never opens a window; tampered click data opens safe root onl
 
 test('worker does not register a fetch handler or intercept private responses', async () => {
   const sw = await worker(); assert.equal(sw.handlers.has('fetch'), false);
+});
+
+test('a problem that goes on replaces its own notification without ringing; news rings', async () => {
+  const sw = await worker(); const send = async (title, trigger) => { const data = payload(); data.title = title; data.data.trigger = trigger; await sw.emit('push', { data: { json: () => data } }); };
+  await send('Νέο πρόβλημα στο extension', 'NEW_CRITICAL'); await send('Απέτυχε 25 φορές', 'STILL_FAILING');
+  assert.deepEqual(sw.closed, ['Νέο πρόβλημα στο extension']);
+  assert.deepEqual(sw.shown.map(({ title, options }) => [title, options.renotify, options.data.url]), [['Νέο πρόβλημα στο extension', true, 'https://diagnostics.test/?issue=7'], ['Απέτυχε 25 φορές', false, 'https://diagnostics.test/?issue=7']]);
+  assert.deepEqual(Array.from(sw.shown[0].options.actions, ({ title }) => title), ['Άνοιγμα', 'Κλείσιμο']);
+  const without = await worker({ listFails: true }); await without.emit('push', { data: { json: payload } }); assert.equal(without.shown.length, 1);
+});
+
+test('a GitHub message opens its thread, and only its own', async () => {
+  const message = (changes = {}) => ({ title: 'Απάντηση στο #62', body: 'a-user: Thanks', tag: 'github:62', badge_count: 1, ...changes, data: { url: 'https://diagnostics.test/?github=62', issue_id: null, fingerprint: null, trigger: 'GITHUB_ACTIVITY', github_number: 62, ...changes.data } });
+  const sw = await worker(); await sw.emit('push', { data: { json: () => message() } });
+  assert.equal(sw.shown[0].title, 'Απάντηση στο #62'); assert.equal(sw.shown[0].options.tag, 'github:62');
+  await sw.emit('notificationclick', { notification: { data: sw.shown[0].options.data, close() {} } }); assert.deepEqual(sw.opened, ['https://diagnostics.test/?github=62']);
+  for (const changes of [{ tag: 'github:63' }, { data: { github_number: 63 } }, { data: { github_number: '62' } }, { data: { url: 'https://github.com/x/issues/62' } }, { data: { url: 'https://diagnostics.test/?github=62&issue=1' } }, { data: { issue_id: 1 } }]) {
+    const other = await worker(); await other.emit('push', { data: { json: () => message(changes) } }); assert.equal(other.shown[0].title, 'NexusMods Bypass', JSON.stringify(changes)); assert.equal(other.shown[0].options.data.url, 'https://diagnostics.test/');
+  }
 });
 
 const reviewId = 'b1fd5094-3ecb-48d1-9540-fb21b9e40b66';

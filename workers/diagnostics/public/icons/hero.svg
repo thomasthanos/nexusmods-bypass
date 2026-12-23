@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 172" fill="none">
+  <defs>
+    <linearGradient id="side" x1="100" y1="14" x2="100" y2="146" gradientUnits="userSpaceOnUse"><stop stop-color="#5b5b60"/><stop offset=".08" stop-color="#2c2c30"/><stop offset="1" stop-color="#0f0f11"/></linearGradient>
+    <linearGradient id="face" x1="52" y1="10" x2="148" y2="134" gradientUnits="userSpaceOnUse"><stop stop-color="#34323a"/><stop offset="1" stop-color="#17161a"/></linearGradient>
+    <radialGradient id="orb" cx="0" cy="0" r="1" gradientTransform="translate(100 72) scale(44)" gradientUnits="userSpaceOnUse"><stop stop-color="#fbb045"/><stop offset="1" stop-color="#dd8729"/></radialGradient>
+    <linearGradient id="glass" x1="100" y1="10" x2="100" y2="74" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".17"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="matrix(78 0 0 16 100 150)" gradientUnits="userSpaceOnUse"><stop stop-color="#dd8729" stop-opacity=".34"/><stop offset="1" stop-color="#dd8729" stop-opacity="0"/></radialGradient>
+    <radialGradient id="shade" cx="0" cy="0" r="1" gradientTransform="matrix(70 0 0 9 100 146)" gradientUnits="userSpaceOnUse"><stop stop-color="#000" stop-opacity=".85"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+  </defs>
+  <ellipse cx="100" cy="150" rx="78" ry="16" fill="url(#glow)"/>
+  <ellipse cx="100" cy="146" rx="70" ry="9" fill="url(#shade)"/>
+  <rect x="36" y="14" width="128" height="128" rx="33" fill="url(#side)"/>
+  <rect x="36" y="9" width="128" height="127" rx="33" fill="url(#face)"/>
+  <rect x="36.5" y="9.5" width="127" height="126" rx="32.5" stroke="#fff" stroke-opacity=".16"/>
+  <circle cx="100" cy="72" r="53" fill="#dd8729" fill-opacity=".34"/>
+  <circle cx="100" cy="72" r="48" fill="url(#orb)"/>
+  <circle cx="100" cy="72" r="47.3" stroke="#ffe3bd" stroke-opacity=".62" stroke-width="1.4"/>
+  <path d="M67 47a42 42 0 0 1 57-10" stroke="#fff" stroke-opacity=".42" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M66 92c1-8 6-10 10-9l1 10 9 9h29l9-9 1-10c4-1 9 1 10 9" stroke="#fff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M100 35v32" stroke="#fff" stroke-width="9" stroke-linecap="round"/>
+  <path d="M82 63h36l-18 23z" fill="#fff"/>
+  <path d="M69 9h62a33 33 0 0 1 33 33v26c-40-14-88-14-128 0V42A33 33 0 0 1 69 9z" fill="url(#glass)"/>
+</svg>

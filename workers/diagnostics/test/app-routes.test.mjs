@@ -103,6 +103,21 @@ test('the badge counts what has not been seen, and a problem that comes back cou
   }
 });
 
+test('a row says which browser failed last and whether the owner has seen it', async (t) => {
+  const { fail, admin } = await fixture(t);
+  await fail('no_nmm_link', { at: NOW - DAY, browser: 'chrome' });
+  await fail('no_nmm_link', { browser: 'firefox' });
+  await fail('timeout', { browser: 'edge' });
+  const shown = async () => (await admin('/issues')).value.items.map(({ error_code, last_browser, is_new }) => [error_code, last_browser, is_new]).sort();
+  assert.deepEqual(await shown(), [['no_nmm_link', 'firefox', true], ['timeout', 'edge', false]], 'only a problem of the extension is news');
+  const row = (await admin('/summary')).value.attention;
+  assert.deepEqual(row.map(({ last_browser, is_new }) => [last_browser, is_new]), [['firefox', true]]);
+  await admin('/issues/seen', 'POST', { ids: [row[0].id] });
+  assert.deepEqual(await shown(), [['no_nmm_link', 'firefox', false], ['timeout', 'edge', false]]);
+  const detail = (await admin(`/issues/${row[0].id}`)).value.issue;
+  assert.deepEqual([detail.last_browser, detail.is_new], ['firefox', false]);
+});
+
 test('GitHub messages are listed and read; the switches are remembered', async (t) => {
   const { admin, db } = await fixture(t);
   assert.deepEqual((await admin('/github-activity')).value, { items: [], unread: 0, last_checked_at: null, last_success_at: null });
