@@ -31,6 +31,7 @@
   "overrides": {
     "minimatch": "11.0.13",
     "css-what": "8.1.0",
+    "parse5": "8.1.1",
     "addons-linter": {
       "deepmerge": "npm:@shivammathur/deepmerge@4.3.2"
     }
