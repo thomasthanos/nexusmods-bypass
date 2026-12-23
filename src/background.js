@@ -1722,11 +1722,31 @@ async function ndcDownloadPlan(job, url, item = null) {
     : downloadPlan(url, job.folder, { writeMo2Meta });
 }
 
+// Firefox forgets an extension's unfinished download when it closes, and leaves the empty file it had made for
+// it in the folder: the file, started again, was saved as "<name>(1)" beside it. A lost download that had just
+// the name asked for left that empty file itself, so the new one may take its place. '' for any other name, which
+// can be a file that was there before. Chromium removes an unfinished file itself.
+async function nameHeldBy(downloadId, plan) {
+  const name = plan.request.filename || plan.name;
+  if (!name || chrome.downloads?.onDeterminingFilename?.addListener) return '';
+  const path = String((await searchDownload(downloadId))?.filename || '').replace(/\\/g, '/');
+  return path.endsWith(`/${name}`) ? name : '';
+}
+
+// Firefox counts its downloads from 1 again each time it opens, so a new one can have the number of the one
+// that was lost when it closed. That number was remembered as dealt with, the new download's end went
+// unnoticed, and the collection stood still.
+function trackNdcDownload(downloadId, jobId) {
+  handledTerminalDownloads.delete(downloadId);
+  ndcDownloadJobs.set(downloadId, jobId);
+}
+
 async function startNdcDownload(job, item, url) {
   const plan = await ndcDownloadPlan(job, url, item);
-  const downloadId = await startPlannedDownload(plan, (id) => ndcDownloadJobs.set(id, job.id));
+  if (job.leftBehind && job.leftBehind === (plan.request.filename || plan.name)) plan.request.conflictAction = 'overwrite';
+  const downloadId = await startPlannedDownload(plan, (id) => trackNdcDownload(id, job.id));
   // filename: '' when the browser named the file. folder: where its .meta goes, null for none.
-  return { downloadId, filename: plan.request.filename || '', folder: plan.folder };
+  return { downloadId, filename: plan.request.filename || '', folder: plan.folder, heldName: await nameHeldBy(downloadId, plan) };
 }
 
 // A start marker older than this is not trusted: a download that old is no longer this attempt's.
@@ -1792,6 +1812,8 @@ async function adoptStartedNdcDownload(job, item, startIndex) {
     }
   }
   const plan = found ? await ndcDownloadPlan(job, found.url || found.finalUrl) : null;
+  const heldName = plan ? await nameHeldBy(found.id, plan) : '';
+  const session = await browserSession();
   const transition = await mutateNdcJobIf(job.id, idleOnItem(startIndex), (current) => {
     clearNdcStartMarker(current);
     if (!found) return;
@@ -1800,6 +1822,9 @@ async function adoptStartedNdcDownload(job, item, startIndex) {
     current.activeFilename = plan?.request.filename || '';
     // A file the browser named was placed by a worker that has since stopped: where is not known.
     current.activeFolder = plan && !plan.browserNamed ? plan.folder : null;
+    current.activeHeldName = heldName;
+    current.activeSession = session;
+    delete current.leftBehind;
     current.rateLimitStrikes = 0;
     current.cloudflareStrikes = 0;
     current.waitingUntil = 0;
@@ -1808,7 +1833,7 @@ async function adoptStartedNdcDownload(job, item, startIndex) {
   });
   if (!transition.applied) return null;
   if (!found) return undefined;
-  ndcDownloadJobs.set(found.id, job.id);
+  trackNdcDownload(found.id, job.id);
   notifyNdcJob(transition.job, 'NXT_NDC_PROGRESS', { itemName: item.name, itemState: 'started', itemSizeKb: item.sizeKb || 0 });
   return found.state === 'complete' ? { downloadId: found.id, state: 'complete', error: null } : null;
 }
@@ -1905,6 +1930,7 @@ function idleOnItem(index) {
 }
 
 function moveToNextNdcItem(job) {
+  delete job.leftBehind;
   job.index = Number(job.index || 0) + 1;
   const pause = NXTK.normalizeSetting('BrowserQueuePauseSeconds', job.browserQueuePauseSeconds) || 0;
   job.pacingUntil = pause && job.index < ndcJobItemCount(job) ? Date.now() + pause * 1000 : 0;
@@ -2261,6 +2287,7 @@ async function advanceNdcJob(jobId) {
     }
 
     const startedPath = downloadUrlPath(resolved.url);
+    const session = await browserSession();
     const claim = await mutateNdcJobIf(
       jobId,
       idleOnItem(startIndex),
@@ -2269,6 +2296,9 @@ async function advanceNdcJob(jobId) {
         current.activeDownloadPath = startedPath;
         current.activeFilename = started.filename;
         current.activeFolder = started.folder;
+        current.activeHeldName = started.heldName;
+        current.activeSession = session;
+        delete current.leftBehind;
         clearNdcStartMarker(current);
         current.rateLimitStrikes = 0;
         current.cloudflareStrikes = 0;
@@ -2538,6 +2568,22 @@ function sessionRemove(key) {
       resolve();
     }
   });
+}
+
+// Which run of the browser this is: session storage ends with the browser, and so does this number.
+const BROWSER_SESSION_KEY = 'nxtk_browser_session';
+let browserSessionTask = null;
+
+function browserSession() {
+  if (!sessionArea()) return Promise.resolve(0);
+  browserSessionTask ||= (async () => {
+    const known = await sessionGet(BROWSER_SESSION_KEY);
+    if (known) return known;
+    const started = Date.now();
+    await sessionSet(BROWSER_SESSION_KEY, started);
+    return started;
+  })();
+  return browserSessionTask;
 }
 
 // The game and mod a Nexus mod page is for, from its address (/<game>/mods/<id>); null for any other page.
@@ -3082,9 +3128,13 @@ async function applyNdcDownloadTerminal(job, downloadId, state, error) {
   // How many fresh attempts a failure earns depends on why it failed: a dropped connection is worth
   // two more tries, a full disk or a browser block none.
   const interrupt = effectiveState === 'complete' ? null : NXTK.classifyDownloadInterrupt(effectiveError);
+  // Nothing went wrong with a file the browser was closed on: it is started again however often that happens.
+  // Firefox has forgotten its download, and Chromium canceled it on the way out and says the person did.
+  const lostWithBrowser = ['download-record-missing', 'USER_CANCELED', 'USER_SHUTDOWN'].includes(effectiveError)
+    && !!job.activeSession && job.activeSession !== await browserSession();
   let plannedOutcome = effectiveState === 'complete'
     ? 'complete'
-    : (retryAllowed && expectedTransferAttempts < interrupt.retries ? 'retrying' : 'failed');
+    : (retryAllowed && (lostWithBrowser || expectedTransferAttempts < interrupt.retries) ? 'retrying' : 'failed');
   // Diagnostics #27: a download manager's add-on cancels each download the browser starts, removes it from
   // the list and fetches the file itself. Every file of a collection then ended as failed. Whoever canceled
   // it, the person or an add-on, the file did not fail: it is skipped with that reason.
@@ -3138,7 +3188,8 @@ async function applyNdcDownloadTerminal(job, downloadId, state, error) {
         moveToNextNdcItem(current);
         if (landedIn) current.landedIn = landedIn;
       } else if (plannedOutcome === 'retrying') {
-        current.transferAttempts = Number(current.transferAttempts || 0) + 1;
+        if (lostWithBrowser) current.leftBehind = current.activeHeldName || '';
+        else current.transferAttempts = Number(current.transferAttempts || 0) + 1;
       } else if (plannedOutcome === 'skipped') {
         recordJobSkip(current, item, effectiveError);
         current.transferAttempts = 0;

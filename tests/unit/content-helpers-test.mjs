@@ -247,6 +247,12 @@ function importFileFilterTests() {
   );
   assert.equal(picked.skipped, 4, 'everything else is counted so the user can be told');
 
+  assert.deepEqual(
+    api.collectImportFileNames([{ name: 'Cut Off-7-1-0.7z', size: 0 }, { name: 'Whole-8-1-0.7z', size: 2048 }, { name: 'Listed-9-1-0.7z' }]),
+    { names: ['Whole-8-1-0.7z', 'Listed-9-1-0.7z'], skipped: 1 },
+    'an empty archive, which Firefox leaves when it is closed during a download, is not a downloaded mod'
+  );
+
   assert.deepEqual(api.collectImportFileNames([]), { names: [], skipped: 0 });
   assert.deepEqual(api.collectImportFileNames(undefined), { names: [], skipped: 0 });
   assert.deepEqual(

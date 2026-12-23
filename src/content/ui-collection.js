@@ -102,10 +102,11 @@
     return input;
   }
 
+  // An empty archive is what Firefox leaves when it is closed during a download. A listed name has no size.
   function collectImportFileNames(files) {
-    const names = Array.from(files || [], (file) => file.name);
-    const archives = names.filter((name) => IMPORT_FILE_PATTERN.test(name) || CONTENT_ADDRESS_NAME.test(name));
-    return { names: archives, skipped: names.length - archives.length };
+    const picked = Array.from(files || []);
+    const archives = picked.filter(({ name, size }) => size !== 0 && (IMPORT_FILE_PATTERN.test(name) || CONTENT_ADDRESS_NAME.test(name)));
+    return { names: archives.map(({ name }) => name), skipped: picked.length - archives.length };
   }
 
   // A text file with one file name on each line stands in for a folder too full to pick from (discussion #63).

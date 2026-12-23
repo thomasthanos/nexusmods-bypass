@@ -21,7 +21,7 @@ NexusMods Bypass has no analytics SDK, advertising SDK, tracking pixel, account 
 
 - Settings such as download flow, pacing, download folder, and language override.
 - Local download history used to skip files that already completed and to resume interrupted runs.
-- For a collection download running in the background, the file it is on and the path of the link that file is downloading from (without the query string, so without the link's signature). After a browser restart this keeps the queue from mistaking somebody else's download for its own.
+- For a collection download running in the background, the file it is on, the name that file is saved under, the path of the link it is downloading from (without the query string, so without the link's signature) and a timestamp that stands for the browser session it began in. After a browser restart this keeps the queue from mistaking somebody else's download for its own, and lets the file start again under its own name.
 - A rolling log of the latest extension errors, used only to prepare readable bug reports.
 - After the separate private-diagnostics opt-in, a randomly generated installation seed and a bounded queue of pending reports. Only the seed's SHA-256 hash is sent to the diagnostics service; it is not derived from your Nexus account or device fingerprint.
 

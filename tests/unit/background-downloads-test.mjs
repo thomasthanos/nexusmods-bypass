@@ -1962,6 +1962,161 @@ async function reusedDownloadIdIsNeverTrusted() {
   }
 }
 
+// Closing the browser in the middle of a collection's file. Firefox forgets an extension's unfinished download,
+// numbers the next ones from 1 again and leaves the empty file it had made for it in the folder. So the file was
+// saved as "<name>(1)" beside the empty one, a second closing counted it as failed, and the end of a download
+// with a number already seen went unnoticed. Chromium cancels the download and says the person did, which
+// left the file out of the collection.
+async function closingTheBrowserCostsAFileNothing() {
+  const saved = { fetch: context.fetch, downloads: global.chrome.downloads, session: global.chrome.storage.session, delay: NXTK.retryDelayMs };
+  const jobId = 'testjob-closed-browser';
+  const item = { fileId: 4343, historyId: '4343', gameId: '1704', name: 'Half.7z',
+    pageUrl: 'https://www.nexusmods.com/skyrimspecialedition/mods/4343', sizeKb: 10 };
+  const next = { ...item, fileId: 4344, historyId: '4344', name: 'Next.7z' };
+  // Both files have the same name.
+  const linkOf = (fileId) => `https://files.nexus-cdn.com/1704/${fileId}/File-4343-1-0.7z?md5=a&expires=1`;
+  const first = 'File-4343-1-0.7z';
+  const copy = 'File-4343-1-0(1).7z';
+  let session = {};
+  let records = new Map();
+  let started = [];
+  let disk = new Set();
+  const browser = ({ chromium = false } = {}) => ({
+    ...(chromium ? { onDeterminingFilename: { addListener: () => {}, removeListener: () => {} } } : {}),
+    // Names a file as Firefox does: the one asked for, with "(1)" when it is taken and must not be replaced.
+    download: (options, cb) => {
+      let name = options.filename || decodeURIComponent(new URL(options.url).pathname.split('/').pop());
+      if (disk.has(name) && options.conflictAction !== 'overwrite') name = name.replace(/(\.\w+)$/, '(1)$1');
+      disk.add(name);
+      const id = Math.max(0, ...records.keys()) + 1;
+      started.push({ id, name, conflictAction: options.conflictAction });
+      records.set(id, { id, state: 'in_progress', url: options.url, filename: `C:\\Users\\u\\Downloads\\${name.replaceAll('/', '\\')}` });
+      cb(id);
+    },
+    search: (query, cb) => cb([...records.values()].filter(({ id }) => query.id === undefined || id === query.id)),
+    cancel: (id, cb) => {
+      if (!records.has(id)) global.chrome.runtime.lastError = { message: `Invalid download id ${id}` };
+      cb();
+      global.chrome.runtime.lastError = null;
+    },
+    resume: (_id, cb) => cb(), erase: (_query, cb) => cb([]), removeFile: (_id, cb) => cb()
+  });
+  const newWorker = () => vm.runInContext('browserSessionTask = null; ndcDownloadJobs.clear(); pendingTerminalDownloads.clear(); handledTerminalDownloads.clear(); ndcItemsCache.clear();', context);
+  const canceled = (record, error = 'USER_CANCELED') => ({ ...record, state: 'interrupted', error, canResume: false, bytesReceived: 0 });
+  // Closed and opened again. Firefox's list of downloads is empty then and its folder is not; Chromium keeps the
+  // list and has removed the unfinished file.
+  const reopen = async (error) => {
+    session = {};
+    if (global.chrome.downloads.onDeterminingFilename) {
+      for (const [id, record] of records) {
+        if (record.state !== 'in_progress') continue;
+        records.set(id, canceled(record, error));
+        disk.delete(first);
+      }
+    } else records = new Map();
+    newWorker();
+    await context.reconcileNdcJob(jobId);
+    return readNdcJob(jobId);
+  };
+  const begin = async ({ files = [], folder = '', chromium = false } = {}) => {
+    session = {}; records = new Map(); started = []; disk = new Set(files);
+    global.chrome.downloads = browser({ chromium });
+    await Promise.all([
+      storageSetLocal(`nxtk_ndc_items:${jobId}`, [item, next]),
+      storageSetLocal(NDC_JOBS_KEY, { [jobId]: {
+        id: jobId, tabId: 7, gameId: '1704', collectionId: 'closed', type: 'all', itemCount: 2, index: 0, completed: 0, folder,
+        activeDownloadId: null, failed: [], skipped: [], status: 'running', createdAt: Date.now(), updatedAt: Date.now()
+      } })
+    ]);
+    newWorker();
+    await processNdcJob(jobId);
+    return readNdcJob(jobId);
+  };
+  const finish = async (job) => {
+    const record = records.get(job.activeDownloadId);
+    records.set(record.id, { ...record, state: 'complete', exists: true, fileSize: 10240, totalBytes: 10240, bytesReceived: 10240 });
+    const nextId = await handleNdcDownloadTerminal(record.id, 'complete', null);
+    if (nextId) await processNdcJob(nextId);
+    return readNdcJob(jobId);
+  };
+  try {
+    NXTK.retryDelayMs = () => 0;
+    global.chrome.storage.session = {
+      get: (key, cb) => cb(key in session ? { [key]: structuredClone(session[key]) } : {}),
+      set: (items, cb) => { Object.assign(session, structuredClone(items)); if (cb) cb(); },
+      remove: (key, cb) => { delete session[key]; if (cb) cb(); }
+    };
+    context.fetch = async (url, options) => ({ ok: true, status: 200, url: String(url), headers: { get: () => '' },
+      text: async () => (String(url).includes('GenerateDownloadUrl')
+        ? JSON.stringify({ url: linkOf(/fid=(\d+)/.exec(String(options?.body))?.[1] || 0) }) : '<a href="/auth/sign_out">Log out</a>') });
+
+    for (const folder of ['', 'Nexus Mods']) {
+      const path = folder ? `${folder}/${first}` : first;
+      let job = await begin({ folder });
+      assert.deepEqual(started.map(({ name }) => name), [path]);
+      for (let closed = 1; closed <= 3; closed += 1) {
+        job = await reopen();
+        assert.deepEqual({ index: job.index, attempts: job.transferAttempts || 0, failed: jobFailureCount(job), downloads: started.length },
+          { index: 0, attempts: 0, failed: 0, downloads: closed + 1 }, `closed ${closed} times during the file: it is started again, and that is no failure`);
+      }
+      assert.deepEqual([...disk], [path], 'under its own name, in the place of the empty file Firefox left');
+      job = await finish(job);
+      assert.deepEqual({ completed: job.completed, index: job.index }, { completed: 1, index: 1 }, 'its end is noticed, though its number is an old one');
+      assert.deepEqual([...disk], [path, path.replace(first, copy)], 'the next file, of the same name, does not replace it');
+    }
+
+    // A file already in the folder is never replaced: the lost download had been saved beside it.
+    await begin({ files: [first] });
+    assert.equal(started.at(-1).name, copy);
+    await reopen();
+    assert.equal(started.at(-1).conflictAction, 'uniquify', 'a file that was there before is left alone');
+
+    // Nor is one under a name the lost download did not have, after the folder was changed.
+    let job = await begin();
+    await storageSetLocal(NDC_JOBS_KEY, { [jobId]: { ...job, folder: 'Elsewhere' } });
+    await reopen();
+    assert.deepEqual({ ...started.at(-1), id: 0 }, { id: 0, name: `Elsewhere/${first}`, conflictAction: 'uniquify' });
+
+    // The same browser session: somebody took the download out of the list, and it may still be running.
+    job = await begin();
+    records = new Map();
+    newWorker();
+    await context.reconcileNdcJob(jobId);
+    job = await readNdcJob(jobId);
+    assert.equal(started.at(-1).conflictAction, 'uniquify', 'a download that may still be running keeps its file');
+    assert.equal(job.transferAttempts, 1, 'and the new one counts as another try, as before');
+
+    // Chromium: the file is started again and not left out, however often that happens. It has no empty file to replace.
+    job = await begin({ chromium: true });
+    for (let closed = 1; closed <= 2; closed += 1) {
+      job = await reopen(['USER_CANCELED', 'USER_SHUTDOWN'][closed - 1]);
+      assert.deepEqual({ index: job.index, attempts: job.transferAttempts || 0, skipped: context.jobSkipCount(job), failed: jobFailureCount(job), downloads: started.length },
+        { index: 0, attempts: 0, skipped: 0, failed: 0, downloads: closed + 1 }, `Chromium closed ${closed} times during the file: it is started again`);
+      assert.equal(started.at(-1).conflictAction, 'uniquify');
+    }
+    // One the person cancels while the browser is open is still left out.
+    records.set(job.activeDownloadId, canceled(records.get(job.activeDownloadId)));
+    await handleNdcDownloadTerminal(job.activeDownloadId, 'interrupted', 'USER_CANCELED');
+    job = await readNdcJob(jobId);
+    assert.deepEqual({ index: job.index, skipped: context.jobSkipCount(job), downloads: started.length }, { index: 1, skipped: 1, downloads: 3 });
+
+    // The empty file belongs to the file that was cut off, not to the ones after it.
+    const left = { index: 0, itemCount: 2, leftBehind: first };
+    context.moveToNextNdcItem(left);
+    assert.ok(!('leftBehind' in left));
+  } finally {
+    context.fetch = saved.fetch;
+    global.chrome.downloads = saved.downloads;
+    global.chrome.storage.session = saved.session;
+    NXTK.retryDelayMs = saved.delay;
+    global.chrome.runtime.lastError = null;
+    await storageSetLocal(NDC_JOBS_KEY, {});
+    await storageSetLocal(STORAGE_HISTORY_KEY, {});
+    await storageSetLocal(NXTK.TOTAL_DOWNLOADS_KEY, 0);
+    await storageSetLocal(NXTK.ERROR_LOG_KEY, []);
+  }
+}
+
 // A restarted worker has lost its download-to-job map. A terminal event for a job's active download is
 // still matched through storage; one for a download this extension never started changes nothing and
 // is not kept for later.
@@ -2709,6 +2864,7 @@ Promise.resolve()
   .then(downloadPopupRespectsOtherExtensions)
   .then(terminalEventsSurviveAWorkerRestart)
   .then(reusedDownloadIdIsNeverTrusted)
+  .then(closingTheBrowserCostsAFileNothing)
   .then(restartAdoptsADownloadStartedBeforeTheWorkerStopped)
   .then(restartKeepsStartMarkerWhenDownloadListIsUnreadable)
   .then(fastSingleDownloadStillGetsMo2Meta)
