@@ -51,15 +51,20 @@ function notificationPayload(event) {
 self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
     const payload = notificationPayload(event);
-    // One notification per problem or thread: a phone that does not replace by tag has the older one closed first.
-    try { for (const shown of await self.registration.getNotifications?.({ tag: payload.tag }) ?? []) shown.close(); } catch { /* The new one still shows. */ }
+    const shownAt = Date.now();
     await self.registration.showNotification(payload.title, {
-      body: payload.body, tag: payload.tag, data: payload.data, lang: 'el',
+      body: payload.body, tag: payload.tag, data: { ...payload.data, shown_at: shownAt }, lang: 'el',
       // The same problem going on updates its number quietly; anything else is news and rings.
       renotify: payload.data.trigger !== 'STILL_FAILING',
       icon: '/icons/icon-192.png', badge: '/icons/badge-96.png',
       actions: [{ action: 'open', title: 'Άνοιγμα' }, { action: 'close', title: 'Κλείσιμο' }]
     });
+    // One notification per problem or thread. Browsers replace by tag, quietly; where one does not, the older
+    // is still here. Only then is it closed: closing it earlier would make every update ring as a new one.
+    try {
+      const listed = await self.registration.getNotifications?.({ tag: payload.tag }) ?? [];
+      if (listed.length > 1) for (const older of listed) if (older.data?.shown_at !== shownAt) older.close();
+    } catch { /* The new one shows. */ }
     try {
       if (payload.badge === 0) await self.navigator.clearAppBadge?.();
       else if (payload.badge !== null) await self.navigator.setAppBadge?.(payload.badge);

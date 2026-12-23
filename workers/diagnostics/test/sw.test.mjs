@@ -3,27 +3,27 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
-async function worker({ windows = [], badgeFails = false, listFails = false } = {}) {
+async function worker({ windows = [], badgeFails = false, listFails = false, replaces = false, now = Date.now } = {}) {
   const handlers = new Map();
-  const shown = []; const badges = []; const opened = []; const closed = [];
+  const shown = []; const badges = []; const opened = []; const closed = []; const live = [];
   const self = {
     location: { origin: 'https://diagnostics.test' },
     addEventListener: (name, handler) => handlers.set(name, handler),
-    registration: { showNotification: async (title, options) => { shown.push({ title, options }); },
-      getNotifications: async ({ tag }) => { if (listFails) throw Error('Unavailable'); return shown.filter(({ options }) => options.tag === tag).map((item) => ({ close: () => { closed.push(item.title); } })); } },
+    registration: { showNotification: async (title, options) => { if (replaces) live.splice(0, live.length, ...live.filter((item) => item.options.tag !== options.tag)); const item = { title, options }; shown.push(item); live.push(item); },
+      getNotifications: async ({ tag }) => { if (listFails) throw Error('Unavailable'); return live.filter(({ options }) => options.tag === tag).map((item) => ({ data: item.options.data, close: () => { closed.push(item.title); live.splice(live.indexOf(item), 1); } })); } },
     navigator: {
       setAppBadge: async (value) => { badges.push(value); if (badgeFails) throw Error('Unavailable'); },
       clearAppBadge: async () => { badges.push(0); if (badgeFails) throw Error('Unavailable'); }
     },
     clients: { matchAll: async () => windows, openWindow: async (url) => { opened.push(url); } }
   };
-  vm.runInNewContext(await readFile(new URL('../public/sw.js', import.meta.url), 'utf8'), { self, URL, Number, Object, Array, Set, Promise });
+  vm.runInNewContext(await readFile(new URL('../public/sw.js', import.meta.url), 'utf8'), { self, URL, Number, Object, Array, Set, Promise, Date: { now } });
   async function emit(name, event) {
     let pending;
     handlers.get(name)({ ...event, waitUntil: (promise) => { pending = promise; } });
     await pending;
   }
-  return { shown, badges, opened, closed, handlers, emit };
+  return { shown, badges, opened, closed, live, handlers, emit };
 }
 const fingerprint = 'a'.repeat(64);
 const payload = () => ({ title: 'Regression detected', body: 'DOM selector changed', tag: fingerprint,
@@ -87,9 +87,14 @@ test('worker does not register a fetch handler or intercept private responses', 
 });
 
 test('a problem that goes on replaces its own notification without ringing; news rings', async () => {
-  const sw = await worker(); const send = async (title, trigger) => { const data = payload(); data.title = title; data.data.trigger = trigger; await sw.emit('push', { data: { json: () => data } }); };
+  let time = 1000; let sw; const send = async (title, trigger) => { const data = payload(); data.title = title; data.data.trigger = trigger; time += 1; await sw.emit('push', { data: { json: () => data } }); };
+  // A browser that replaces by tag needs nothing closed, so the update stays quiet.
+  sw = await worker({ replaces: true, now: () => time }); await send('Νέο πρόβλημα στο extension', 'NEW_CRITICAL'); await send('Απέτυχε 25 φορές', 'STILL_FAILING');
+  assert.deepEqual(sw.closed, []); assert.deepEqual(sw.live.map(({ title }) => title), ['Απέτυχε 25 φορές']);
+  // One that does not has the older closed, after the new one is there.
+  sw = await worker({ now: () => time });
   await send('Νέο πρόβλημα στο extension', 'NEW_CRITICAL'); await send('Απέτυχε 25 φορές', 'STILL_FAILING');
-  assert.deepEqual(sw.closed, ['Νέο πρόβλημα στο extension']);
+  assert.deepEqual(sw.closed, ['Νέο πρόβλημα στο extension']); assert.deepEqual(sw.live.map(({ title }) => title), ['Απέτυχε 25 φορές']);
   assert.deepEqual(sw.shown.map(({ title, options }) => [title, options.renotify, options.data.url]), [['Νέο πρόβλημα στο extension', true, 'https://diagnostics.test/?issue=7'], ['Απέτυχε 25 φορές', false, 'https://diagnostics.test/?issue=7']]);
   assert.deepEqual(Array.from(sw.shown[0].options.actions, ({ title }) => title), ['Άνοιγμα', 'Κλείσιμο']);
   const without = await worker({ listFails: true }); await without.emit('push', { data: { json: payload } }); assert.equal(without.shown.length, 1);
