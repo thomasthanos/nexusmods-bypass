@@ -2,6 +2,7 @@
 // streaks, full disks, history and restarts.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import vm from 'node:vm';
 import {
   noop, finishCallback, messageListeners, tabRemovedListeners, context, NXTK, jobFailureCount, ndcScopeKey, sanitizeNdcJobItem,
   mutateNdcJob, readNdcJob, saveNdcJob, storageSetLocal, storageGetLocal, enqueueStorageTask, advanceNdcJob,
@@ -537,6 +538,58 @@ async function attachingPageGetsTheOutcomesSoFar() {
   } finally {
     await storageSetLocal(NDC_JOBS_KEY, {});
     await storageSetLocal(`nxtk_ndc_items:${jobId}`, null);
+  }
+}
+
+// Firefox numbers its tabs from 1 again each time it opens. A collection that went on after that still had the
+// number of its old tab, by then another page's: its own page showed no progress, and closing the other page
+// stopped the collection.
+async function aRunDoesNotFollowItsOldTabNumber() {
+  const saved = { session: global.chrome.storage.session, get: global.chrome.tabs.get, fetch: context.fetch };
+  const jobId = 'testjob-old-tab';
+  let session = {};
+  global.chrome.storage.session = { get: (key, cb) => cb({ [key]: session[key] }), set: (items, cb) => { Object.assign(session, items); cb?.(); }, remove: (_key, cb) => cb?.() };
+  global.chrome.tabs.get = (id, cb) => cb({ id });
+  const open = (number) => { session = { nxtk_browser_session: number }; vm.runInContext('browserSessionTask = null', context); };
+  const attach = async (id) => {
+    await NDC_QUEUE_HANDLERS.NDC_QUEUE_ATTACH({ gameId: '1704', collectionId: 'old-tab' }, { tab: { id } });
+    return (await readNdcJob(jobId)).tabId;
+  };
+  const close = async (id) => {
+    for (const listen of tabRemovedListeners) listen(id);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    return (await readNdcJob(jobId)).status;
+  };
+  const seed = (extra) => storageSetLocal(NDC_JOBS_KEY, { [jobId]: {
+    id: jobId, tabId: -1, gameId: '1704', collectionId: 'old-tab', type: 'all', itemCount: 2, index: 0, completed: 0,
+    failed: [], skipped: [], status: 'paused', activeDownloadId: null, createdAt: Date.now(), updatedAt: Date.now(), ...extra
+  } });
+  try {
+    await seed();
+    open(1);
+    assert.equal(await attach(3), 3, 'the page of the collection is its owner');
+    assert.equal(await attach(4), 3, 'and stays it while it is open');
+    open(2);
+    assert.equal(await close(3), 'paused', 'another page has that number now, and closing it does not stop the collection');
+    assert.equal(await attach(4), 4, 'the page of the collection takes it over, although a tab with the old number is open');
+    open(3);
+    assert.equal(await attach(4), 4);
+    assert.equal(await close(4), 'stopped', 'also under the same number by chance: closing the collection\'s own page still stops it');
+
+    await seed({ tabId: 3 });
+    assert.equal(await attach(4), 3, 'a run saved by an older version goes by its number, as before');
+    assert.equal(await close(3), 'stopped');
+
+    context.fetch = async (url) => ({ ok: false, status: 404, url: String(url), headers: { get: () => '' }, text: async () => '' });
+    const { jobId: started } = await NDC_QUEUE_HANDLERS.NDC_QUEUE_START({ gameId: '1704', collectionId: 'new-tab',
+      items: [{ fileId: 1, historyId: '1704:1', gameId: '1704', name: 'One.7z', pageUrl: 'https://www.nexusmods.com/skyrimspecialedition/mods/1', sizeKb: 1 }] }, { tab: { id: 3 } });
+    assert.equal((await readNdcJob(started)).tabSession, 3, 'a new run saves in which browser session its tab got its number');
+  } finally {
+    global.chrome.storage.session = saved.session;
+    global.chrome.tabs.get = saved.get;
+    context.fetch = saved.fetch;
+    vm.runInContext('browserSessionTask = null', context);
+    await storageSetLocal(NDC_JOBS_KEY, {});
   }
 }
 
@@ -1459,6 +1512,31 @@ async function aClosedTabGivesItsCollectionBack() {
   await NDC_QUEUE_HANDLERS.NDC_RUN_RELEASE({ gameId: 'g', collectionId: 'c-other' }, { tab: { id: 72 } });
 }
 
+// Closing the browser ends the runs in its tabs too, and can leave their claims behind. Started again right
+// after, the collection was "already downloading in another tab", with no such tab.
+async function aClosedBrowserGivesItsCollectionsBack() {
+  const savedSession = global.chrome.storage.session;
+  let session = 0;
+  const open = (number) => { session = number; vm.runInContext('browserSessionTask = null', context); };
+  const claim = (id, collectionId = 'c-left') => NDC_QUEUE_HANDLERS.NDC_RUN_CLAIM({ gameId: 'g', collectionId, method: 'vortex' }, { tab: { id } });
+  global.chrome.storage.session = { get: (key, cb) => cb({ [key]: session }), set: (_items, cb) => cb?.(), remove: (_key, cb) => cb?.() };
+  try {
+    open(100);
+    assert.equal((await claim(81)).granted, true);
+    assert.equal((await claim(82)).granted, false, 'a run of this browser session keeps its collection');
+    assert.equal((await claim(83, 'c-other')).granted, true, 'another collection is saved beside it');
+    open(200);
+    assert.equal((await claim(82)).granted, true, 'a run of an earlier session does not keep it');
+    assert.equal((await claim(84)).granted, false, 'and the new run keeps it in turn');
+    await storageSetLocal('nxtk_ndc_run_claims', { 'g/c-left': { tabId: 81, at: Date.now(), method: 'vortex' } });
+    assert.equal((await claim(82)).granted, false, 'a claim of an older version runs out by itself, as before');
+  } finally {
+    global.chrome.storage.session = savedSession;
+    vm.runInContext('browserSessionTask = null', context);
+    await storageSetLocal('nxtk_ndc_run_claims', {});
+  }
+}
+
 // Stress: a 2000-mod collection's history fits the storage quota and stays quick to write.
 async function largeHistoryFitsTheQuota() {
   const send = (type, payload) => new Promise((resolve) => {
@@ -1602,8 +1680,10 @@ Promise.resolve()
   .then(resumeConsumesAMissedTerminal)
   .then(activeQueuesAreListed)
   .then(attachingPageGetsTheOutcomesSoFar)
+  .then(aRunDoesNotFollowItsOldTabNumber)
   .then(vortexSentHistoryIsAccepted)
   .then(aClosedTabGivesItsCollectionBack)
+  .then(aClosedBrowserGivesItsCollectionsBack)
   .then(largeHistoryFitsTheQuota)
   .then(concurrentResumesStartOneDownload)
   .then(controlStormEndsStopped)

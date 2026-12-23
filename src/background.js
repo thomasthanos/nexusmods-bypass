@@ -1368,10 +1368,21 @@ function tabExists(tabId) {
   });
 }
 
+// The tab a run belongs to, -1 for none. Firefox numbers its tabs from 1 again each time it opens, so the number
+// saved with a run that went on after that is another page's: the collection's own page got no progress, and
+// closing the other page stopped the run.
+async function ndcOwnerTab(job) {
+  return job.tabSession && job.tabSession !== await browserSession() ? -1 : job.tabId;
+}
+
+async function setNdcOwnerTab(job, tabId) {
+  const tabSession = await browserSession();
+  return (await mutateNdcJob(job.id, (current) => { Object.assign(current, { tabId, tabSession }); })) || job;
+}
+
 async function claimNdcJobOwnership(job, tabId) {
-  if (job.tabId === tabId) return job;
-  if (await tabExists(job.tabId)) return job;
-  return (await mutateNdcJob(job.id, (current) => { current.tabId = tabId; })) || job;
+  const owner = await ndcOwnerTab(job);
+  return owner === tabId || await tabExists(owner) ? job : setNdcOwnerTab(job, tabId);
 }
 
 function notifyNdcJob(job, type, extra = {}, alsoTabIds = []) {
@@ -3315,7 +3326,7 @@ async function stopNdcJobsForTab(tabId) {
   if (!Number.isInteger(tabId) || tabId < 0) return;
   const jobs = await readNdcJobs();
   for (const job of Object.values(jobs)) {
-    if (!ndcJobIsActive(job) || job.tabId !== tabId) continue;
+    if (!ndcJobIsActive(job) || await ndcOwnerTab(job) !== tabId) continue;
     await haltNdcJob(job);
   }
 }
@@ -3330,10 +3341,14 @@ if (chrome.tabs?.onRemoved) {
 const NDC_CLAIM_KEY = 'nxtk_ndc_run_claims';
 const NDC_CLAIM_TTL_MS = 45000;
 
+async function readNdcClaims(options) {
+  return cleanNdcClaims(await storageGetLocal(NDC_CLAIM_KEY, null, options), await browserSession());
+}
+
 // The run in a closed tab is over, so another tab may start that collection right away.
 function releaseNdcClaimsOfTab(tabId) {
   return enqueueStorageTask(NDC_CLAIM_KEY, async () => {
-    const claims = Object.entries(cleanNdcClaims(await storageGetLocal(NDC_CLAIM_KEY, null, { strict: true })));
+    const claims = Object.entries(await readNdcClaims({ strict: true }));
     const others = claims.filter(([, claim]) => claim.tabId !== tabId);
     if (others.length === claims.length) return;
     await storageSetLocal(NDC_CLAIM_KEY, Object.fromEntries(others));
@@ -3381,7 +3396,7 @@ function runDownloadUiSync() {
       const settings = { ...NXTK.DEFAULTS, ...(await storageGetLocal(NXTK.SETTINGS_KEY, null) || {}) };
       enabled = downloadUiShouldBeEnabled({
         setting: !!settings.HideDownloadPopup,
-        claims: cleanNdcClaims(await storageGetLocal(NDC_CLAIM_KEY, null)),
+        claims: await readNdcClaims(),
         jobs: await readNdcJobs()
       });
     } catch (_) {
@@ -3411,7 +3426,8 @@ function runDownloadUiSync() {
   return downloadUiSync;
 }
 
-function cleanNdcClaims(stored) {
+// session: which run of the browser this is. A claim from an earlier one is over: closing the browser ended its tab.
+function cleanNdcClaims(stored, session = 0) {
   const claims = Object.create(null);
   const now = Date.now();
   if (!stored || typeof stored !== 'object') return claims;
@@ -3420,8 +3436,8 @@ function cleanNdcClaims(stored) {
     const tabId = Number(claim?.tabId);
     const at = Number(claim?.at);
     if (!Number.isInteger(tabId) || tabId < 0 || !Number.isFinite(at)) continue;
-    if (now - at > NDC_CLAIM_TTL_MS) continue;
-    claims[key] = { tabId, at, method: claim?.method === 'vortex' ? 'vortex' : 'browser' };
+    if (now - at > NDC_CLAIM_TTL_MS || (session && claim.session && claim.session !== session)) continue;
+    claims[key] = { tabId, at, method: claim?.method === 'vortex' ? 'vortex' : 'browser', session: claim.session };
   }
   return claims;
 }
@@ -3545,8 +3561,7 @@ const NDC_QUEUE_HANDLERS = {
       && existing.type === type
       && existing.scopeKey === scopeKey;
     if (isReconnect) {
-
-      existing = (await mutateNdcJob(existing.id, (current) => { current.tabId = tabId; })) || existing;
+      existing = await setNdcOwnerTab(existing, tabId);
       if (existing.status === 'running') {
         reconcileNdcJob(existing.id).catch((cause) => recordBackgroundError('resume adopted job', cause));
       }
@@ -3588,6 +3603,7 @@ const NDC_QUEUE_HANDLERS = {
     const job = {
       id: jobId,
       tabId,
+      tabSession: await browserSession(),
       gameId,
       collectionId,
       type,
@@ -3760,12 +3776,13 @@ const NDC_QUEUE_HANDLERS = {
       return { granted: false, heldBy: liveJob.tabId, reason: 'background-job' };
     }
 
+    const session = await browserSession();
     return enqueueStorageTask(NDC_CLAIM_KEY, async () => {
-      const claims = cleanNdcClaims(await storageGetLocal(NDC_CLAIM_KEY, null, { strict: true }));
+      const claims = await readNdcClaims({ strict: true });
       const key = `${gameId}/${collectionId}`;
       const held = claims[key];
       if (held && held.tabId !== tabId) return { granted: false, heldBy: held.tabId, reason: 'lease' };
-      claims[key] = { tabId, at: Date.now(), method: payload?.method === 'vortex' ? 'vortex' : 'browser' };
+      claims[key] = { tabId, at: Date.now(), method: payload?.method === 'vortex' ? 'vortex' : 'browser', session };
       await storageSetLocal(NDC_CLAIM_KEY, claims);
       syncDownloadUi();
       return { granted: true };
@@ -3779,7 +3796,7 @@ const NDC_QUEUE_HANDLERS = {
     if (!isSafeId(gameId) || !isSafeId(collectionId)) return { released: false };
 
     return enqueueStorageTask(NDC_CLAIM_KEY, async () => {
-      const claims = cleanNdcClaims(await storageGetLocal(NDC_CLAIM_KEY, null, { strict: true }));
+      const claims = await readNdcClaims({ strict: true });
       const key = `${gameId}/${collectionId}`;
       if (!claims[key] || claims[key].tabId !== tabId) return { released: false };
       delete claims[key];
