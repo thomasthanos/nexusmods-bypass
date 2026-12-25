@@ -17,6 +17,7 @@ commits remain grouped by date with links to the corresponding changes. Pre-spli
 
 <p align="center">
   <a href="https://github.com/thomasthanos/nexusmods-bypass/releases/latest"><kbd> Latest release ↗ </kbd></a>&ensp;·&ensp;
+  <a href="#release-4-1-8"><kbd> 4.1.8 </kbd></a>&ensp;·&ensp;
   <a href="#release-4-1-7"><kbd> 4.1.7 </kbd></a>&ensp;·&ensp;
   <a href="#release-4-1-6"><kbd> 4.1.6 </kbd></a>&ensp;·&ensp;
   <a href="#release-4-1-5"><kbd> 4.1.5 </kbd></a>&ensp;·&ensp;
@@ -43,6 +44,10 @@ commits remain grouped by date with links to the corresponding changes. Pre-spli
 <a id="unreleased"></a>
 
 ## Unreleased
+
+<a id="release-4-1-8"></a>
+
+## 4.1.8 — 2026-12-25
 
 - **Collections sent to Vortex no longer lose files while the browser asks.** Until you tick "Always allow", the browser asks before it opens each link in Vortex. Firefox dropped every link that came while it was asking: with each answer after a few seconds, only three of six files reached Vortex, and the summary still said six were sent. Chrome put up one question after another. The collection now waits for your answer, says so on the page, and goes on by itself. The start dialog reminds you to tick "Always allow" first.
 - **A tab no longer closes while the browser asks.** When you open a single file in a new tab, that tab closes by itself once the file is on its way to Vortex. It did so after about 20 seconds even when the browser's question was still open, and the file was lost. The tab now waits for your answer, and only then checks whether Vortex opened.
