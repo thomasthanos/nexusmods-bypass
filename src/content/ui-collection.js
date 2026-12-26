@@ -1717,6 +1717,10 @@
     const modEntryId = (mod) => String(mod.historyId || mod.file.fileId);
     const modsByEntryId = new Map(ndc.mods.all.map((mod) => [modEntryId(mod), mod]));
 
+    // What the search shows. Choosing many at once acts on these only: "Select all" must not queue mods the
+    // list is hiding.
+    const shownItems = () => [...listEl.children].filter((el) => el.style.display !== 'none');
+
     function updateCount() {
       const c = listEl.querySelectorAll('.nxtk-mod-item.nxtk-selected').length;
       countBadge.textContent = NXTK.tPlural('selSelectedCount', c, `${c} mods selected`);
@@ -1757,7 +1761,7 @@
       if (!item || !listEl.contains(item)) return;
       item.classList.toggle('nxtk-selected');
       if (event.shiftKey && lastChecked?.isConnected) {
-        const items = [...listEl.children];
+        const items = shownItems();
         const a = items.indexOf(item);
         const b = items.indexOf(lastChecked);
         if (a !== -1 && b !== -1) {
@@ -1789,9 +1793,9 @@
       placeholder: 'Mod name A-Z'
     });
 
-    $('#nxtk-sel-all').addEventListener('click', () => { listEl.querySelectorAll('.nxtk-mod-item').forEach(el => el.classList.add('nxtk-selected')); updateCount(); });
-    $('#nxtk-desel-all').addEventListener('click', () => { listEl.querySelectorAll('.nxtk-mod-item').forEach(el => el.classList.remove('nxtk-selected')); updateCount(); });
-    $('#nxtk-invert-sel').addEventListener('click', () => { listEl.querySelectorAll('.nxtk-mod-item').forEach(el => el.classList.toggle('nxtk-selected')); updateCount(); });
+    $('#nxtk-sel-all').addEventListener('click', () => { shownItems().forEach(el => el.classList.add('nxtk-selected')); updateCount(); });
+    $('#nxtk-desel-all').addEventListener('click', () => { shownItems().forEach(el => el.classList.remove('nxtk-selected')); updateCount(); });
+    $('#nxtk-invert-sel').addEventListener('click', () => { shownItems().forEach(el => el.classList.toggle('nxtk-selected')); updateCount(); });
 
     $('#nxtk-export-sel').addEventListener('click', () => {
       const selected = [];

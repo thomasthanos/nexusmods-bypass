@@ -4,10 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
-
-const read = (file) => fs.readFileSync(file, 'utf8');
-const en = JSON.parse(read('src/_locales/en/messages.json'));
-const tick = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
+import { browserPage, COLLECTION_SCRIPTS, read, tick } from './helpers/browser-page.mjs';
 
 const REPO = 'https://github.com/thomasthanos/nexusmods-bypass';
 const MONEY = [
@@ -30,42 +27,16 @@ const HEAVY_USE = {
   nxtk_rating_state: { done: false, cleared: 25, askedAt: 1, snoozeUntil: 1 }
 };
 
-function browser({ html, url, id = 'unpackedcopyaaaaaaaaaaaaaaaaaaaa', manifest = {}, store = {} }) {
-  const dom = new JSDOM(html, { url, runScripts: 'outside-only', pretendToBeVisual: true });
-  const w = dom.window;
-  const kept = structuredClone(store);
-  const written = [];
-  const tabs = [];
-  w.open = (address) => { tabs.push(address); };
-  w.chrome = {
-    runtime: {
-      id, lastError: null, getURL: (path) => `chrome-extension://${id}/${path}`,
-      getManifest: () => ({ version: '4.1.8', ...manifest }),
-      sendMessage: (message, callback) => callback?.(message.type === 'NDC_QUEUE_LIST' ? { ok: true, value: [] } : { ok: false, error: 'fixture' })
-    },
-    tabs: { create: ({ url: address }, callback) => { tabs.push(address); callback?.(); } },
-    storage: {
-      local: {
-        get: (keys, callback) => callback(Object.fromEntries([].concat(keys).filter((key) => key in kept).map((key) => [key, kept[key]]))),
-        set: (values, callback) => { written.push(...Object.keys(values)); Object.assign(kept, values); callback?.(); }
-      },
-      onChanged: { addListener() {} }
-    },
-    i18n: {
-      getMessage: (key, args = []) => (en[key]?.message || '').replace(/\$(\d+)/g, (_, n) => [].concat(args)[Number(n) - 1] || ''),
-      getUILanguage: () => 'en'
-    }
-  };
-  return { dom, w, d: w.document, written, tabs, load: (...files) => files.forEach((file) => w.eval(read(file))) };
-}
-
 const shown = (node) => {
   for (let el = node; el; el = el.parentElement) if (el.hidden || el.style.display === 'none') return false;
   return true;
 };
 
 async function openPopup(options = {}) {
-  const f = browser({ html: read('src/popup/popup.html'), url: 'https://extension.test/popup/popup.html', ...options });
+  const f = browserPage({
+    html: read('src/popup/popup.html'), url: 'https://extension.test/popup/popup.html',
+    answer: (message) => (message.type === 'NDC_QUEUE_LIST' ? { ok: true, value: [] } : undefined), ...options
+  });
   f.load('src/lib/shared.js', 'src/lib/report.js', 'src/popup/popup.js');
   await tick();
   return f;
@@ -83,13 +54,11 @@ async function nothingIsAskedTests() {
     assert.deepEqual(asks(popup.d.body), [], 'the popup asks for nothing after 2,500 downloads and 40 runs');
     assert.deepEqual(popup.tabs, [], 'and opens nothing by itself');
     assert.deepEqual(popup.written, [], 'and keeps no count of having asked');
-  } finally { popup.dom.window.close(); }
+  } finally { popup.close(); }
 
-  const page = browser({
-    html: '<!doctype html><body></body>', url: 'https://www.nexusmods.com/games/skyrimspecialedition/collections/abc', store: HEAVY_USE
-  });
+  const page = browserPage({ store: HEAVY_USE });
   try {
-    page.load('src/lib/shared.js', 'src/content/storage.js', 'src/content/ui.js', 'src/content/errors.js', 'src/content/ndc.js', 'src/content/ui-collection.js');
+    page.load(...COLLECTION_SCRIPTS);
     const ndc = new page.w.NexusExt.NDC('skyrimspecialedition', 'abc');
     ndc.mods.all = Array.from({ length: 40 }, (_, i) => ({ fileId: i + 1, file: { fileId: i + 1, name: `File ${i + 1}`, mod: { modId: i + 1, name: `Mod ${i + 1}` } } }));
     ndc.mods.mandatory = ndc.mods.all;
@@ -105,7 +74,7 @@ async function nothingIsAskedTests() {
       assert.deepEqual([...deck.children], parts, 'and adds nothing to the panel');
     }
     assert.deepEqual(page.written, [], 'finished runs are not counted for a question');
-  } finally { page.dom.window.close(); }
+  } finally { page.close(); }
 }
 
 async function supportScreenTests() {
@@ -145,7 +114,7 @@ async function supportScreenTests() {
     d.getElementById('closeSupport').click();
     assert.equal(d.activeElement, opener, 'and so does Back');
     assert.deepEqual(f.tabs, [], 'no tab was opened by any of this');
-  } finally { f.dom.window.close(); }
+  } finally { f.close(); }
 }
 
 async function reviewLinkTests() {
@@ -165,7 +134,7 @@ async function reviewLinkTests() {
       }
       assert.equal(link.textContent.trim(), `Rate on ${expected.name}`);
       assert.match(link.getAttribute('href'), expected.page, 'a review goes to the store this copy came from');
-    } finally { f.dom.window.close(); }
+    } finally { f.close(); }
   }
 }
 
