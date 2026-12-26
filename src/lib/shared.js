@@ -1013,52 +1013,58 @@
       .replace(/'/g, '&#39;');
   }
 
-  const SENSITIVE_PARAM_NAMES = [
-    'key',
-    'expires',
-    'user_id',
-    'token',
-    'access_token',
-    'refresh_token',
-    'auth',
-    'authorization',
-    'session',
-    'session_id',
-    'signature',
-    'api_key',
-    // The Nexus API's own name for its key, as a header and a JSON field.
-    'apikey',
-    'download_key',
-    'code',
-    'state',
-    'password',
-    'cookie',
-  ];
   const REDACTED = '[redacted]';
-  const SENSITIVE_NAME_GROUP = SENSITIVE_PARAM_NAMES
-    .slice()
-    .sort((a, b) => b.length - a.length)
-    .join('|');
 
-  // "code" and "state" are ordinary words in a log line; as keys the stricter rules still redact them.
-  const AMBIGUOUS_PARAM_NAMES = new Set(['code', 'state']);
-  const LOOSE_SENSITIVE_NAME_GROUP = SENSITIVE_PARAM_NAMES
-    .filter((name) => !AMBIGUOUS_PARAM_NAMES.has(name))
-    .sort((a, b) => b.length - a.length)
-    .join('|');
+  // A value is a secret by the name in front of it. The name is read word by word, so one with a prefix is
+  // caught ("nexusmods_session", "X-Api-Key", "csrfToken") and "monkey" is not taken for a key.
+  const SECRET_LAST_WORDS = new Set(['key', 'apikey', 'token', 'secret', 'password', 'passwd', 'pwd', 'auth',
+    'authorization', 'cookie', 'cookies', 'session', 'signature', 'credential', 'credentials', 'clearance', 'expires']);
+  const SECRET_WORDS = new Set(['csrf', 'xsrf', 'jwt', 'sid']);
+  const PRIVATE_NAME = /(?:(?:user|member|session|sess|keypair)id|username)$/;
+  // Ordinary words in a log line ("code: no_download_url"), secrets as a URL parameter or a quoted JSON key.
+  const PARAMETER_NAMES = new Set(['code', 'state', 'policy', 'md5', 'rip', 'ip', 'user']);
 
-  const SENSITIVE_PATTERNS = [
-    new RegExp('\\b(' + SENSITIVE_NAME_GROUP + ')(=|%3D)([^&\\s"\'<>]+)', 'gi'),
-    new RegExp('(["\'])(' + SENSITIVE_NAME_GROUP + ')\\1(\\s*:\\s*)(["\'])([^"\']*)\\4', 'gi'),
-    new RegExp('\\b(' + LOOSE_SENSITIVE_NAME_GROUP + ')(\\s*:\\s*)([^,;}"\'<>\\r\\n]+)', 'gi'),
+  function isSecretName(name, asParameter) {
+    const words = name.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    if (!words.length) return false;
+    const whole = words.join('');
+    return SECRET_LAST_WORDS.has(words[words.length - 1]) || words.some((word) => SECRET_WORDS.has(word))
+      || PRIVATE_NAME.test(whole) || (asParameter && PARAMETER_NAMES.has(whole));
+  }
+
+  // A whole name, or one right after a percent-encoded character: "key" in "%3Fkey%3D", not "3Fkey".
+  const NAME = '(?:(?<![\\w.-]|%(?=[0-9A-Fa-f]{2}))|(?<=%(?:25)*(?!25)[0-9A-Fa-f]{2}))([\\w.-]+)';
+  const SECRET_PAIRS = [
+    // name="value", 'name': 'value' and the same inside an escaped string (\"name\":\"value\").
+    new RegExp(`(\\\\*["'])?${NAME}\\1([ \\t]*[:=][ \\t]*)(\\\\*["'])((?:(?!\\4)(?:\\\\.|[^\\\\\\r\\n]))*)(?:\\4)?`, 'g'),
+    // name=value and name%3Dvalue. The empty groups keep the numbering of the one above.
+    new RegExp(`()${NAME}([ \\t]*=(?!=)[ \\t]*|%(?:25)*3[Dd])()(?!\\\\+["'])([^&\\s"'<>]+)`, 'g'),
+    // name: value and "name": 123
+    new RegExp(`(\\\\*["'])?${NAME}\\1([ \\t]*:[ \\t]*)()(?!\\\\+["'])([^,;}"'<>\\r\\n]+)`, 'g')
   ];
+  const NOT_A_SECRET = /^\s*(?:null|undefined|true|false)?\s*$/;
 
   function redactSensitiveValues(value) {
     let text = String(value ?? '');
     if (!text) return text;
-    text = text.replace(SENSITIVE_PATTERNS[0], (_m, name, sep) => name + sep + REDACTED);
-    text = text.replace(SENSITIVE_PATTERNS[1], (_m, q1, name, sep, q2) => q1 + name + q1 + sep + q2 + REDACTED + q2);
-    text = text.replace(SENSITIVE_PATTERNS[2], (_m, name, sep) => name + sep + REDACTED);
+    for (const pattern of SECRET_PAIRS) {
+      let out = '';
+      let from = 0;
+      pattern.lastIndex = 0;
+      for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
+        const [, nameQuote = '', name, separator, quote, content] = match;
+        const parameter = !separator.includes(':') || Boolean(nameQuote && quote);
+        // An object or a list is not the secret itself; what it holds is looked at next.
+        const container = !quote && /^[[{](?!redacted\]|token\])/.test(content);
+        if (!isSecretName(name, parameter) || container || NOT_A_SECRET.test(content)) {
+          pattern.lastIndex = match.index + nameQuote.length + name.length;
+          continue;
+        }
+        out += `${text.slice(from, match.index)}${nameQuote}${name}${nameQuote}${separator}${quote}${REDACTED}${quote}`;
+        from = pattern.lastIndex;
+      }
+      text = out + text.slice(from);
+    }
     return text;
   }
 
@@ -1079,7 +1085,8 @@
   function sanitizeUrlForReport(url) {
     const raw = String(url ?? '').trim();
     if (!raw) return '';
-    const notAUrl = () => redactPersonalData(redactSensitiveValues(raw.split(/[?#]/)[0])).slice(0, 160);
+    const notAUrl = () => redactPersonalData(redactSensitiveValues(raw.split(/[?#]/)[0].replace(/\/\/[^/@\s]*@/, '//')))
+      .slice(0, 160);
     if (!URL_SHAPE.test(raw)) return notAUrl();
     try {
       const parsed = new URL(raw);
@@ -1087,8 +1094,9 @@
       if (/^(?:chrome|moz|safari-web|ms-browser)-extension:$/.test(parsed.protocol)) return `ext:/${parsed.pathname}`;
       if (parsed.protocol === 'nxm:') {
         const nxm = nxmHostAndPath(raw) || parsed;
-        return redactPersonalData('nxm://' + nxm.hostname + nxm.pathname) + ' (query removed)';
+        return redactPersonalData('nxm://' + nxm.hostname + nxm.pathname) + (raw.includes('?') ? ' (query removed)' : '');
       }
+      if (parsed.protocol === 'file:') return `file://${LOCAL_PATH_MARK}${fileExtension(parsed.pathname)}`;
       const fileId = parsed.searchParams.get('file_id');
       const base = redactPersonalData(parsed.protocol + '//' + parsed.host + parsed.pathname);
       return base + (fileId && /^\d{1,12}$/.test(fileId) ? '?file_id=' + fileId : '');
@@ -1097,26 +1105,89 @@
     }
   }
 
+  // A folder on this computer names its owner and more ("C:\Users\Maria Papadopoulou\...", "D:\...", a network
+  // share, "/media/name/..."), so nothing of the path stays but the kind of the file.
+  const LOCAL_PATH_MARK = '[path]';
+  const FOLDERS = (slash) => `((?:[^\\\\/:*?"<>|\\r\\n]*[^\\\\/:*?"<>|\\s]${slash}+)*)([^\\\\/:*?"<>|\\r\\n]*)`;
+  const LOCAL_PATHS = [
+    // C:\..., \\server\share\..., and both with the slashes doubled by JSON
+    new RegExp(`(?<![\\w\\\\])(?:[A-Za-z]:\\\\+|\\\\{2,}[\\w.$-]+\\\\+)${FOLDERS('\\\\')}`, 'g'),
+    new RegExp(`(?<![\\w/])[A-Za-z]:/+${FOLDERS('/')}`, 'g'),
+    new RegExp('(?<![\\w.:/\\]~-])(?:~|/(?:home|Users|Volumes|media|mnt|root|run/media|private|tmp|var/folders|storage|sdcard))/+'
+      + FOLDERS('/'), 'g')
+  ];
+
+  const OWNER_FOLDER = /^(?:[A-Za-z]:[\\/]+(?:Users|Documents and Settings)|\/home|\/Users)[\\/]+$/i;
+
+  function fileExtension(name) {
+    const match = /[^\s\\/.][^\\/]*(\.[A-Za-z0-9]{1,8})$/.exec(name);
+    return match && !/^\.\d+$/.test(match[1]) ? match[1].toLowerCase() : '';
+  }
+
+  function redactLocalPaths(value) {
+    let text = value;
+    for (const pattern of LOCAL_PATHS) {
+      text = text.replace(pattern, (match, folders, last) => {
+        // The last part ends at its extension or at the first space. Right after "C:\Users\" it is the
+        // person's own name, which can have spaces, so there it takes the rest of the sentence.
+        const owner = OWNER_FOLDER.test(match.slice(0, match.length - last.length));
+        const name = (owner ? /^[^,;()]*/ : /^(?:[^,;()]*?\.[A-Za-z0-9]{1,8}(?![\w.])|[^\s,;()]*)/).exec(last)[0];
+        return LOCAL_PATH_MARK + (owner ? '' : fileExtension(name)) + last.slice(name.length);
+      });
+    }
+    return text;
+  }
+
+  // An address, not a version number: "Chrome/143.0.0.0" and "version 1.6.1.0" stay.
+  const IPV4 = /(?<![\w.]|[A-Za-z]\/|version\s)(?:\d{1,3}\.){3}\d{1,3}(?![\w.])/gi;
+  const IPV6 = /(?<![\w:])(?:[0-9a-f]{0,4}:){2,}[0-9a-f:.]*(?![\w:])/gi;
+
+  function redactAddresses(value) {
+    return value
+      .replace(IPV4, (match) => (match.split('.').every((part) => Number(part) <= 255) ? '[ip]' : match))
+      .replace(IPV6, (match) => {
+        if (!/[0-9a-f]/i.test(match)) return match;
+        try {
+          new URL(`http://[${match}]/`);
+          return '[ip]';
+        } catch (_) {
+          return match; // a time of day, or a line and column
+        }
+      });
+  }
+
   // Remove credentials and query secrets before diagnostics are shared.
-  // Personal data a log line can carry even after URL and key=value redaction: e-mail addresses,
-  // home-directory paths (which name the OS user), Nexus profile names, cookies, bearer/JWT tokens
-  // and long opaque secrets. Applied to everything that reaches a report.
+  // Personal data a log line can carry even after URL and key=value redaction: e-mail addresses, local
+  // paths, Nexus profile names, IP addresses, cookies, bearer/JWT tokens and long opaque secrets.
+  // Applied to everything that reaches the logs or a report.
   const PERSONAL_PATTERNS = [
-    [/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]'],
-    [/\b[A-Z]:\\(?:Users|Documents and Settings)\\[^\\\s"'<>]+/gi, '[home]'],
-    [/(?:\/Users|\/home)\/[^/\s"'<>]+/g, '[home]'],
-    [/(\/users\/)(?!\d+\b)[A-Za-z0-9_.-]+/g, '$1[user]'],
+    [/(\/(?:users|profile)\/)(?!(?:validate|myaccount|register|sign_in)\b)[^/\s"'<>?#&]+/gi, '$1[user]'],
     [/\b(Cookie|Set-Cookie)\s*:\s*[^\r\n]+/gi, '$1: [redacted]'],
     [/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [redacted]'],
     [/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g, '[jwt]'],
+    // A base64 key, which "+", "/" and "=" cut into pieces too short for the two rules below.
+    [/(?<![\w+/=-])(?=[\w/-]*[+=])[\w+/=-]{32,}/g,
+      (match) => (/\d/.test(match) && /[a-z]/.test(match) && /[A-Z]/.test(match) ? '[token]' : match)],
     [/\b[A-Fa-f0-9]{32,}\b/g, '[token]'],
     [/\b[A-Za-z0-9_-]{40,}\b/g, '[token]']
   ];
 
   function redactPersonalData(value) {
-    let text = String(value ?? '');
+    let text = String(value ?? '').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[email]');
+    text = redactLocalPaths(text);
     for (const [pattern, replacement] of PERSONAL_PATTERNS) text = text.replace(pattern, replacement);
-    return text;
+    return redactAddresses(text);
+  }
+
+  // The signed address of a file is often logged without its host ("/1704/1/a.7z?md5=...&expires=..."). As in a
+  // full URL, only the number of a file stays of a query.
+  const RELATIVE_QUERY = /(\/[^\s"'<>?#]*)\?([^\s"'<>()[\]{}]+)/g;
+
+  function dropRelativeQueries(text) {
+    return text.replace(RELATIVE_QUERY, (_match, path, query) => {
+      const fileId = /(?:^|&)file_id=(\d{1,12})(?=&|$)/.exec(query);
+      return path + (fileId ? `?file_id=${fileId[1]}` : '');
+    });
   }
 
   // Several of the patterns above backtrack quadratically on a long run without whitespace (100 KB
@@ -1141,7 +1212,7 @@
     if (!text) return text;
     text = text.replace(EXTENSION_ORIGIN_PATTERN, 'ext://');
     text = text.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi, (match) => sanitizeUrlForReport(match));
-    text = redactSensitiveValues(text);
+    text = redactSensitiveValues(dropRelativeQueries(text));
     text = redactPersonalData(text);
     return text.slice(0, maxLength);
   }

@@ -72,14 +72,88 @@ function personalRedactionTests() {
   const { NXTK } = loadShared();
   const clean = (text) => NXTK.sanitizeDiagnosticText(text);
   assert.equal(clean('mail me at jane.doe@example.com'), 'mail me at [email]');
-  assert.equal(clean('saved to C:\\Users\\Jane\\Downloads\\x.zip'), 'saved to [home]\\Downloads\\x.zip');
-  assert.equal(clean('/home/jane/mods/a.7z and /Users/bob/x'), '[home]/mods/a.7z and [home]/x');
+  assert.equal(clean('saved to C:\\Users\\Jane\\Downloads\\x.zip'), 'saved to [path].zip');
+  assert.equal(clean('/home/jane/mods/a.7z and /Users/bob/x'), '[path].7z and [path]');
   assert.match(clean('https://www.nexusmods.com/users/janedoe?tab=x'), /\/users\/\[user\]$/);
   assert.equal(clean('Cookie: nexusmods_session=abc; other=1'), 'Cookie: [redacted]');
   assert.equal(clean('Authorization header Bearer abc.def-ghi'), 'Authorization header Bearer [redacted]');
   assert.equal(clean('t=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijk'), 't=[jwt]');
   assert.equal(clean('key 0123456789abcdef0123456789abcdef'), 'key [token]');
   assert.equal(clean('file_id 734848 of mod 12604'), 'file_id 734848 of mod 12604', 'ordinary numbers stay');
+}
+
+// What the first rules missed, every value made up: [text, what must be gone, the whole result when it matters].
+const PRIVATE_TEXTS = [
+  // A Windows name with a space was hidden only up to the space.
+  [String.raw`C:\Users\Maria Papadopoulou\Downloads\A Mod 1.2.zip is missing`, ['Maria', 'Papadopoulou', 'A Mod'], '[path].zip is missing'],
+  [String.raw`C:\Users\Maria Papadopoulou`, ['Maria', 'Papadopoulou'], '[path]'],
+  [String.raw`{"path":"C:\\Users\\Maria Papadopoulou\\Downloads\\x.7z","ok":false}`, ['Maria', 'Papadopoulou'], '{"path":"[path].7z","ok":false}'],
+  [String.raw`C:\Documents and Settings\Maria P\x`, ['Maria', 'P\\']],
+  [String.raw`D:\Mods of Maria\Skyrim\x.rar failed`, ['Maria', 'Skyrim'], '[path].rar failed'],
+  [String.raw`\\NAS-MARIA\shared files\mods\x.zip`, ['MARIA', 'shared'], '[path].zip'],
+  ['C:/Users/Maria Papadopoulou/x.zip failed', ['Maria', 'Papadopoulou'], '[path].zip failed'],
+  ['/media/maria/USB DISK/b.zip, /run/media/maria/x, /mnt/maria/y and /Volumes/Maria HD/z.dmg', ['maria', 'Maria', 'USB'],
+    '[path].zip, [path], [path] and [path].dmg'],
+  ['~/Downloads/Maria/x.zip', ['Maria']],
+  ['file:///C:/Users/John%20Doe/AppData/a.txt', ['John', 'AppData'], 'file://[path].txt'],
+  ['Το έσωσα στο C:\\Users\\Μαρία\\Downloads αλλά δεν άνοιξε', ['Μαρία'], 'Το έσωσα στο [path] αλλά δεν άνοιξε'],
+  // Session cookies, fingerprints and signatures under names the list did not have.
+  ['nexusmods_session=CanaryA1 sid_develop=CanaryA2 jwt_fingerprint=CanaryA3 cf_clearance=CanaryA4', ['Canary']],
+  ['client_secret=CanaryB1 secret=CanaryB2 csrf_token=CanaryB3 csrfToken: CanaryB4', ['Canary']],
+  ['Key-Pair-Id=CanaryC1&Policy=CanaryC2~&Signature=CanaryC3', ['Canary']],
+  [String.raw`{\"apikey\":\"CanaryD1\",\"user_id\":\"73519\"}`, ['CanaryD1', '73519'], String.raw`{\"apikey\":\"[redacted]\",\"user_id\":\"[redacted]\"}`],
+  ['{"user_id":73519,"expires":1700000000}', ['73519', '1700000000'], '{"user_id":[redacted],"expires":[redacted]}'],
+  ["{ token: 'CanaryE1', session: null }", ['CanaryE1'], "{ token: '[redacted]', session: null }"],
+  ['{"apikey":"CanaryF1', ['CanaryF1']],
+  ['[data-token="CanaryG1"] key="CanaryG2" --key=CanaryG3', ['Canary']],
+  [`data: '{"apikey":"CanaryH1"}'`, ['CanaryH1']],
+  // The signed address of a file, percent-encoded or without its host.
+  ['%3Fkey%3DCanaryI1%26expires%3D1700000000%26user_id%3D73519', ['CanaryI1', '1700000000', '73519']],
+  ['%253Fkey%253DCanaryI2', ['CanaryI2']],
+  ['/1704/1/a.7z?md5=CanaryJ1&expires=1700000000&user_id=73519&rip=203.0.113.7', ['CanaryJ1', '1700000000', '73519', '203.0'], '/1704/1/a.7z'],
+  ['files.nexus-cdn.com/1/a.7z?md5=CanaryJ2', ['CanaryJ2'], 'files.nexus-cdn.com/1/a.7z'],
+  // A base64 key on its own: "+", "/" and "=" cut it into pieces shorter than the limit for a token.
+  ['Q2xhdWRlUUFjYW5hcnlLZXk+Rm9yVGVzdHM=--b7c1e2d3a4f5--9d8c7b6a5f4e', ['Q2xhd', 'Rm9y', '9d8c'], '[token]'],
+  // Who is asking.
+  ['Your IP: 203.0.113.7 and 2a02:587:1234::1', ['203.0', '2a02'], 'Your IP: [ip] and [ip]'],
+  ['https://www.nexusmods.com/profile/JaneDoe/mods?tab=x', ['JaneDoe'], 'https://www.nexusmods.com/profile/[user]/mods'],
+  ['/profile/Jan%20Doe and /users/73519', ['Jan', 'Doe', '73519'], '/profile/[user] and /users/[user]'],
+  ['https://jane:CanaryK1@www.nexusmods.com/x', ['jane', 'CanaryK1']]
+];
+
+// And what a log needs in order to be of any use.
+const ORDINARY_TEXTS = [
+  'HTTP 403 while waiting 3 s before attempt 2 of 3',
+  '/skyrimspecialedition/mods/12604?file_id=5',
+  'https://www.nexusmods.com/skyrimspecialedition/mods/12604?file_id=5',
+  'https://api.nexusmods.com/v1/users/validate.json',
+  'ext://content/nnw.js:120:7 and ext://background.js:10:5',
+  '[A-7K2F resolve 1205ms browser] Download button found: #slowDownloadButton',
+  '[data-tracking=mod-file-manual-download] a[href*="/mods/"]',
+  'Chrome/143.0.0.0 Safari/537.36, version 1.6.1.0, SkyUI 5.2.1.0.zip, at 12:34:56',
+  "{ code: 'no_download_url', status_code: 404, token: null }",
+  'monkey=5 keyboard: on, hotkey=x, status_code=404',
+  'nxm://newvegas/mods/100/files/200 (query removed)',
+  'Did you open /skyrim/mods/1? and/or N/A'
+];
+
+function privateTextTests() {
+  const { NXTK } = loadShared();
+  const clean = (text) => NXTK.sanitizeDiagnosticText(text);
+  for (const [text, gone, result] of PRIVATE_TEXTS) {
+    const cleaned = clean(text);
+    for (const secret of gone) assert.ok(!cleaned.includes(secret), `"${secret}" stays in: ${cleaned}`);
+    if (result !== undefined) assert.equal(cleaned, result);
+    // The debug page cleans what an older version stored, so a cleaned text must come out the same.
+    assert.equal(clean(cleaned), cleaned, 'a second pass changes nothing');
+  }
+  for (const text of ORDINARY_TEXTS) assert.equal(clean(text), text, 'an ordinary line is not touched');
+  // Long runs without a space, in the shapes these rules look for.
+  for (const piece of ['a:"', 'C:\\a ', '%3Fa', '\\\\a', 'a=', '/home/a ', '1.', ':a', '\\"', 'a/']) {
+    const started = Date.now();
+    clean(piece.repeat(200000 / piece.length));
+    assert.ok(Date.now() - started < 1000, `a long run of ${JSON.stringify(piece)} is cleaned quickly`);
+  }
 }
 
 // Every channel a report is built from gets each secret a page, a log line or a user could put there,
@@ -806,6 +880,7 @@ Promise.resolve()
   .then(activityTrailTests)
   .then(settingLimitTests)
   .then(personalRedactionTests)
+  .then(privateTextTests)
   .then(reportPayloadTests)
   .then(reportCanaryTests)
   .then(runPromptTests)

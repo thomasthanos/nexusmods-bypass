@@ -78,6 +78,26 @@ test('masks complete OS username components containing spaces in text, URLs, met
   }
 });
 
+test('masks other local folders and Nexus profile names, which versions up to 4.1.8 still send', () => {
+  const fixtures = [
+    [String.raw`D:\Mods of Maria\Skyrim\x.rar failed`, String.raw`D:\[REDACTED]\x.rar failed`],
+    [String.raw`\\NAS-MARIA\shared files\mods\x.zip`, String.raw`\\[REDACTED]\x.zip`],
+    ['E:/Maria/x.zip', 'E:/[REDACTED]/x.zip'],
+    ['/media/maria/USB DISK/b.zip, /run/media/maria/x, /mnt/maria/y and /Volumes/Maria HD/z.dmg',
+      '/media/[REDACTED]/b.zip, /run/media/[REDACTED]/x, /mnt/[REDACTED]/y and /Volumes/[REDACTED]/z.dmg'],
+    ['https://www.nexusmods.com/profile/JaneDoe/mods?tab=x', 'https://www.nexusmods.com/profile/[REDACTED]/mods'],
+    ['/profile/Jan%20Doe and /users/janedoe', '/profile/[REDACTED] and /users/[REDACTED]']
+  ];
+  for (const [input, expected] of fixtures) {
+    assert.equal(sanitizeText(input), expected);
+    assert.equal(sanitizeText(expected), expected, 'a second pass changes nothing');
+    assert.equal(sanitizeReport({ ...report(), error_message: input }).error_message, expected);
+  }
+  for (const ordinary of ['ext://content/nnw.js:120:7', 'https://www.nexusmods.com/skyrimspecialedition/mods/12604', 'and/or N/A', 'HTTP 403: a/b/c']) {
+    assert.equal(sanitizeText(ordinary), ordinary);
+  }
+});
+
 test('redacts header tuples, token aliases, raw extension UUID metadata and compressed IPv6', () => {
   const input = {
     headers: [['Authorization', 'rawsecret'], ['Cookie', 'secondsecret']],

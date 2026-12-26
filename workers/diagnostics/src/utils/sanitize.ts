@@ -46,8 +46,19 @@ function redactAssignments(value: string): string {
   return result.join('');
 }
 
+// Folders up to the name of the file, for a drive, a network share or a mounted disk that names its owner.
+const FOLDERS = String.raw`(?:[^\\/:*?"<>|\r\n]*[^\\/:*?"<>|\s][\\/]+)+`;
+const DRIVE = new RegExp(String.raw`(?<![A-Za-z0-9])([A-Za-z]:[\\/]+)(?!Users[\\/])${FOLDERS}`, 'gi');
+const SHARE = new RegExp(String.raw`(?<![\w\\])(\\{2,})${FOLDERS}`, 'g');
+const MOUNT = new RegExp(String.raw`(?<![\w.:/\]-])(\/(?:media|run\/media|mnt|Volumes)\/+)(?:${FOLDERS}|[^\\/:*?"<>|\s,;()]+)`, 'g');
+const separatorAfter = (path: string): string => /[\\/]+$/.exec(path)?.[0] ?? '';
+
 function maskIdentities(value: string): string {
   return value
+    .replace(DRIVE, (match, root: string) => `${root}${REDACTED}${separatorAfter(match)}`)
+    .replace(SHARE, (match, root: string) => `${root}${REDACTED}${separatorAfter(match)}`)
+    .replace(MOUNT, (match, root: string) => `${root}${REDACTED}${separatorAfter(match)}`)
+    .replace(/(\/profile\/)[^/\s"'<>?#&]+/gi, `$1${REDACTED}`)
     .replace(/\b([A-Za-z]:[\\/]+Users[\\/]+)[^\\/\r\n]+/gi, `$1${REDACTED}`)
     .replace(/(^|[^A-Za-z0-9_])((?:\/Users|\/home)\/)[^/\r\n]+/gi, `$1$2${REDACTED}`)
     .replace(/\b[A-Z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Z0-9](?:[A-Z0-9.-]*[A-Z0-9])?\.[A-Z]{2,63}\b/gi, REDACTED)
