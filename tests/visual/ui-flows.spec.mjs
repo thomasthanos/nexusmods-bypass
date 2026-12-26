@@ -337,31 +337,47 @@ test('popup: Report on GitHub opens a menu: a bug report, or an idea or a questi
   }
 });
 
-// Each way to support the project opens its own page, Patreon included.
+// Support is found on the popup's last row and opened by the person: every link is a real link to its own page,
+// nothing opens by itself, and Escape goes back to the row.
 test('popup: Support the project opens each place to give', async () => {
+  const repo = 'https://github.com/thomasthanos/nexusmods-bypass';
   const pages = [
-    ['#supportGithubSponsor', 'https://github.com/sponsors/thomasthanos'],
-    ['#supportPatreon', 'https://www.patreon.com/cw/ThomasT2873'],
-    ['#supportPaypal', 'https://paypal.me/Thomasthanos'],
-    ['#supportRevolut', 'https://revolut.me/thomas2873']
+    ['Star on GitHub', repo],
+    ['Contribute code or translations', `${repo}/blob/main/.github/CONTRIBUTING.md`],
+    ['GitHub Sponsors', 'https://github.com/sponsors/thomasthanos'],
+    ['Patreon', 'https://patreon.com/ThomasT2873'],
+    ['Buy Me a Coffee', 'https://buymeacoffee.com/thomasthan2'],
+    ['Ko-fi', 'https://ko-fi.com/thomasth'],
+    ['PayPal', 'https://www.paypal.com/paypalme/Thomasthanos'],
+    ['Revolut', 'https://revolut.me/thomas2873']
   ];
   const popup = await extensionPage(ctx, 'popup/popup.html');
   popup.on('pageerror', (error) => pageErrors.push(`popup: ${error.message}`));
   await popup.setViewportSize({ width: 380, height: 600 });
-  await popup.locator('#openSupport').click();
-  await expect(popup.locator('#popupSupportView')).toBeVisible();
-  const order = await popup.locator('.support-donate-grid .support-donate-btn').evaluateAll((buttons) => buttons.map((b) => `#${b.id}`));
-  expect(order).toEqual(pages.map(([selector]) => selector));
-  expect(await popup.locator('#popupSupportView').evaluate((view) => view.scrollHeight - view.clientHeight),
+  const opener = popup.locator('#openSupport');
+  const view = popup.locator('#popupSupportView');
+  const tabs = ctx.pages().length;
+  await opener.focus();
+  await popup.keyboard.press('Enter');
+  await expect(view).toBeVisible();
+  await expect(popup.locator('#closeSupport'), 'the keyboard starts at Back').toBeFocused();
+  expect(await view.evaluate((el) => el.scrollHeight - el.clientHeight),
     'the whole support view fits the popup, with nothing to scroll to').toBeLessThanOrEqual(0);
-  for (const [selector, url] of pages) {
-    const button = popup.locator(selector);
-    await expect(button, `${selector} fits the support view`).toBeInViewport();
+  await settle(popup);
+  expect(ctx.pages().length, 'opening the view opens no tab').toBe(tabs);
+
+  for (const [name, url] of pages) {
+    const link = view.getByRole('link', { name, exact: true });
+    await expect(link, `${name} fits the support view`).toBeInViewport();
     // What the new tab asks for (the offline harness never commits that navigation).
     const [request] = await Promise.all([
       ctx.waitForEvent('request', { predicate: (r) => r.isNavigationRequest() && !r.url().startsWith('chrome-extension://'), timeout: 15000 }),
-      button.click()
+      link.click()
     ]);
-    expect(request.url().replace(/\/$/, ''), `${selector} opens its page`).toBe(url);
+    expect(request.url().replace(/\/$/, ''), `${name} opens its page`).toBe(url);
   }
+  await popup.bringToFront();
+  await popup.keyboard.press('Escape');
+  await expect(view, 'Escape closes the view').toBeHidden();
+  await expect(opener, 'and gives the focus back').toBeFocused();
 });

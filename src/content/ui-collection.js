@@ -1002,79 +1002,6 @@
     });
   }
 
-  // Tied to how much the extension has been used overall, not to the size of one run: a
-  // single file downloaded by hand counts the same as one from a collection. The milestone
-  // decides whether there is anything to ask, so this only checks that a run did something.
-  function maybeAskForReview(deck, finishedCount, isRunning = () => false) {
-    if (finishedCount < 1 || deck.querySelector('.nxtk-deck-ask')) return;
-    NXTK.prepareRatingPrompt({ includeRuns: true })
-      .then((prompt) => {
-        // Never while a download is under way: a new run may have started while this was read.
-        if (!prompt || isRunning() || !deck.isConnected || deck.querySelector('.nxtk-deck-ask')) return;
-        if (prompt.kind !== 'runs') NXTK.markRatingAsked(prompt.milestone);
-
-        const row = document.createElement('div');
-        row.className = 'nxtk-deck-ask';
-
-        const stars = document.createElement('span');
-        stars.className = 'nxtk-deck-ask-stars';
-        stars.setAttribute('aria-hidden', 'true');
-        stars.innerHTML = NXTK.ratingStarsMarkup(14);
-
-        const copy = document.createElement('span');
-        copy.className = 'nxtk-deck-ask-copy';
-        copy.textContent = prompt.copy;
-
-        const actions = document.createElement('span');
-        actions.className = 'nxtk-deck-ask-actions';
-
-        const makeLink = (href, text, className) => {
-          const link = document.createElement('a');
-          link.className = className;
-          link.href = href;
-          link.target = '_blank';
-          link.rel = 'noopener noreferrer';
-          link.textContent = text;
-          // Following either one is an answer, so neither is asked for again.
-          link.addEventListener('click', () => {
-            NXTK.markRatingSettled();
-            row.remove();
-          });
-          return link;
-        };
-
-        actions.append(
-          makeLink(prompt.listing.reviewUrl, prompt.reviewText, 'nxtk-deck-ask-cta'),
-          makeLink(prompt.starUrl, prompt.starText, 'nxtk-deck-ask-alt')
-        );
-
-        const dismiss = document.createElement('button');
-        dismiss.type = 'button';
-        dismiss.className = 'nxtk-deck-ask-dismiss';
-        dismiss.textContent = '×';
-        dismiss.setAttribute('aria-label', NXTK.t('ratingDismiss', null, 'Dismiss'));
-        // A dismissal clears this milestone only; the next one may still come round. The run-based
-        // ask is one-time, so closing it answers it.
-        dismiss.addEventListener('click', () => {
-          if (prompt.kind === 'runs') NXTK.markRunPromptAnswered();
-          row.remove();
-        });
-
-        const later = document.createElement('button');
-        later.type = 'button';
-        later.className = 'nxtk-deck-ask-later';
-        later.textContent = prompt.laterText || NXTK.t('ratingLater', null, 'Later');
-        later.addEventListener('click', () => {
-          NXTK.snoozeRatingPrompt();
-          row.remove();
-        });
-
-        row.append(stars, copy, actions, later, dismiss);
-        deck.appendChild(row);
-      })
-      .catch(() => undefined);
-  }
-
   function createControlDeck(ndc) {
     const deck = document.createElement('div');
     deck.className = 'nxtk-deck';
@@ -1518,7 +1445,6 @@
     ui.startDownload = (count, { resumed = false } = {}) => {
       endStarting();
       state.running = true;
-      deck.querySelector('.nxtk-deck-ask')?.remove();
       menuController?.close();
       state.modsCount = count;
       state.progress = 0;
@@ -1603,12 +1529,6 @@
         ui.logText(NXTK.t('wjDoneNextSteps', [folder],
           `In Wabbajack, set the Downloads folder to ${folder} and start the install. `
           + 'It checks every file and only fetches what is still missing.'), 'info');
-      }
-
-      if (outcome === 'finished') {
-        NXTK.recordFinishedRun()
-          .catch(() => 0)
-          .then(() => { if (!state.running) maybeAskForReview(deck, state.progress, () => state.running); });
       }
     };
 

@@ -1,11 +1,6 @@
 (function () {
   'use strict';
 
-  const PROJECT_URL = NXTK.GITHUB_REPO_URL;
-  const GITHUB_SPONSOR_URL = 'https://github.com/sponsors/thomasthanos';
-  const PATREON_URL = 'https://www.patreon.com/cw/ThomasT2873';
-  const PAYPAL_URL = 'https://paypal.me/Thomasthanos';
-  const REVOLUT_URL = 'https://revolut.me/thomas2873';
   let supportViewOpen = false;
 
   function getRuntimeError() {
@@ -256,7 +251,19 @@
 
   function applyI18n() {
     NXTK.applyI18nTo(document);
+    fillReviewLink();
     tooltipController?.syncTitles();
+  }
+
+  // A review can only be left on the store this copy came from. An unpacked copy has an id of its own and came
+  // from none, so it is offered none.
+  function fillReviewLink() {
+    const listing = NXTK.getStoreListing();
+    const row = document.getElementById('supportReview');
+    const link = row.querySelector('a');
+    link.href = listing.reviewUrl;
+    link.textContent = NXTK.t('ratingCta', [listing.name], `Rate on ${listing.name}`);
+    row.hidden = !!listing.id && listing.id !== chrome.runtime.id;
   }
 
   function syncDocumentLanguage(forceEnglish) {
@@ -266,15 +273,6 @@
     } catch (_) {
     }
   }
-
-  function showSupportStatus(message, type = 'info') {
-    const status = document.getElementById('supportStatus');
-    if (!status) return;
-    status.textContent = message;
-    status.classList.toggle('support-status-error', type === 'error');
-    status.hidden = !message;
-  }
-
 
   function setSupportView(open) {
     const main = document.getElementById('popupMainView');
@@ -312,44 +310,6 @@
       if (!supportViewOpen) main.classList.add('is-active');
     });
     trigger.focus({ preventScroll: true });
-  }
-
-
-  function maybeShowRatingPrompt() {
-    NXTK.prepareRatingPrompt().then((prompt) => {
-      const box = document.getElementById('popupRating');
-      if (!prompt || !box) return;
-      NXTK.markRatingAsked(prompt.milestone);
-
-      const link = document.getElementById('ratingLink');
-      if (link) {
-        link.href = prompt.listing.reviewUrl;
-        link.textContent = prompt.reviewText;
-      }
-      // Decoration: the rating is left on the store page, so the stars are hidden from assistive
-      // tech in the markup and the link's own text says where it leads.
-      const stars = document.getElementById('ratingStars');
-      if (stars) stars.innerHTML = NXTK.ratingStarsMarkup(13);
-      const copy = document.getElementById('ratingCopy');
-      if (copy) copy.textContent = prompt.copy;
-      const starLink = document.getElementById('ratingStarLink');
-      if (starLink) {
-        starLink.href = prompt.starUrl;
-        starLink.textContent = prompt.starText;
-      }
-
-      box.hidden = false;
-      // Following either link is an answer; dismissing clears this milestone only.
-      const settle = () => {
-        box.hidden = true;
-        NXTK.markRatingSettled();
-      };
-      document.getElementById('ratingDismiss')?.addEventListener('click', () => {
-        box.hidden = true;
-      });
-      link?.addEventListener('click', settle);
-      starLink?.addEventListener('click', settle);
-    }).catch(() => undefined);
   }
 
   // A bug report opens the bug form with the diagnostic report in it; a report too long for the link
@@ -634,33 +594,13 @@
       createTab('https://www.nexusmods.com');
     });
 
-    document.getElementById('openSupport').addEventListener('click', () => {
-      showSupportStatus('');
-      setSupportView(true);
-    });
-
-    document.getElementById('closeSupport').addEventListener('click', () => {
-      setSupportView(false);
-    });
+    document.getElementById('openSupport').addEventListener('click', () => setSupportView(true));
+    document.getElementById('closeSupport').addEventListener('click', () => setSupportView(false));
 
     document.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape' || !supportViewOpen) return;
       event.preventDefault();
       setSupportView(false);
-    });
-
-    document.getElementById('supportGithub').addEventListener('click', () => {
-      createTab(PROJECT_URL);
-    });
-
-    document.getElementById('supportCopy').addEventListener('click', async () => {
-      const copied = await NXTK.copyText(PROJECT_URL);
-      showSupportStatus(
-        copied
-          ? NXTK.t('supportCopied', null, 'Project link copied to your clipboard.')
-          : NXTK.t('supportCopyFailed', null, 'The project link could not be copied.'),
-        copied ? 'info' : 'error'
-      );
     });
 
     document.getElementById('sendReport')?.addEventListener('click', () => {
@@ -674,12 +614,6 @@
 
     setupGithubMenu();
 
-    document.getElementById('supportGithubSponsor')?.addEventListener('click', () => createTab(GITHUB_SPONSOR_URL));
-    document.getElementById('supportPatreon')?.addEventListener('click', () => createTab(PATREON_URL));
-    document.getElementById('supportPaypal')?.addEventListener('click', () => createTab(PAYPAL_URL));
-    document.getElementById('supportRevolut')?.addEventListener('click', () => createTab(REVOLUT_URL));
-
-    maybeShowRatingPrompt();
     refreshQueues();
     setInterval(refreshQueues, QUEUE_REFRESH_MS);
   }

@@ -58,7 +58,6 @@ async function popupRegressionTests() {
     try {
       const pending = [];
       const send = f.w.chrome.runtime.sendMessage;
-      f.w.NXTK.prepareRatingPrompt = async () => null;
       f.w.chrome.runtime.sendMessage = (message, callback) => {
         if (message.type === 'SETTINGS_PATCH') {
           pending.push((ok) => ok ? send(message, callback) : callback({ ok: false, error: 'write-rejected' }));
@@ -99,7 +98,6 @@ async function popupQueueRowTests() {
     let jobs = [{ jobId: 'job-1', label: 'Big collection', index: 3, total: 40, status: 'running' }];
     const stopped = [];
     const send = f.w.chrome.runtime.sendMessage;
-    f.w.NXTK.prepareRatingPrompt = async () => null;
     f.w.chrome.runtime.sendMessage = (message, callback) => {
       if (message.type === 'NDC_QUEUE_LIST') return callback({ ok: true, value: jobs.map((job) => ({ ...job })) });
       if (message.type === 'NDC_QUEUE_STOP') {

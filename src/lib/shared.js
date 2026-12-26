@@ -5,8 +5,6 @@
   const ERROR_LOG_KEY = 'nxtk_error_log';
   const MAX_LOGGED_ERRORS = 50;
   const TOTAL_DOWNLOADS_KEY = 'nxtk_total_downloads';
-  const RATING_PROMPT_KEY = 'nxtk_rating_prompted';
-  const RATING_STATE_KEY = 'nxtk_rating_state';
   const GITHUB_REPO_URL = 'https://github.com/thomasthanos/nexusmods-bypass';
   const ISSUE_NEW_URL = `${GITHUB_REPO_URL}/issues/new`;
   const REPORT_ISSUE_URL = `${GITHUB_REPO_URL}/issues/new/choose`;
@@ -62,186 +60,6 @@
   function jDownloaderPermissionOrigins() {
     // Firefox match patterns cannot specify a port. The handoff still calls only port 9666.
     return [getStoreListing() === STORE_LISTINGS.firefox ? 'http://127.0.0.1/*' : 'http://127.0.0.1:9666/*'];
-  }
-
-  // Asked at download milestones rather than once and never again, because someone who has
-  // used this a thousand times has more reason to say something than someone who has used it
-  // twenty-five times. The gaps widen so it never becomes a nag, a dismissal only clears the
-  // milestone it was shown for, and following either link ends it for good.
-  const RATING_MILESTONES = [25, 120, 500, 1500];
-  const RATING_MIN_GAP_MS = 21 * 24 * 60 * 60 * 1000;
-
-  function readRatingState() {
-    return new Promise((resolve) => {
-      // Anything unreadable resolves as settled, so a storage fault can never nag.
-      const settled = { done: true, cleared: 0, askedAt: 0 };
-      try {
-        if (!chrome?.runtime?.id) {
-          resolve(settled);
-          return;
-        }
-        chrome.storage.local.get([RATING_STATE_KEY, RATING_PROMPT_KEY], (result) => {
-          if (chrome.runtime.lastError) {
-            resolve(settled);
-            return;
-          }
-          const state = result?.[RATING_STATE_KEY];
-          if (state && typeof state === 'object') {
-            resolve({
-              done: state.done === true,
-              cleared: Number(state.cleared) || 0,
-              askedAt: Number(state.askedAt) || 0,
-              snoozeUntil: Number(state.snoozeUntil) || 0,
-              runAsked: state.runAsked === true
-            });
-            return;
-          }
-          // Already asked once under the old rule. That counts as the first milestone, and
-          // the gap runs from now, so an upgrade never produces an ask straight away.
-          if (result?.[RATING_PROMPT_KEY]) {
-            resolve({ done: false, cleared: RATING_MILESTONES[0], askedAt: Date.now() });
-            return;
-          }
-          resolve({ done: false, cleared: 0, askedAt: 0 });
-        });
-      } catch (_) {
-        resolve(settled);
-      }
-    });
-  }
-
-  function writeRatingState(state) {
-    try {
-      if (!chrome?.runtime?.id) return;
-      chrome.storage.local.set({ [RATING_STATE_KEY]: state }, () => {
-        void chrome.runtime.lastError;
-      });
-    } catch (_) {
-    }
-  }
-
-  // The milestone that has come due, or 0 when there is nothing to ask about.
-  function ratingMilestoneDue(total, state) {
-    if (!state || state.done) return 0;
-    if (state.snoozeUntil && Date.now() < state.snoozeUntil) return 0;
-    const count = Number(total) || 0;
-    let due = 0;
-    for (const milestone of RATING_MILESTONES) {
-      if (count >= milestone && milestone > state.cleared) due = milestone;
-    }
-    if (!due) return 0;
-    if (state.askedAt && Date.now() - state.askedAt < RATING_MIN_GAP_MS) return 0;
-    return due;
-  }
-
-  function dueRatingMilestone(total) {
-    return readRatingState().then((state) => ratingMilestoneDue(total, state));
-  }
-
-  function markRatingAsked(milestone) {
-    readRatingState().then((state) => {
-      writeRatingState({
-        ...state,
-        done: state.done,
-        cleared: Math.max(state.cleared, Number(milestone) || 0),
-        askedAt: Date.now()
-      });
-    });
-  }
-
-  function markRatingSettled() {
-    readRatingState().then((state) => {
-      writeRatingState({ ...state, done: true, cleared: state.cleared, askedAt: Date.now() });
-    });
-  }
-
-  // A second, gentler trigger: after a few whole collection runs finish cleanly, ask once. "Later"
-  // snoozes every ask for two weeks; closing it or following a link ends the run-based ask for good.
-  const RUNS_FINISHED_KEY = 'nxtk_runs_finished';
-  const RATING_RUN_THRESHOLD = 5;
-  const RATING_SNOOZE_MS = 14 * 24 * 60 * 60 * 1000;
-
-  function readRunsFinished() {
-    return new Promise((resolve) => {
-      try {
-        if (!chrome?.runtime?.id) return resolve(0);
-        chrome.storage.local.get(RUNS_FINISHED_KEY, (result) => {
-          void chrome.runtime.lastError;
-          resolve(Number(result?.[RUNS_FINISHED_KEY]) || 0);
-        });
-      } catch (_) {
-        resolve(0);
-      }
-    });
-  }
-
-  async function recordFinishedRun() {
-    const next = (await readRunsFinished()) + 1;
-    try {
-      if (chrome?.runtime?.id) chrome.storage.local.set({ [RUNS_FINISHED_KEY]: next }, () => void chrome.runtime.lastError);
-    } catch (_) {
-    }
-    return next;
-  }
-
-  function runPromptDue(runs, state) {
-    if (!state || state.done || state.runAsked) return false;
-    if (state.snoozeUntil && Date.now() < state.snoozeUntil) return false;
-    return (Number(runs) || 0) >= RATING_RUN_THRESHOLD;
-  }
-
-  function snoozeRatingPrompt() {
-    readRatingState().then((state) => {
-      writeRatingState({ ...state, snoozeUntil: Date.now() + RATING_SNOOZE_MS });
-    });
-  }
-
-  function markRunPromptAnswered() {
-    readRatingState().then((state) => writeRatingState({ ...state, runAsked: true }));
-  }
-
-  const RATING_STAR_PATH = 'M12 2.6l2.94 5.96 6.58.96-4.76 4.64 1.12 6.55L12 17.7l-5.88 3.01 '
-    + '1.12-6.55L2.48 9.52l6.58-.96z';
-
-  // Decoration only: the caller marks the container aria-hidden, and the link text names the store.
-  function ratingStarsMarkup(size) {
-    const px = Number(size) > 0 ? Math.round(Number(size)) : 14;
-    return Array.from({ length: 5 }, () =>
-      `<svg viewBox="0 0 24 24" width="${px}" height="${px}"><path d="${RATING_STAR_PATH}"/></svg>`).join('');
-  }
-
-  // The popup and the deck ask in the same words, at the same milestones, for the same listing.
-  async function prepareRatingPrompt({ includeRuns = false } = {}) {
-    const total = await readTotalDownloads();
-    const milestone = await dueRatingMilestone(total);
-    const listing = getStoreListing();
-    if (!milestone) {
-      if (!includeRuns) return null;
-      const runs = await readRunsFinished();
-      if (!runPromptDue(runs, await readRatingState())) return null;
-      return {
-        milestone: 0,
-        kind: 'runs',
-        listing,
-        copy: t('ratingPromptRuns', [String(runs)],
-          `${runs} collections downloaded. If it saved you time, a short review or a GitHub star helps a lot.`),
-        reviewText: t('ratingCta', [listing.name], `Rate on ${listing.name}`),
-        starText: t('ratingStarCta', null, 'Star on GitHub'),
-        laterText: t('ratingLater', null, 'Later'),
-        starUrl: GITHUB_REPO_URL
-      };
-    }
-    return {
-      kind: 'downloads',
-      laterText: t('ratingLater', null, 'Later'),
-      milestone,
-      listing,
-      copy: t('ratingPromptCount', [String(milestone)],
-        `${milestone} files downloaded. A short review helps other modders find this.`),
-      reviewText: t('ratingCta', [listing.name], `Rate on ${listing.name}`),
-      starText: t('ratingStarCta', null, 'Star on GitHub'),
-      starUrl: GITHUB_REPO_URL
-    };
   }
 
   const DEFAULTS = {
@@ -1905,7 +1723,6 @@
     ERROR_LOG_KEY,
     MAX_LOGGED_ERRORS,
     TOTAL_DOWNLOADS_KEY,
-    RATING_PROMPT_KEY,
     GITHUB_REPO_URL,
     ISSUE_NEW_URL,
     REPORT_ISSUE_URL,
@@ -1915,19 +1732,6 @@
     getStoreReviewUrl,
     getStoreListing,
     jDownloaderPermissionOrigins,
-    dueRatingMilestone,
-    ratingMilestoneDue,
-    markRatingAsked,
-    markRatingSettled,
-    RATING_MILESTONES,
-    prepareRatingPrompt,
-    recordFinishedRun,
-    readRunsFinished,
-    runPromptDue,
-    snoozeRatingPrompt,
-    markRunPromptAnswered,
-    RATING_RUN_THRESHOLD,
-    ratingStarsMarkup,
     DEFAULTS,
     normalizeSetting,
     isFullFolderPath,

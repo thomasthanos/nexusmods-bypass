@@ -175,6 +175,17 @@ The independent <a href="workers/diagnostics/README.md"><kbd>private diagnostics
 
 <img src="docs/assets/divider.svg" alt="" width="100%" />
 
+<a id="support"></a>
+
+## Support and take part
+
+Everything here is optional. It never unlocks or restricts a feature. The same links are in the toolbar popup, under **Support and take part**.
+
+- **Take part:** <a href="https://github.com/thomasthanos/nexusmods-bypass">star the project on GitHub</a>, <a href="https://github.com/thomasthanos/nexusmods-bypass/issues/new/choose">report a problem</a>, <a href=".github/CONTRIBUTING.md">contribute code or translations</a>, or leave a review on the store you installed from: <a href="https://chromewebstore.google.com/detail/nexusmods-bypass/chfghiknjhpcncpcjopglefnckckdlpj/reviews">Chrome</a>, <a href="https://addons.mozilla.org/en-US/firefox/addon/nexusmods-bypass/reviews/">Firefox</a>, <a href="https://microsoftedge.microsoft.com/addons/detail/hcjpcnajmkanhodhpkoinodjbkeolgaa">Edge</a>.
+- **Support with money:** <a href="https://github.com/sponsors/thomasthanos">GitHub Sponsors</a>, <a href="https://patreon.com/ThomasT2873">Patreon</a>, <a href="https://buymeacoffee.com/thomasthan2">Buy Me a Coffee</a>, <a href="https://ko-fi.com/thomasth">Ko-fi</a>, <a href="https://www.paypal.com/paypalme/Thomasthanos">PayPal</a>, <a href="https://revolut.me/thomas2873">Revolut</a>.
+
+<img src="docs/assets/divider.svg" alt="" width="100%" />
+
 ## Licence
 
 Source-available under the repository <a href="LICENSE"><kbd>licence</kbd></a>; the name, `src/icons/` and `docs/store/` are excluded. `src/content/nnw.js` is <a href="src/LICENSE-GPL-3.0-or-later.txt"><kbd>GPL-3.0-or-later</kbd></a>, based on <a href="https://github.com/torkelicious/nexus-no-wait-pp"><kbd>Nexus No Wait ++</kbd></a> — see <a href="THIRD-PARTY-NOTICES.md"><kbd>third-party notices</kbd></a>.

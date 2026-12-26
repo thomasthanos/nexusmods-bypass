@@ -16,7 +16,6 @@ function loadShared({
   userAgent = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/138.0.0.0 Safari/537.36',
   manifestExtra = {},
   extensionId = 'test-extension-id',
-  prompted = false,
   pageCheck = null
 } = {}) {
   const store = {
@@ -24,7 +23,6 @@ function loadShared({
     [ERROR_LOG_KEY]: errors,
     [TOTAL_KEY]: total
   };
-  if (prompted) store.nxtk_rating_prompted = true;
   const reads = [];
   const context = {
     console, URL, URLSearchParams, Date, Math, Number, String, Object, Array, Set, Map,
@@ -220,27 +218,6 @@ async function reportPayloadTests() {
   for (const file of walk('src').filter((f) => /\.(js|json|html)$/.test(f))) {
     assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /discord(app)?\.com\/api\/webhooks/i, `${file} carries no webhook`);
   }
-}
-
-async function runPromptTests() {
-  const { NXTK, store } = loadShared({ total: 3 });
-  assert.equal(await NXTK.prepareRatingPrompt({ includeRuns: true }), null, 'nothing before five runs');
-  for (let i = 0; i < 5; i += 1) await NXTK.recordFinishedRun();
-  assert.equal(store.nxtk_runs_finished, 5);
-  const prompt = await NXTK.prepareRatingPrompt({ includeRuns: true });
-  assert.equal(prompt.kind, 'runs');
-  assert.match(prompt.copy, /5 collections/);
-  assert.equal(prompt.laterText, 'Later');
-  assert.equal(await NXTK.prepareRatingPrompt(), null, 'the popup (no runs) is not asked by run count');
-  NXTK.snoozeRatingPrompt();
-  await new Promise((r) => setTimeout(r, 5));
-  assert.ok(store.nxtk_rating_state.snoozeUntil > Date.now() + 13 * 86400000, 'Later snoozes two weeks');
-  assert.equal(await NXTK.prepareRatingPrompt({ includeRuns: true }), null, 'not asked while snoozed');
-  store.nxtk_rating_state.snoozeUntil = Date.now() - 1;
-  assert.ok(await NXTK.prepareRatingPrompt({ includeRuns: true }), 'asked again after the snooze');
-  NXTK.markRunPromptAnswered();
-  await new Promise((r) => setTimeout(r, 5));
-  assert.equal(await NXTK.prepareRatingPrompt({ includeRuns: true }), null, 'closing it ends the run-based ask');
 }
 
 function loggedError(overrides = {}) {
@@ -485,74 +462,6 @@ async function storeReviewTests() {
   }
 }
 
-// The ask is periodic now, which is the kind of thing that turns into a nag if the rules
-// are loose. Every gate is pinned down: the milestone, the gap between asks, what a
-// dismissal clears, what following a link ends, and that a fault can never produce an ask.
-async function ratingFlagTests() {
-  const { NXTK } = loadShared();
-  const due = NXTK.ratingMilestoneDue;
-  const MILESTONES = NXTK.RATING_MILESTONES;
-  const fresh = { done: false, cleared: 0, askedAt: 0 };
-  const DAY = 24 * 60 * 60 * 1000;
-
-  assert.deepStrictEqual([...MILESTONES], [25, 120, 500, 1500], 'the milestones are as documented');
-  for (let index = 1; index < MILESTONES.length; index += 1) {
-    assert.ok(MILESTONES[index] > MILESTONES[index - 1] * 2,
-      'each milestone is far enough past the last that asks grow further apart, not closer');
-  }
-
-  assert.equal(due(0, fresh), 0, 'a new install is not asked');
-  assert.equal(due(24, fresh), 0, 'nor one file short of the first milestone');
-  assert.equal(due(25, fresh), 25, 'the first milestone comes due on the count');
-  assert.equal(due(119, fresh), 25, 'and stays due until the next is reached');
-  assert.equal(due(1000000, fresh), 1500,
-    'someone arriving long past every milestone is asked once, for the highest');
-
-  const dismissedFirst = { done: false, cleared: 25, askedAt: 0 };
-  assert.equal(due(30, dismissedFirst), 0, 'a dismissed milestone does not come back');
-  assert.equal(due(119, dismissedFirst), 0, 'nor at any count below the next one');
-  assert.equal(due(120, dismissedFirst), 120, 'but the next milestone still comes round');
-
-  assert.equal(due(1000000, { done: true, cleared: 25, askedAt: 0 }), 0,
-    'following a link settles it at any count, for good');
-
-  const justAsked = { done: false, cleared: 25, askedAt: Date.now() };
-  assert.equal(due(1500, justAsked), 0, 'two asks cannot land in the same three weeks');
-  assert.equal(due(1500, { done: false, cleared: 25, askedAt: Date.now() - 20 * DAY }), 0,
-    'twenty days is not yet three weeks');
-  assert.equal(due(1500, { done: false, cleared: 25, askedAt: Date.now() - 22 * DAY }), 1500,
-    'and it comes due once the gap has passed');
-
-  assert.equal(due(1500, null), 0, 'unreadable state is treated as nothing to ask');
-  assert.equal(due(1500, undefined), 0);
-
-  const brandNew = loadShared({ total: 1500 });
-  assert.equal(await brandNew.NXTK.dueRatingMilestone(1500), 1500, 'a heavy new install is asked');
-  brandNew.NXTK.markRatingAsked(1500);
-  await new Promise((resolve) => setTimeout(resolve, 5));
-  assert.equal(brandNew.store.nxtk_rating_state?.cleared, 1500, 'showing it records the milestone');
-  assert.ok(brandNew.store.nxtk_rating_state?.askedAt > 0, 'and when it was shown');
-  assert.equal(brandNew.store.nxtk_rating_state?.done, false, 'showing is not answering');
-
-  const followed = loadShared({ total: 1500 });
-  followed.NXTK.markRatingSettled();
-  await new Promise((resolve) => setTimeout(resolve, 5));
-  assert.equal(followed.store.nxtk_rating_state?.done, true, 'following a link is recorded as done');
-
-  // An install already asked under the old once-ever rule keeps that promise for the first
-  // milestone, with its gap starting now, so upgrading never produces an ask on the spot.
-  const upgraded = loadShared({ prompted: true, total: 1500 });
-  assert.equal(await upgraded.NXTK.dueRatingMilestone(1500), 0,
-    'an upgraded install is not asked straight away');
-
-  const asked = await loadShared({ total: 1500 }).NXTK.prepareRatingPrompt();
-  assert.equal(asked.milestone, 1500, 'the prompt is prepared for the milestone that came due');
-  assert.match(asked.copy, /1500 files downloaded/, 'and its copy names the count');
-  assert.match(asked.listing.reviewUrl, /^https:\/\//, 'with the listing it links to');
-  assert.equal(await loadShared({ total: 3 }).NXTK.prepareRatingPrompt(), null,
-    'and there is nothing to prepare below the first milestone');
-}
-
 // Every writer stores settings through the same bounds, so a value typed into a field can never
 // reach storage out of range, and every rate-limit wait is computed the same way.
 function settingLimitTests() {
@@ -577,42 +486,6 @@ function settingLimitTests() {
     'an HTTP date counts down to itself');
   assert.deepStrictEqual([1, 2, 3, 20].map((strike) => NXTK.rateLimitBackoffSeconds(strike)), [30, 60, 120, 600],
     'the backoff doubles up to its cap');
-}
-
-function ratingSurfaceTests() {
-  // The deck's ask lives in the collection bundle.
-  const ui = ['src/content/ui.js', 'src/content/ui-collection.js'].map((file) => fs.readFileSync(file, 'utf8')).join('\n');
-  const popup = fs.readFileSync('src/popup/popup.js', 'utf8');
-
-  for (const [label, source] of [['deck', ui], ['popup', popup]]) {
-    assert.match(source, /prepareRatingPrompt/, `${label}: the shared helper decides whether to ask`);
-    assert.match(source, /markRatingAsked/, `${label}: showing it records the milestone`);
-    assert.match(source, /markRatingSettled/, `${label}: following a link settles it`);
-    assert.match(source, /prompt\.starText/, `${label}: GitHub is offered beside the review`);
-    assert.match(source, /prompt\.copy/, `${label}: the copy names the count`);
-    assert.doesNotMatch(source, /wasRatingPrompted|markRatingPrompted/,
-      `${label}: nothing is left on the once-ever helpers`);
-  }
-
-  assert.doesNotMatch(ui, /DECK_ASK_MIN_MODS/, 'the five-file collection floor is gone');
-  assert.match(ui, /if \(finishedCount < 1 \|\|/, 'only that the run downloaded something');
-
-  const shared = fs.readFileSync('src/lib/shared.js', 'utf8');
-  const promptStart = shared.indexOf('async function prepareRatingPrompt(');
-  const prompt = shared.slice(promptStart, shared.indexOf('\n  }\n', promptStart));
-  assert.match(prompt, /dueRatingMilestone/, 'the milestone decides whether to ask');
-  assert.match(prompt, /ratingStarCta/, 'GitHub is offered beside the review');
-  assert.match(prompt, /ratingPromptCount/, 'the copy names the count');
-  assert.doesNotMatch(shared, /function wasRatingPrompted|function markRatingPrompted/,
-    'the old helpers are removed, not left to rot');
-  assert.match(shared, /RATING_PROMPT_KEY/, 'but the old key is still read, for the migration');
-
-  for (const locale of fs.readdirSync('src/_locales')) {
-    const messages = JSON.parse(fs.readFileSync(`src/_locales/${locale}/messages.json`, 'utf8'));
-    assert.match(messages.ratingPromptCount?.message || '', /\$1/, `${locale}: keeps the count`);
-    assert.ok(messages.ratingStarCta?.message, `${locale}: has the GitHub action`);
-    assert.equal(messages.ratingPrompt, undefined, `${locale}: the replaced string is gone`);
-  }
 }
 
 async function activityTrailTests() {
@@ -801,14 +674,11 @@ Promise.resolve()
   .then(emptyLogTests)
   .then(redactionTests)
   .then(storeReviewTests)
-  .then(ratingFlagTests)
-  .then(ratingSurfaceTests)
   .then(activityTrailTests)
   .then(settingLimitTests)
   .then(personalRedactionTests)
   .then(reportPayloadTests)
   .then(reportCanaryTests)
-  .then(runPromptTests)
   .then(errorPipelineTests)
   .then(extensionPageErrorTests)
   .then(() => console.log('bug report builder behavior OK'))
