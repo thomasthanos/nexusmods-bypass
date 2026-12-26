@@ -1,0 +1,108 @@
+// What the content scripts do on Nexus's own pages: which clicks are theirs, and what is left of the page's own
+// buttons, boxes and windows afterwards. The real scripts run in jsdom (helpers/nexus-page.mjs).
+import assert from 'node:assert/strict';
+import { openPage, until, wait, generatorAnswer, MOD_PAGE } from './helpers/nexus-page.mjs';
+
+const uid = (game, file) => game * 2 ** 32 + file;
+
+// --- A click is taken only for a file of this mod ------------------------------------------------------------
+// A link in a description to another game's file was asked for under this page's game number, so Nexus sent the
+// file of this game that has the same number. A link to another site with a file_id in it never opened.
+{
+  const page = openPage({ url: `${MOD_PAGE}?tab=description` });
+  await page.w.NexusExt.NNW.init();
+  const cases = [
+    ['a file of this mod', `${MOD_PAGE}?tab=files&file_id=101`, true],
+    ['the same page written another way', 'https://www.nexusmods.com/SkyrimSpecialEdition/mods/12604/?tab=files&file_id=102', true],
+    ['the same page under /games', '/games/skyrimspecialedition/mods/12604?tab=files&file_id=106', true],
+    ['a file of this mod, for Vortex', '?tab=files&file_id=103&nmm=1', true],
+    ['Nexus\'s requirements window for a file', '/Core/Libs/Common/Widgets/ModRequirementsPopUp?id=104&game_id=1704', true],
+    ['Nexus\'s download route', `/api/files/${uid(1704, 105)}/download`, true],
+    ['the download route with no game in it', '/api/files/107/download', true],
+    ['another mod of the same game', '/skyrimspecialedition/mods/2347?tab=files&file_id=201', false],
+    ['another game', '/fallout4/mods/318?tab=files&file_id=138909', false],
+    ['another game\'s mod with this mod\'s number', '/fallout4/mods/12604?tab=files&file_id=202', false],
+    ['another site', 'https://www.example.org/download.php?file_id=4711', false],
+    ['a copy of this page on another site', `https://web.archive.org/web/2020/${MOD_PAGE}?tab=files&file_id=203`, false],
+    ['another Nexus window, which names the mod', '/Core/Libs/Common/Widgets/AnotherPopUp?id=12604&game_id=1704', false],
+    ['the requirements window of another game\'s file', '/Core/Libs/Common/Widgets/ModRequirementsPopUp?id=204&game_id=1151', false],
+    ['the download route of another game\'s file', `/api/files/${uid(1151, 205)}/download`, false],
+    ['the short download route of another game\'s file', '/api/files/206/download?game=1151', false]
+  ];
+  for (const [what, href, taken] of cases) {
+    const link = page.add(`<a href="${href.replace(/&/g, '&amp;')}">Get the file</a>`);
+    let reachedNexus = 0;
+    link.addEventListener('click', () => { reachedNexus += 1; });
+    const before = page.requests.length;
+    const event = page.click(link);
+    await wait(15);
+    assert.equal(event.defaultPrevented, taken, `${what}: ${taken ? 'the extension takes the click' : 'the browser opens the link'}`);
+    assert.equal(reachedNexus, taken ? 0 : 1, `${what}: ${taken ? 'one owner' : 'the page\'s own handlers run'}`);
+    assert.equal(page.requests.length - before, taken ? 1 : 0, `${what}: ${taken ? 'one' : 'no'} request`);
+  }
+
+  page.close();
+}
+
+// Which file a requirements window is for comes from the click that opened it, and only from a click on a file.
+{
+  const page = openPage({ url: `${MOD_PAGE}?tab=description` });
+  await page.w.NexusExt.NNW.init();
+  page.click(page.add('<a href="https://www.example.org/view?id=998">A video</a>'));
+  const modal = page.add('<download-modal></download-modal>');
+  modal.attachShadow({ mode: 'open' }).innerHTML = '<button>Download mod file</button>';
+  const button = modal.shadowRoot.querySelector('button');
+  assert.equal(page.click(button).defaultPrevented, false, 'the window is for no known file: left to Nexus');
+  await wait(15);
+  assert.equal(page.requests.length, 0, 'and the number in another site\'s link is never asked for');
+  page.close();
+}
+
+// The window lists the mods a file needs, each with its own link. One called "Vortex Download Helper" was taken
+// for the window's download button.
+{
+  const page = openPage({ url: `${MOD_PAGE}?tab=files` });
+  await page.w.NexusExt.NNW.init();
+  const modal = page.add('<mod-download-modal file="{&quot;id&quot;:301}"></mod-download-modal>');
+  modal.attachShadow({ mode: 'open' }).innerHTML = `
+    <a id="needed" href="/skyrimspecialedition/mods/2347">Vortex Download Helper</a>
+    <a id="outside" href="https://www.example.org/">Download SKSE</a>
+    <a id="hash" href="#">Manual download</a>
+    <a id="own" href="/api/files/${uid(1704, 301)}/download?nmm=1">Mod manager download</a>`;
+  for (const id of ['needed', 'outside']) {
+    assert.equal(page.click(modal.shadowRoot.getElementById(id)).defaultPrevented, false, `${id}: a required mod's link opens`);
+  }
+  await wait(15);
+  assert.equal(page.requests.length, 0, 'and downloads nothing');
+  for (const id of ['hash', 'own']) {
+    const before = page.requests.length;
+    assert.equal(page.click(modal.shadowRoot.getElementById(id)).defaultPrevented, true, `${id}: the window's own button is taken`);
+    await wait(15);
+    assert.equal(page.requests.length, before + 1, `${id}: one request`);
+  }
+  page.close();
+}
+
+// The requirements tab is skipped for this mod only, and only by a plain click: Ctrl opens a new tab.
+{
+  const page = openPage({ url: `${MOD_PAGE}?tab=description` });
+  const listeners = [];
+  const add = page.d.addEventListener.bind(page.d);
+  page.d.addEventListener = (type, listener, options) => { if (type === 'click') listeners.push(listener); return add(type, listener, options); };
+  await page.w.NexusExt.NNW.init();
+  assert.equal(listeners.length, 1, 'the requirements tab has one listener');
+  const taken = (href, init = {}) => {
+    let stopped = false;
+    const link = page.add(`<a href="${href}">Requirements</a>`);
+    listeners[0]({ isTrusted: true, defaultPrevented: false, button: 0, composedPath: () => [link], target: link,
+      preventDefault: () => { stopped = true; }, stopImmediatePropagation() {}, ...init });
+    return stopped;
+  };
+  assert.equal(taken(`${MOD_PAGE}?tab=requirements`), true, 'this mod\'s requirements tab is skipped');
+  assert.equal(taken('/skyrimspecialedition/mods/2347?tab=requirements'), false, 'another mod\'s is the browser\'s');
+  assert.equal(taken(`${MOD_PAGE}?tab=requirements`, { ctrlKey: true }), false, 'and so is a click for a new tab');
+  page.close();
+}
+
+console.log('Nexus page behavior OK');
+process.exit(0);

@@ -231,6 +231,33 @@ window.NexusExt = window.NexusExt || {};
     }
   }
 
+  // Whether a link leads to the page of the mod shown here, on any of its tabs. Nexus writes the same address
+  // with and without /games in front.
+  function isThisModPage(href) {
+    const page = (value) => getModPagePath(value).toLowerCase().replace(/^(https:\/\/[^/]+)\/games\//, '$1/');
+    return !!page() && page(href) === page();
+  }
+
+  // Whether a link asks for a file of the mod shown here: on the mod's own page, or by one of Nexus's download
+  // routes that names no other game. A click on any other link is the browser's. Descriptions link to files of
+  // other mods, games and sites, and those were asked for under this page's game number: a Fallout 4 file's link
+  // on a Skyrim page downloaded the Skyrim file with that number, and a link to another site never opened.
+  const DOWNLOAD_ROUTE = /^\/(?:Core\/Libs\/Common\/(?:Widgets\/(?:ModRequirementsPopUp|DownloadPopUp)|Managers\/Downloads)|api\/files\/(\d{1,16})(?:\/download)?)\/?$/i;
+  function isOwnDownloadLink(href) {
+    try {
+      const url = new URL(href, location.href);
+      if (url.origin !== location.origin) return false;
+      const route = DOWNLOAD_ROUTE.exec(url.pathname);
+      if (!route) return url.searchParams.has('file_id') && isThisModPage(url.href);
+      const itsGame = String(Math.floor(Number(route[1] || 0) / 2 ** 32) || '')
+        || url.searchParams.get('game_id') || url.searchParams.get('game');
+      const gameId = getGameId();
+      return !itsGame || !gameId || itsGame === gameId;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // nmm=1 asks for the mod-manager link; anything else (nmm=0, nmmx=1) does not.
   function hrefWantsNmm(href) {
     try {
@@ -2120,8 +2147,6 @@ window.NexusExt = window.NexusExt || {};
 
     const OWN_UI_SELECTOR = `.nxtk-close-toast, .nxtk-modal-backdrop, .nxtk-modal, #nxtk-extension-root, #nxtk-dropdown-portal, #nxtk-settings-fab, [${RD_UI_ATTR}]`;
     const IGNORE_ANCESTORS = 'nav, .nav, .pagination, .comment-container, .comment-content, .forum-post, .header-nav, .search-results, .nxtk-deck';
-    const DOWNLOAD_HREF_PATTERNS = ['/Core/Libs/Common/', 'tab=files&file_id=', 'file_id=', 'ModRequirementsPopUp', '/api/files/'];
-    const isDownloadHref = (href) => DOWNLOAD_HREF_PATTERNS.some(p => href.includes(p));
 
     // Registered on window in the capture phase: it runs before any handler Nexus puts on the page,
     // its shadow roots or the button itself, so when the extension takes a click Nexus never sees it
@@ -2183,7 +2208,7 @@ window.NexusExt = window.NexusExt || {};
           ));
         return;
       }
-      if (!isDownloadHref(linkHref)) return;
+      if (!isOwnDownloadLink(linkHref)) return;
       const fileId = fileIdFromHref(linkHref);
       if (!fileId) return;
       const isNMM = hrefWantsNmm(linkHref) || matchesAny(element, 'modManagerControl');
@@ -2277,8 +2302,8 @@ window.NexusExt = window.NexusExt || {};
       // A click inside the modal is the modal's own button; it must not replace the file it is for.
       if (path.some((node) => DOWNLOAD_MODAL_TAGS.has(node?.tagName))) return;
       for (const node of path) {
-        const id = fileIdFromNode(node)
-          || (node?.tagName === 'A' ? fileIdFromHref(node.href || node.getAttribute?.('href') || '') : '');
+        const href = node?.tagName === 'A' ? node.href || node.getAttribute?.('href') || '' : '';
+        const id = fileIdFromNode(node) || (href && isOwnDownloadLink(href) ? fileIdFromHref(href) : '');
         if (/^\d{1,12}$/.test(String(id || ''))) {
           lastFileClick = { id: String(id), at: Date.now() };
           return;
@@ -2290,9 +2315,11 @@ window.NexusExt = window.NexusExt || {};
     }
     function isModalDownloadAction(button) {
       if (isDismissControl(button)) return false;
-      if (classifyDownloadControl(button)) return true;
       const href = button.href || button.getAttribute?.('href') || '';
-      if (href && isDownloadHref(href)) return true;
+      if (href && isOwnDownloadLink(href)) return true;
+      // The window also lists the mods the file needs: their links open those mods, whatever they are called.
+      if (/^https?:/i.test(href) && !isThisModPage(href)) return false;
+      if (classifyDownloadControl(button)) return true;
       return textIs(controlLabel(button), 'downloadWord', ['download']);
     }
 
@@ -3195,13 +3222,14 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
   function interceptRequirementsTab() {
     document.addEventListener('click', function (event) {
       if (!event.isTrusted || event.defaultPrevented || !cfg.SkipRequirements) return;
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       const linkElement = event.composedPath
         ? event.composedPath().find(node =>
             node?.tagName === 'A' &&
             node.href?.includes('tab=requirements')
           )
         : event.target.closest("a[href*='tab=requirements']");
-      if (!linkElement) return;
+      if (!linkElement || !isThisModPage(linkElement.href)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       const linkHref = linkElement.href || linkElement.getAttribute('href') || '';
