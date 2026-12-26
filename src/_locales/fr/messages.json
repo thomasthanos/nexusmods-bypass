@@ -999,6 +999,12 @@
   "logPausedRateLimitDone": {
     "message": "En pause. La limite est levée — appuyez sur lecture pour continuer."
   },
+  "pausedRepeatedFailures": {
+    "message": "En pause : $1 fichiers de suite ont échoué pour la même raison. Vérifiez que Nexus Mods s'ouvre et que vous êtes connecté, puis appuyez sur lecture pour continuer."
+  },
+  "pausedRateLimited": {
+    "message": "En pause : Nexus Mods demande toujours de ralentir. Attendez environ une heure, puis appuyez sur lecture pour continuer."
+  },
   "logClaimBackground": {
     "message": "Un téléchargement en arrière-plan est encore actif pour cette collection. Ouvrez son onglet et arrêtez-le, ou fermez cet onglet."
   },

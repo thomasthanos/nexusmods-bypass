@@ -307,6 +307,7 @@ window.NexusExt = window.NexusExt || {};
     const detail = (reason) => ({ status, context, record, technicalMessage: [reason, extra].filter(Boolean).join(' | ') });
     const verdict = globalThis.NXTKResponseClassifier?.classify({
       text,
+      status: status || 0,
       finalUrl,
       cfMitigated,
       contentType,

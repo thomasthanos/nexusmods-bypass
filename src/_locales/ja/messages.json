@@ -913,6 +913,12 @@
   "logPausedRateLimitDone": {
     "message": "一時停止中。レート制限は解除されました — 再生を押して続行してください。"
   },
+  "pausedRepeatedFailures": {
+    "message": "一時停止中：$1 件のファイルが同じ理由で続けて失敗しました。Nexus Mods が開けること、サインインしていることを確認してから、再生を押して続行してください。"
+  },
+  "pausedRateLimited": {
+    "message": "一時停止中：Nexus Mods から速度を落とすよう繰り返し求められています。1 時間ほど待ってから、再生を押して続行してください。"
+  },
   "logClaimBackground": {
     "message": "このコレクションのバックグラウンドダウンロードがまだ実行中です。そのタブを開いて停止するか、タブを閉じてください。"
   },

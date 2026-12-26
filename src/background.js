@@ -248,6 +248,24 @@ async function mutateHistory(payload, mutate) {
   });
 }
 
+// The debug log keeps its size, and a large collection run would push everything else out of it. The last
+// problems (warnings and errors) stay longer than ordinary lines, which go first, oldest first.
+const MAX_KEPT_PROBLEM_LINES = 100;
+
+function trimDebugLog(log) {
+  let over = log.length - NXTK.MAX_DEBUG_ENTRIES;
+  if (over <= 0) return log;
+  const kept = new Set();
+  for (let index = log.length - 1; index >= 0 && kept.size < MAX_KEPT_PROBLEM_LINES; index -= 1) {
+    if (log[index]?.level === 'warn' || log[index]?.level === 'error') kept.add(index);
+  }
+  return log.filter((_line, index) => {
+    if (over <= 0 || kept.has(index)) return true;
+    over -= 1;
+    return false;
+  });
+}
+
 const STORAGE_HANDLERS = {
   AUTO_REPORT_PROMPT_CLAIM: claimAutoReportPrompt,
   async SETTINGS_PATCH(payload, sender) {
@@ -325,10 +343,11 @@ const STORAGE_HANDLERS = {
           at: Number(raw?.at) || Date.now(),
           level: ['debug', 'info', 'warn', 'error'].includes(raw?.level) ? raw.level : 'info',
           page: String(raw?.page || '').slice(0, 20),
-          text: NXTK.sanitizeDiagnosticText(raw?.text, 400)
+          text: NXTK.sanitizeDiagnosticText(raw?.text, 400),
+          ...NXTK.debugStepFields(raw)
         });
       }
-      const trimmed = log.slice(-NXTK.MAX_DEBUG_ENTRIES);
+      const trimmed = trimDebugLog(log);
       await storageSetLocal(NXTK.DEBUG_LOG_KEY, trimmed);
       return { ok: true, count: trimmed.length };
     });
@@ -360,6 +379,34 @@ const STORAGE_HANDLERS = {
     });
   },
 
+  // A run got every file of its type. The lists it worked from are emptied, so that the next run asks for all
+  // of them again, and what it did is kept as one short record for the history view (NXTK.lastCompleteRun).
+  // `count` is how many files the run was for; one that began before the update that added it counts its list.
+  async NDC_HISTORY_COMPLETE(payload) {
+    const { type } = payload || {};
+    if (!HISTORY_TYPES.has(type)) throw new Error('invalid-history-type');
+    const method = payload.method === 'vortex' ? 'vortex' : 'browser';
+    return mutateHistory(payload, (collection) => {
+      const lastComplete = NXTK.lastCompleteRun({ lastComplete: {
+        at: Date.now(), type, method, count: payload.count || readHistoryList(collection, type).length
+      } });
+      collection[type] = [];
+      if (method === 'vortex') collection[NXTK.vortexSentType(type)] = [];
+      if (lastComplete) collection.lastComplete = lastComplete;
+    });
+  },
+
+  // Everything the extension remembers of one collection, in one write. What it was comes back with the answer,
+  // so the page can put it back (NDC_HISTORY_MERGE) when the person takes it back.
+  async NDC_HISTORY_CLEAR_COLLECTION(payload) {
+    let cleared = null;
+    const branch = await mutateHistory(payload, (collection) => {
+      cleared = { ...collection };
+      for (const key of Object.keys(collection)) delete collection[key];
+    });
+    return { ...branch, cleared };
+  },
+
   async NDC_HISTORY_SET_COLLECTION(payload) {
     const lists = payload?.lists;
     if (!lists || typeof lists !== 'object') throw new Error('invalid-lists');
@@ -374,8 +421,6 @@ const STORAGE_HANDLERS = {
     });
   },
 
-  // Imported ids are added to what is stored, inside the same write queue as NDC_HISTORY_ADD, so an id a
-  // running queue adds while the import is being read is never replaced by the page's older copy.
   // A tab that met a rate limit holds the browser queue back as well (see publishSharedRateLimit).
   async NDC_RATE_LIMIT_PUBLISH(payload) {
     const until = Number(payload?.until);
@@ -384,22 +429,28 @@ const STORAGE_HANDLERS = {
     return { until: await readSharedRateLimitUntil() };
   },
 
+  // Ids an import found, or a cleared history the person took back, are added to what is stored, inside the
+  // same write queue as NDC_HISTORY_ADD, so an id a running queue adds meanwhile is never replaced by the
+  // page's older copy. A last complete run comes back only where there is none newer.
   async NDC_HISTORY_MERGE(payload) {
     const lists = payload?.lists;
     if (!lists || typeof lists !== 'object') throw new Error('invalid-lists');
+    const types = [...HISTORY_TYPES, ...VORTEX_SENT_HISTORY_TYPES];
     const additions = Object.create(null);
-    for (const type of HISTORY_TYPES) {
+    for (const type of types) {
       const raw = Array.isArray(lists[type]) ? lists[type] : [];
       if (raw.length > MAX_HISTORY_IDS) throw new Error('history-too-large');
       additions[type] = raw.filter(isValidHistoryId);
     }
+    const lastComplete = NXTK.lastCompleteRun(lists);
     return mutateHistory(payload, (collection) => {
-      for (const type of HISTORY_TYPES) {
+      for (const type of types) {
         if (!additions[type].length) continue;
         const merged = [...new Set([...readHistoryList(collection, type), ...additions[type]])];
         if (merged.length > MAX_HISTORY_IDS) throw new Error('history-too-large');
         collection[type] = merged;
       }
+      if (lastComplete && !(NXTK.lastCompleteRun(collection)?.at >= lastComplete.at)) collection.lastComplete = lastComplete;
     });
   },
 
@@ -1385,6 +1436,9 @@ async function claimNdcJobOwnership(job, tabId) {
   return owner === tabId || await tabExists(owner) ? job : setNdcOwnerTab(job, tabId);
 }
 
+// Why the run paused itself, for the deck and the popup; '' when it runs or the person paused it.
+const pausedReasonOf = (job) => (job?.status === 'paused' ? String(job.pausedFor || '') : '');
+
 function notifyNdcJob(job, type, extra = {}, alsoTabIds = []) {
   // Progress only needs the debounced check; a finished, stopped or failed job gives the popup back now.
   syncDownloadUi({ immediate: type === 'NXT_NDC_DONE' });
@@ -1402,6 +1456,7 @@ function notifyNdcJob(job, type, extra = {}, alsoTabIds = []) {
     gameId: job.gameId,
     collectionId: job.collectionId,
     status: job.status,
+    pausedFor: pausedReasonOf(job),
     index: job.index,
     total: ndcJobItemCount(job),
     completed: job.completed,
@@ -1420,6 +1475,7 @@ function notifyNdcJob(job, type, extra = {}, alsoTabIds = []) {
 function classifyNexusResponse(response, text) {
   return RESPONSE_CLASSIFIER.classify({
     text,
+    status: response?.status || 0,
     finalUrl: response?.url || '',
     cfMitigated: response?.cfMitigated || '',
     contentType: response?.contentType || ''
@@ -1863,11 +1919,14 @@ async function finishNdcJob(job) {
   // Keep the job discoverable as running until its successful-run history cleanup is complete.
   // A concurrent Restart then stops this job and waits for its processing promise before the new
   // run can add history, instead of letting this late clear erase the new run's entries.
-  if (job.jd !== true && job.type && !jobFailureCount(job) && !jobSkipCount(job)) {
-    await STORAGE_HANDLERS.NDC_HISTORY_CLEAR_TYPE({
+  // A run of only some of the files (Retry failed, Resend missing) leaves the list of the ones already here.
+  if (job.jd !== true && job.type && job.partial !== true && !jobFailureCount(job) && !jobSkipCount(job)) {
+    await STORAGE_HANDLERS.NDC_HISTORY_COMPLETE({
       gameId: job.gameId,
       collectionId: job.collectionId,
-      type: job.type
+      type: job.type,
+      method: 'browser',
+      count: job.runTotal
     });
   }
 
@@ -1945,6 +2004,37 @@ function moveToNextNdcItem(job) {
   job.index = Number(job.index || 0) + 1;
   const pause = NXTK.normalizeSetting('BrowserQueuePauseSeconds', job.browserQueuePauseSeconds) || 0;
   job.pacingUntil = pause && job.index < ndcJobItemCount(job) ? Date.now() + pause * 1000 : 0;
+}
+
+// A run pauses itself, with the reason on the job (pausedReasonOf), when every file ends the same way
+// (NXTK.nextFailureStreak) or Nexus answers nothing but "slow down". Resume starts both counts again.
+const MAX_RATE_LIMIT_WAITS = 12;
+
+function clearNdcStreaks(job) {
+  delete job.pausedFor;
+  delete job.failureStreak;
+  job.rateLimitStrikes = 0;
+}
+
+function pauseNdcJobFor(job, code) {
+  clearNdcStreaks(job);
+  job.status = 'paused';
+  job.pausedFor = code;
+  bumpNdcControl(job);
+}
+
+// Called once the queue has moved past the failed file: with none left there is nothing to pause for.
+function countNdcFailure(job, code) {
+  job.failureStreak = NXTK.nextFailureStreak(job.failureStreak, code);
+  if (job.failureStreak.count >= NXTK.FAILURE_STREAK_LIMIT && Number(job.index || 0) < ndcJobItemCount(job)) {
+    pauseNdcJobFor(job, job.failureStreak.code);
+  }
+}
+
+// A run that stands still has to say why: the state message carries the reason (pausedReasonOf).
+function announceSelfPause(job) {
+  clearNdcJobAlarm(job.id);
+  notifyNdcJob(job, 'NXT_NDC_STATE');
 }
 
 function hasJDownloaderHandoff(index) {
@@ -2097,21 +2187,27 @@ async function advanceNdcJob(jobId) {
           job.id,
           idleOnItem(startIndex),
           (current) => {
-            current.rateLimitStrikes = Math.min(Number(current.rateLimitStrikes || 0) + 1, NXTK.RATE_LIMIT_MAX_STRIKES);
+            current.rateLimitStrikes = Number(current.rateLimitStrikes || 0) + 1;
             current.waitingUntil = Date.now()
               + retryAfterMilliseconds(resolved.retryAfter, current.rateLimitStrikes);
             waitingUntil = current.waitingUntil;
+            if (current.rateLimitStrikes > MAX_RATE_LIMIT_WAITS) pauseNdcJobFor(current, 'rate_limited');
           }
         );
         if (!transition.applied) return null;
         job = transition.job;
+        await publishSharedRateLimit(waitingUntil);
+        if (job.status === 'paused') {
+          announceSelfPause(job);
+          await recordQueueItemFailure(job, item, 'rate_limited', `run paused after ${MAX_RATE_LIMIT_WAITS} waits in a row`, resolved.status);
+          return null;
+        }
         scheduleNdcJobAlarm(job.id, waitingUntil);
         notifyNdcJob(job, 'NXT_NDC_WAITING', {
           itemName: item.name,
           until: waitingUntil,
           reason: 'rate_limited'
         });
-        await publishSharedRateLimit(waitingUntil);
         return null;
       }
 
@@ -2128,6 +2224,7 @@ async function advanceNdcJob(jobId) {
               ? Number(current.cloudflareStrikes || 0) + 1
               : 0;
             current.resolveAttempts = 0;
+            delete current.failureStreak;
             moveToNextNdcItem(current);
           }
         );
@@ -2196,6 +2293,7 @@ async function advanceNdcJob(jobId) {
           current.resolveAttempts = 0;
           current.cloudflareStrikes = 0;
           moveToNextNdcItem(current);
+          countNdcFailure(current, failureCode);
         }
       );
       if (!transition.applied) return null;
@@ -2205,8 +2303,10 @@ async function advanceNdcJob(jobId) {
         itemState: 'failed',
         error: failureCode
       });
+      if (job.status === 'paused') announceSelfPause(job);
       await recordQueueItemFailure(job, item, failureCode,
         resolved.detail || (resolved.status ? `HTTP ${resolved.status}` : ''), resolved.status);
+      if (job.status === 'paused') return null;
       await waitMs(NXTK.queueItemGapMs(failureCode));
       continue;
     }
@@ -2240,6 +2340,7 @@ async function advanceNdcJob(jobId) {
         (current) => {
           delete current.jdHandoffIndex;
           moveToNextNdcItem(current);
+          delete current.failureStreak;
           current.rateLimitStrikes = 0;
           current.cloudflareStrikes = 0;
           current.waitingUntil = 0;
@@ -2283,6 +2384,7 @@ async function advanceNdcJob(jobId) {
           current.waitingUntil = 0;
           current.resolveAttempts = 0;
           moveToNextNdcItem(current);
+          countNdcFailure(current, 'download_not_started');
         }
       );
       if (!transition.applied) return null;
@@ -2292,7 +2394,9 @@ async function advanceNdcJob(jobId) {
         itemState: 'failed',
         error: 'download_not_started'
       });
+      if (job.status === 'paused') announceSelfPause(job);
       await recordQueueItemFailure(job, item, 'download_not_started', cause?.message || cause);
+      if (job.status === 'paused') return null;
       await waitMs(NXTK.queueItemGapMs('download_not_started'));
       continue;
     }
@@ -3196,6 +3300,7 @@ async function applyNdcDownloadTerminal(job, downloadId, state, error) {
       if (plannedOutcome === 'complete') {
         current.completed = Number(current.completed || 0) + 1;
         current.transferAttempts = 0;
+        delete current.failureStreak;
         moveToNextNdcItem(current);
         if (landedIn) current.landedIn = landedIn;
       } else if (plannedOutcome === 'retrying') {
@@ -3217,6 +3322,8 @@ async function applyNdcDownloadTerminal(job, downloadId, state, error) {
         recordJobFailure(current, { fileId: item.fileId, code: effectiveError || 'interrupted' });
         current.transferAttempts = 0;
         moveToNextNdcItem(current);
+        // A run the person has paused stays theirs to resume; its next failure counts from here.
+        if (current.status === 'running') countNdcFailure(current, effectiveError || 'interrupted');
       }
     }
   );
@@ -3289,6 +3396,7 @@ async function applyNdcDownloadTerminal(job, downloadId, state, error) {
         itemState: 'failed',
         error: effectiveError || 'interrupted'
       });
+      if (job.status === 'paused' && job.pausedFor) announceSelfPause(job);
     }
   }
 
@@ -3578,6 +3686,7 @@ const NDC_QUEUE_HANDLERS = {
         index: existing.index,
         completed: existing.completed,
         status: existing.status,
+        pausedFor: pausedReasonOf(existing),
         ...(existing.jd === true ? { jdownloader: true } : {}),
         adopted: true
       };
@@ -3628,6 +3737,10 @@ const NDC_QUEUE_HANDLERS = {
       // JDownloader package name: the collection's name and revision, as the collection folder is named.
       jdPackage: jdownloaderPackageName(payload?.collectionName, payload?.label, collectionId),
       jdAutostart: jobSettings?.JDownloaderAutostart !== false,
+      // How many files the run was started for, those already here included, and whether they are only some of
+      // the files of its type (NDC_HISTORY_COMPLETE).
+      ...(Number.isInteger(payload?.runTotal) && payload.runTotal >= items.length ? { runTotal: payload.runTotal } : {}),
+      ...(payload?.partial === true ? { partial: true } : {}),
       itemCount: items.length,
       index: 0,
       completed: 0,
@@ -3663,6 +3776,7 @@ const NDC_QUEUE_HANDLERS = {
     return {
       jobId: job.id,
       status: job.status,
+      pausedFor: pausedReasonOf(job),
       index: job.index,
       total: ndcJobItemCount(job),
       completed: job.completed,
@@ -3696,6 +3810,7 @@ const NDC_QUEUE_HANDLERS = {
     return {
       jobId: job.id,
       status: job.status,
+      pausedFor: pausedReasonOf(job),
       index: job.index,
       total: ndcJobItemCount(job),
       completed: job.completed,
@@ -3717,6 +3832,7 @@ const NDC_QUEUE_HANDLERS = {
         jobId: job.id,
         label: String(job.label || job.collectionId || ''),
         status: job.status,
+        pausedFor: pausedReasonOf(job),
         index: Math.max(0, Number(job.index) || 0),
         total: ndcJobItemCount(job),
         completed: Number(job.completed) || 0,
@@ -3760,6 +3876,7 @@ const NDC_QUEUE_HANDLERS = {
       (current) => current.status === 'paused',
       (current) => {
         current.status = 'running';
+        if (current.pausedFor) clearNdcStreaks(current);
         bumpNdcControl(current);
       }
     );

@@ -913,6 +913,12 @@
   "logPausedRateLimitDone": {
     "message": "Duraklatıldı. İstek sınırı kalktı — devam etmek için oynat'a basın."
   },
+  "pausedRepeatedFailures": {
+    "message": "Duraklatıldı: Art arda $1 dosya aynı nedenle başarısız oldu. Nexus Mods'un açıldığını ve oturumunuzun açık olduğunu kontrol edin, sonra devam etmek için oynat'a basın."
+  },
+  "pausedRateLimited": {
+    "message": "Duraklatıldı: Nexus Mods sürekli yavaşlamamızı istiyor. Yaklaşık bir saat bekleyin, sonra devam etmek için oynat'a basın."
+  },
   "logClaimBackground": {
     "message": "Bu koleksiyon için bir arka plan indirmesi hâlâ sürüyor. Sekmesini açıp orada durdurun ya da o sekmeyi kapatın."
   },

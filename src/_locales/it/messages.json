@@ -913,6 +913,12 @@
   "logPausedRateLimitDone": {
     "message": "In pausa. Il limite è stato rimosso — premi play per continuare."
   },
+  "pausedRepeatedFailures": {
+    "message": "In pausa: $1 file di seguito non riusciti per lo stesso motivo. Controlla che Nexus Mods si apra e di aver effettuato l'accesso, poi premi play per continuare."
+  },
+  "pausedRateLimited": {
+    "message": "In pausa: Nexus Mods continua a chiedere di rallentare. Aspetta circa un'ora, poi premi play per continuare."
+  },
   "logClaimBackground": {
     "message": "Un download in background per questa collection è ancora attivo. Apri la sua scheda e interrompilo lì, oppure chiudi quella scheda."
   },

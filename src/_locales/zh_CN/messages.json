@@ -956,6 +956,12 @@
   "logPausedRateLimitDone": {
     "message": "已暂停。频率限制已解除——按播放继续。"
   },
+  "pausedRepeatedFailures": {
+    "message": "已暂停：连续 $1 个文件因同一原因失败。请确认 Nexus Mods 能打开且你已登录，然后按播放继续。"
+  },
+  "pausedRateLimited": {
+    "message": "已暂停：Nexus Mods 一直要求放慢速度。请等待约一小时，然后按播放继续。"
+  },
   "logClaimBackground": {
     "message": "此合集仍有后台下载在进行。请打开其标签页停止，或关闭该标签页。"
   },

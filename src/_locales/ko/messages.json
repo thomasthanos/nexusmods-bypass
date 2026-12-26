@@ -913,6 +913,12 @@
   "logPausedRateLimitDone": {
     "message": "일시정지됨. 요청 제한이 해제되었습니다 — 계속하려면 재생을 누르세요."
   },
+  "pausedRepeatedFailures": {
+    "message": "일시정지됨: 파일 $1개가 같은 이유로 연달아 실패했습니다. Nexus Mods가 열리는지, 로그인되어 있는지 확인한 뒤 재생을 눌러 계속하세요."
+  },
+  "pausedRateLimited": {
+    "message": "일시정지됨: Nexus Mods가 계속 속도를 줄여 달라고 합니다. 한 시간쯤 기다린 뒤 재생을 눌러 계속하세요."
+  },
   "logClaimBackground": {
     "message": "이 컬렉션의 백그라운드 다운로드가 아직 실행 중입니다. 해당 탭을 열어 중지하거나 그 탭을 닫으세요."
   },

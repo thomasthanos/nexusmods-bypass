@@ -1266,6 +1266,14 @@
     "message": "Paused. The rate limit has cleared — press play to continue.",
     "description": "Log line while paused after a cooldown expired."
   },
+  "pausedRepeatedFailures": {
+    "message": "Paused: $1 files in a row failed for the same reason. Check that Nexus Mods opens and that you are signed in, then press play to continue.",
+    "description": "Deck log and popup: a collection run paused itself because $1 files in a row failed for one reason. Play is the deck's resume button."
+  },
+  "pausedRateLimited": {
+    "message": "Paused: Nexus Mods keeps asking to slow down. Wait about an hour, then press play to continue.",
+    "description": "Deck log and popup: a collection run paused itself because Nexus answered nothing but its rate limit, wait after wait."
+  },
   "logClaimBackground": {
     "message": "A background download for this collection is still running. Open its tab and stop it there, or close that tab.",
     "description": "Shown when a background job holds the collection."

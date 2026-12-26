@@ -913,6 +913,12 @@
   "logPausedRateLimitDone": {
     "message": "Wstrzymane. Limit został zniesiony — naciśnij odtwórz, aby kontynuować."
   },
+  "pausedRepeatedFailures": {
+    "message": "Wstrzymane: $1 plików z rzędu nie udało się pobrać z tego samego powodu. Sprawdź, czy Nexus Mods się otwiera i czy jesteś zalogowany, a potem naciśnij odtwórz, aby kontynuować."
+  },
+  "pausedRateLimited": {
+    "message": "Wstrzymane: Nexus Mods wciąż prosi o zwolnienie. Odczekaj około godziny, a potem naciśnij odtwórz, aby kontynuować."
+  },
   "logClaimBackground": {
     "message": "Pobieranie tej kolekcji w tle nadal trwa. Otwórz jego kartę i zatrzymaj je tam albo zamknij tę kartę."
   },

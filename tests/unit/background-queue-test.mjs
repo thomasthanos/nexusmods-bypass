@@ -1533,6 +1533,176 @@ async function vortexSentHistoryIsAccepted() {
   assert.deepEqual([...cleared.value.collection.vortexSent_all], [], 'Redownload can clear the sent list');
 }
 
+// Nexus refusing the account answers every file the same way. Each one was tried, up to six requests a file,
+// so a collection of 1,000 files made thousands of requests for nothing (Nexus's terms ask for the opposite).
+async function oneReasonForEveryFilePausesTheRun() {
+  const savedFetch = context.fetch;
+  const savedDownloads = global.chrome.downloads;
+  const savedAlarms = global.chrome.alarms;
+  const savedSend = global.chrome.tabs.sendMessage;
+  const savedDelay = NXTK.retryDelayMs;
+  const events = [];
+  let refuse = true;
+  let asked = 0;
+  const items = Array.from({ length: 30 }, (_, i) => ({
+    fileId: 700 + i, historyId: String(700 + i), gameId: '1704', name: `File ${i + 1}.7z`,
+    pageUrl: `https://www.nexusmods.com/skyrimspecialedition/mods/${700 + i}`, sizeKb: 10
+  }));
+  try {
+    NXTK.retryDelayMs = () => 0;
+    await storageSetLocal(NDC_JOBS_KEY, {});
+    await storageSetLocal(NXTK.SETTINGS_KEY, { ...NXTK.DEFAULTS, BrowserQueuePauseSeconds: 0 });
+    await storageSetLocal('nxtk_ndc_rate_limit', { until: 0 });
+    global.chrome.downloads = { ...savedDownloads, download: noop, search: (_query, cb) => cb([]) };
+    global.chrome.alarms = { create: noop, clear: noop };
+    global.chrome.tabs.sendMessage = (_tab, message, callback) => { events.push(message); callback?.(); };
+    context.fetch = async (url) => {
+      asked += 1;
+      const status = refuse ? 403 : 404;
+      return { ok: false, status, url: String(url), text: async () => '<html><body>Forbidden</body></html>', headers: { get: () => '' } };
+    };
+    const { jobId } = await NDC_QUEUE_HANDLERS.NDC_QUEUE_START({ gameId: '1704', collectionId: 'refused', type: 'all', items }, { tab: { id: 7 } });
+    let job = await readNdcJob(jobId);
+    assert.equal(job.status, 'paused', 'the run stands still instead of asking for the other 22 files');
+    assert.equal(jobFailureCount(job), NXTK.FAILURE_STREAK_LIMIT);
+    assert.equal(job.index, NXTK.FAILURE_STREAK_LIMIT, 'it goes on from the file after the last one it tried');
+    assert.equal(asked, NXTK.FAILURE_STREAK_LIMIT * 3, 'three tries for each of the eight files, and none after them');
+    const state = events.at(-1);
+    assert.equal(state.type, 'NXT_NDC_STATE');
+    assert.deepEqual([state.status, state.pausedFor], ['paused', 'page_request_failed'], 'the deck is told why');
+    const status = await NDC_QUEUE_HANDLERS.NDC_QUEUE_STATUS({ jobId });
+    assert.equal(status.pausedFor, 'page_request_failed');
+    const listed = (await NDC_QUEUE_HANDLERS.NDC_QUEUE_LIST()).find((entry) => entry.jobId === jobId);
+    assert.equal(listed.pausedFor, 'page_request_failed', 'the popup can say it too');
+    const attached = await NDC_QUEUE_HANDLERS.NDC_QUEUE_ATTACH({ gameId: '1704', collectionId: 'refused' }, { tab: { id: 7 } });
+    assert.equal(attached.pausedFor, 'page_request_failed', 'and a page loaded again');
+    assert.match(NXTK.pausedReasonText('page_request_failed'), /same reason/);
+
+    // Resume gives it as many tries again, and no more.
+    await NDC_QUEUE_HANDLERS.NDC_QUEUE_RESUME({ jobId });
+    job = await readNdcJob(jobId);
+    assert.deepEqual([job.status, job.index], ['paused', NXTK.FAILURE_STREAK_LIMIT * 2]);
+
+    // Once Nexus answers for the files, the run goes to its end: a removed file ends the streak.
+    refuse = false;
+    await NDC_QUEUE_HANDLERS.NDC_QUEUE_RESUME({ jobId });
+    job = await readNdcJob(jobId);
+    assert.deepEqual([job.status, job.index], ['partial', items.length]);
+    assert.equal((await NDC_QUEUE_HANDLERS.NDC_QUEUE_STATUS({ jobId })).pausedFor, '');
+
+    // A pause the person chose carries no reason, and the last files of a run are not worth pausing for.
+    refuse = true;
+    const short = await NDC_QUEUE_HANDLERS.NDC_QUEUE_START({ gameId: '1704', collectionId: 'short', type: 'all',
+      items: items.slice(0, NXTK.FAILURE_STREAK_LIMIT) }, { tab: { id: 7 } });
+    assert.equal((await readNdcJob(short.jobId)).status, 'partial', 'nothing is left to pause for');
+  } finally {
+    context.fetch = savedFetch;
+    global.chrome.downloads = savedDownloads;
+    global.chrome.alarms = savedAlarms;
+    global.chrome.tabs.sendMessage = savedSend;
+    NXTK.retryDelayMs = savedDelay;
+    await storageSetLocal(NDC_JOBS_KEY, {});
+    await storageSetLocal(NXTK.SETTINGS_KEY, { ...NXTK.DEFAULTS });
+  }
+}
+
+// "Slow down" as the only answer, hour after hour: the queue asked again after every wait and never said
+// anything was wrong. It pauses after twelve waits in a row; one file in between starts the count again.
+async function endlessRateLimitPausesTheRun() {
+  const savedFetch = context.fetch;
+  const savedAlarms = global.chrome.alarms;
+  const savedSend = global.chrome.tabs.sendMessage;
+  const rateKey = 'nxtk_ndc_rate_limit';
+  const jobId = 'testjob-endless429';
+  const events = [];
+  const item = { fileId: 900, historyId: '900', gameId: '1704', name: 'Throttled.7z',
+    pageUrl: 'https://www.nexusmods.com/skyrimspecialedition/mods/900', sizeKb: 10 };
+  try {
+    global.chrome.alarms = { create: noop, clear: noop };
+    global.chrome.tabs.sendMessage = (_tab, message, callback) => { events.push(message); callback?.(); };
+    context.fetch = async (url) => ({ ok: false, status: 429, url: String(url), text: async () => '', headers: { get: () => '' } });
+    await storageSetLocal(`nxtk_ndc_items:${jobId}`, [item]);
+    await storageSetLocal(NDC_JOBS_KEY, { [jobId]: { id: jobId, tabId: 7, gameId: '1704', collectionId: 'throttled', type: 'all',
+      itemCount: 1, index: 0, completed: 0, failed: [], status: 'running', activeDownloadId: null, createdAt: Date.now(), updatedAt: Date.now() } });
+    let waits = 0;
+    for (; waits < 40; waits += 1) {
+      await storageSetLocal(rateKey, { until: 0 });
+      await advanceNdcJob(jobId);
+      if ((await readNdcJob(jobId)).status === 'paused') break;
+    }
+    const job = await readNdcJob(jobId);
+    assert.equal(waits, 12, 'twelve waits, and the thirteenth "slow down" pauses the run');
+    assert.deepEqual([job.pausedFor, job.index, jobFailureCount(job)], ['rate_limited', 0, 0], 'the file keeps its place and has not failed');
+    assert.ok((await storageGetLocal(rateKey, null)).until > Date.now(), 'the wait Nexus asked for still holds after Resume');
+    assert.equal(events.at(-1).type, 'NXT_NDC_STATE');
+    assert.match(NXTK.pausedReasonText('rate_limited'), /slow down/);
+  } finally {
+    context.fetch = savedFetch;
+    global.chrome.alarms = savedAlarms;
+    global.chrome.tabs.sendMessage = savedSend;
+    await storageSetLocal(rateKey, { until: 0 });
+    await storageSetLocal(NDC_JOBS_KEY, {});
+  }
+}
+
+// A run that got every file empties its lists. The history view then said "0 downloaded, 40 missing" and
+// offered to download all of them again. What the run did is kept beside the empty lists.
+async function aCompleteRunIsRemembered() {
+  const S = context.__STORAGE_HANDLERS;
+  const base = { gameId: 'gdone', collectionId: 'cdone' };
+  const stored = async () => (await storageGetLocal(STORAGE_HISTORY_KEY, {}))?.gdone?.cdone;
+  const finish = async (id, extra) => {
+    await storageSetLocal(NDC_JOBS_KEY, { [id]: { id, tabId: 7, ...base, type: 'all', itemCount: 2, index: 2, completed: 2,
+      failed: [], skipped: [], status: 'running', activeDownloadId: null, createdAt: Date.now(), updatedAt: Date.now(), ...extra } });
+    await context.finishNdcJob(await readNdcJob(id));
+    assert.equal((await readNdcJob(id)).status, 'finished');
+  };
+  try {
+    await storageSetLocal(STORAGE_HISTORY_KEY, { gdone: { cdone: { all: ['1', '2', '3'] } } });
+    await finish('testjob-done1', { runTotal: 3 });
+    let collection = await stored();
+    assert.deepEqual([...collection.all], [], 'the next run asks for every file again, as before');
+    assert.deepEqual({ ...collection.lastComplete, at: 0 }, { at: 0, type: 'all', method: 'browser', count: 3 });
+    const files = ['1', '2', '3'];
+    const view = NXTK.summarizeCollectionHistory(collection, 'all', files, { includeSubsets: true, idsByType: { all: files } });
+    assert.deepEqual([view.downloaded, view.missing.length], [3, 0], 'the view says what the run did');
+
+    // Retry failed and Resend missing are runs of some of the files: the list of the others stays.
+    await storageSetLocal(STORAGE_HISTORY_KEY, { gdone: { cdone: { all: ['1', '2', '3'] } } });
+    await finish('testjob-done2', { runTotal: 1, partial: true });
+    collection = await stored();
+    assert.deepEqual([[...collection.all], collection.lastComplete], [['1', '2', '3'], undefined]);
+
+    // A run that began before the update has no total: its own list says how many files it got.
+    await finish('testjob-done3', {});
+    assert.equal((await stored()).lastComplete.count, 3);
+
+    // Vortex: what was sent is kept as sent, and both lists are emptied.
+    await storageSetLocal(STORAGE_HISTORY_KEY, { gdone: { cdone: { all: ['1'], vortexSent_all: ['2', '3'] } } });
+    await S.NDC_HISTORY_COMPLETE({ ...base, type: 'all', method: 'vortex', count: 3 });
+    collection = await stored();
+    assert.deepEqual([[...collection.all], [...collection.vortexSent_all], collection.lastComplete.method], [[], [], 'vortex']);
+    await assert.rejects(() => S.NDC_HISTORY_COMPLETE({ ...base, type: 'vortexSent_all', count: 1 }), /invalid-history-type/);
+
+    // Clear history forgets all of it in one write, and the answer is enough to put it back.
+    await S.NDC_HISTORY_ADD({ ...base, type: 'mandatory', fileId: '1704:9' });
+    await S.NDC_HISTORY_ADD({ ...base, type: 'vortexSent_optional', fileId: 77 });
+    const before = JSON.parse(JSON.stringify(await stored()));
+    const answer = await S.NDC_HISTORY_CLEAR_COLLECTION(base);
+    assert.deepEqual({ ...answer.collection }, {});
+    assert.deepEqual({ ...await stored() }, {});
+    await S.NDC_HISTORY_ADD({ ...base, type: 'mandatory', fileId: '1704:10' });
+    await S.NDC_HISTORY_MERGE({ ...base, lists: JSON.parse(JSON.stringify(answer.cleared)) });
+    const back = await stored();
+    assert.deepEqual([...back.mandatory].sort(), ['1704:10', '1704:9'], 'a file added in between is kept');
+    assert.deepEqual([...back.vortexSent_optional], [77]);
+    assert.deepEqual({ ...back.lastComplete }, before.lastComplete);
+  } finally {
+    await storageSetLocal(NDC_JOBS_KEY, {});
+    await storageSetLocal(STORAGE_HISTORY_KEY, {});
+  }
+}
+
 // A closed tab's run is over. Its claim stood for up to 45 seconds more, so the collection could not be started
 // again: "already downloading in another tab. Stop it there first, or close that tab."
 async function aClosedTabGivesItsCollectionBack() {
@@ -1719,6 +1889,9 @@ Promise.resolve()
   .then(aRunDoesNotFollowItsOldTabNumber)
   .then(aClosingBrowserDoesNotStopItsCollection)
   .then(vortexSentHistoryIsAccepted)
+  .then(oneReasonForEveryFilePausesTheRun)
+  .then(endlessRateLimitPausesTheRun)
+  .then(aCompleteRunIsRemembered)
   .then(aClosedTabGivesItsCollectionBack)
   .then(aClosedBrowserGivesItsCollectionsBack)
   .then(largeHistoryFitsTheQuota)

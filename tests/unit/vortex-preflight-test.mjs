@@ -21,6 +21,9 @@ global.NXTK = {
   checkPageUrl: shared.NXTK.checkPageUrl,
   summarizeCollectionHistory: shared.NXTK.summarizeCollectionHistory,
   vortexSentType: shared.NXTK.vortexSentType,
+  nextFailureStreak: shared.NXTK.nextFailureStreak,
+  FAILURE_STREAK_LIMIT: shared.NXTK.FAILURE_STREAK_LIMIT,
+  pausedReasonText: shared.NXTK.pausedReasonText,
   vortexCollectionLink: shared.NXTK.vortexCollectionLink,
   nxmLinkInfo: shared.NXTK.nxmLinkInfo,
   isNxmLinkExpired: shared.NXTK.isNxmLinkExpired,
@@ -1114,17 +1117,19 @@ function createHarness(choice) {
     assert.deepEqual(Object.keys(winH.listeners), [], 'and leaves no listeners behind');
 
     // A typed run: hand-offs land in the sent list, a sent file is sent again, a downloaded one is skipped.
-    const typedRun = async ({ history = {}, opened = true, modalAnswer = 'yes', links = null, mods, check = true }) => {
+    const typedRun = async ({ history = {}, opened = true, modalAnswer = 'yes', links = null, mods, check = true, options }) => {
       const harness = createHarness('vortex');
       const { ndc } = harness;
       ndc.checkVortexOpens = check;
-      const handed = []; const logs = []; const recorded = []; let outcome = null; let modalShown = 0;
+      const handed = []; const logs = []; const recorded = []; const completed = []; let outcome = null; let modalShown = 0;
       ndc.pauseBetweenDownload = 0; ndc.showAlertsOnError = false; ndc.smallestFirst = false;
-      ndc.ui.incrementProgress = () => {};
+      ndc.ui.startDownload = (total) => { ndc.ui.progress = 0; ndc.ui.modsCount = total; };
+      ndc.ui.incrementProgress = () => { ndc.ui.progress += 1; };
       ndc.ui.logText = (text) => { logs.push(text); };
       ndc.ui.log = (html) => { logs.push(html); };
       ndc.ui.endDownload = (value) => { outcome = value; };
       NexusExt.Storage.getRateLimit = async () => null;
+      NexusExt.Storage.completeHistoryType = async (payload) => { completed.push(payload); return history; };
       NexusExt.Storage.getHistory = async () => JSON.parse(JSON.stringify(history));
       NexusExt.UI.showHistoryDecisionModal = async () => 'skip';
       NexusExt.Storage.clearHistoryType = async () => history;
@@ -1135,9 +1140,9 @@ function createHarness(choice) {
       const queue = links ? [...links] : null;
       ndc.fetchDownloadLinkWithRetry = async (mod) => ({ downloadUrl: queue ? queue.shift() : link(future) + mod.fileId });
       ndc.handOffDownload = (mod, url) => { handed.push([mod.file.name, url]); return true; };
-      await ndc.runCollection(mods, 'all');
+      await ndc.runCollection(mods, 'all', options);
       NXTK.waitForProtocolHandoff = async () => true;
-      return { handed, logs, recorded, outcome, modalShown, watched };
+      return { handed, logs, recorded, completed, outcome, modalShown, watched };
     };
     const three = [vortexMod(1, 'A.7z', 1), vortexMod(2, 'B.7z', 2), vortexMod(3, 'C.7z', 3)];
 
@@ -1151,6 +1156,10 @@ function createHarness(choice) {
     assert.ok(typed.logs.some((l) => /turn off "Install Mods when downloaded"/.test(l)), 'a whole collection is told how to avoid an installer per mod (discussion #64)');
     assert.ok(typed.logs.some((l) => /kept as "sent", not "downloaded"/.test(l)), 'the summary explains how to resend');
     assert.equal(typed.modalShown, 0, 'no question when Vortex visibly opened');
+    assert.deepEqual(typed.completed, [{ gameId: 'game', collectionId: 'collection', type: 'all', method: 'vortex', count: 3 }],
+      'a run that sent every file is remembered as one, with all its files');
+    assert.deepEqual((await typedRun({ mods: three, options: { partial: true } })).completed, [],
+      'a run of only some of the files (Retry failed, Resend missing) is not a complete one');
 
     const refused = await typedRun({ opened: false, modalAnswer: 'no', mods: three });
     assert.equal(refused.handed.length, 1, 'only the first file is sent when Vortex did not open');

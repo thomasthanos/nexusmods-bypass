@@ -204,17 +204,46 @@ window.NexusExt = window.NexusExt || {};
     });
   }
 
-  // Adds imported ids to a collection's history. The worker merges them with what is stored at that
-  // moment, so an id a running queue adds meanwhile is kept.
+  // A run got every one of its `count` files: its lists are emptied, and the run is remembered as the last
+  // complete one (NXTK.lastCompleteRun).
+  async function completeHistoryType({ gameId, collectionId, type, method, count }) {
+    const reply = await mutateWithRetry('NDC_HISTORY_COMPLETE', { gameId, collectionId, type, method, count });
+    if (reply.ok) return applyHistoryBranch(reply.value);
+    if (!reply.transport) return getHistory();
+    return localHistoryMutate(gameId, collectionId, (collection) => {
+      collection[type] = [];
+      if (method === 'vortex') collection[NXTK.vortexSentType(type)] = [];
+      collection.lastComplete = NXTK.lastCompleteRun({ lastComplete: { at: Date.now(), type, method, count } }) || collection.lastComplete;
+    });
+  }
+
+  // Forgets everything about one collection. { history, cleared }: `cleared` is what it was, to be given to
+  // mergeCollectionHistory as its lists when the person takes it back; null when nothing was cleared.
+  async function clearCollectionHistory({ gameId, collectionId }) {
+    const reply = await mutateWithRetry('NDC_HISTORY_CLEAR_COLLECTION', { gameId, collectionId });
+    if (reply.ok) return { history: applyHistoryBranch(reply.value), cleared: reply.value?.cleared || null };
+    if (!reply.transport) return { history: await getHistory(), cleared: null };
+    let cleared = null;
+    const history = await localHistoryMutate(gameId, collectionId, (collection) => {
+      cleared = { ...collection };
+      for (const key of Object.keys(collection)) delete collection[key];
+    });
+    return { history, cleared };
+  }
+
+  // Adds imported ids to a collection's history, or puts a cleared one back. The worker merges them with what
+  // is stored at that moment, so an id a running queue adds meanwhile is kept.
   async function mergeCollectionHistory({ gameId, collectionId, lists }) {
     const reply = await mutateWithRetry('NDC_HISTORY_MERGE', { gameId, collectionId, lists });
     if (reply.ok) return applyHistoryBranch(reply.value);
     if (!reply.transport) return getHistory();
     return localHistoryMutate(gameId, collectionId, (collection) => {
-      for (const key of ['all', 'mandatory', 'optional']) {
+      const types = ['all', 'mandatory', 'optional'];
+      for (const key of [...types, ...types.map(NXTK.vortexSentType)]) {
         const added = Array.isArray(lists?.[key]) ? lists[key] : [];
         if (added.length) collection[key] = [...new Set([...(Array.isArray(collection[key]) ? collection[key] : []), ...added])];
       }
+      collection.lastComplete = NXTK.lastCompleteRun(collection) || NXTK.lastCompleteRun(lists) || undefined;
     });
   }
 
@@ -244,6 +273,8 @@ window.NexusExt = window.NexusExt || {};
     getHistory,
     addHistoryEntry,
     clearHistoryType,
+    completeHistoryType,
+    clearCollectionHistory,
     mergeCollectionHistory,
     sendDownloadCommand,
     getRateLimit,

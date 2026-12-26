@@ -512,6 +512,35 @@ async function run() {
     kit.queueDebugEntry('error', 'flush');
     const debugLines = sent.flatMap((message) => message.payload?.entries || []).filter((entry) => entry.level === 'debug');
     assert.equal(debugLines[0]?.text, 'Download API route failed request_failed', 'a debug line is recorded while debug logs are on');
+
+    // Each start is an attempt with its own id. Its lines and errors carry it, with the stage, how long the
+    // stage took and where the file goes, so one download can be read on its own.
+    const lines = () => { kit.flushDebugLog(); return sent.splice(0).flatMap((message) => message.payload?.entries || []); };
+    lines();
+    assert.equal(kit.attemptId(), '', 'nothing has started');
+    kit.setActivity({ trigger: 'manual', method: 'vortex' });
+    const first = kit.attemptId();
+    assert.match(first, /^A-[2-9A-HJ-NP-Z]{4}$/);
+    kit.noteStep({ stage: 'resolve', ms: 812.4, dest: 'vortex', text: 'link found, key=abcdefghijklmnop1234567890' });
+    kit.noteStep({ level: 'warn', stage: 'hand-off' });
+    const steps = lines();
+    assert.deepEqual([steps[0].run, steps[0].stage, steps[0].ms, steps[0].dest], [first, 'resolve', 812, 'vortex']);
+    assert.doesNotMatch(steps[0].text, /abcdefghij/, 'a step is redacted like any other line');
+    assert.deepEqual([steps[1].level, steps[1].text], ['warn', 'hand-off'], 'a step with no text is named by its stage');
+    kit.setActivity({ trigger: 'fallback', method: 'native' });
+    assert.equal(kit.attemptId(), first, 'a fallback goes on with the attempt it came from');
+    kit.recordError({ code: 'request_failed' });
+    assert.equal(sent.splice(0).find((message) => message.type === 'ERROR_LOG_APPEND').payload.entry.run, first, 'and so does its error');
+    kit.setActivity({ trigger: 'automatic', method: 'browser' });
+    assert.notEqual(kit.attemptId(), first, 'the next start is another one');
+    // The report carries the step inside the line: the relay and the dashboard know no other fields.
+    const line = kit.autoReportDiagnostics({ at, url: 'https://www.nexusmods.com/skyrimspecialedition' },
+      [{ at: at - 1000, level: 'info', page: 'nexus', text: 'link found', run: first, stage: 'resolve', ms: 812, dest: 'vortex' }], at).logs[0];
+    assert.deepEqual(Object.keys(line).sort(), ['at', 'level', 'page', 'text']);
+    assert.equal(line.text, `[${first} resolve 812ms vortex] link found`);
+    kit.setDebugLogging(false);
+    kit.noteStep({ stage: 'resolve', text: 'not kept' });
+    assert.deepEqual(lines(), [], 'with debug logs off nothing is written');
   }
   console.log('Auto-report tests passed: opt-in, durable retries, aggregation, caps, opt-out and redaction.');
 }

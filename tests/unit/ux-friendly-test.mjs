@@ -275,6 +275,33 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
     assert.deepEqual(history, saved, 'whole-collection history leaves stored records intact');
   }
 
+  {
+    // After a run that got everything the lists are empty. Given which files each type has now, the view
+    // counts that run; a revision with another number of files does not, and a run's start never asks for it.
+    const last = { at: 1_790_000_000_000, type: 'all', method: 'browser', count: 3 };
+    const idsByType = { all: [1, 2, 3], mandatory: [1, 2], optional: [3] };
+    const view = (history, extra = {}) => plain(S.summarizeCollectionHistory(history, 'all', idsByType.all, { includeSubsets: true, idsByType, ...extra }));
+    assert.deepEqual(view({ all: [], lastComplete: last }), { downloaded: 3, sent: 0, missing: [], unsent: [], total: 3, lastComplete: last });
+    assert.deepEqual(view({ lastComplete: { ...last, method: 'vortex' } }),
+      { downloaded: 0, sent: 3, missing: [1, 2, 3], unsent: [], total: 3, lastComplete: { ...last, method: 'vortex' } },
+      'sent is still not downloaded');
+    assert.deepEqual(view({ lastComplete: { ...last, type: 'mandatory', count: 2 } }).missing, [3], 'a run of the mandatory files covers those');
+    assert.equal(view({ lastComplete: { ...last, count: 4 } }).downloaded, 0, 'another revision: nothing is claimed');
+    assert.equal(view({ lastComplete: { ...last, count: 4 } }).lastComplete.count, 4, 'the run itself is still named');
+    assert.equal(view({}).lastComplete, null);
+    assert.equal(view({ lastComplete: { at: 'x', type: 'nope', count: -1 } }).lastComplete, null, 'a broken record is no record');
+    assert.equal(S.summarizeCollectionHistory({ lastComplete: last }, 'all', idsByType.all).downloaded, 0, 'the next run asks for every file, as before');
+  }
+
+  // One reason for file after file pauses a run; another reason, or a file that went through, starts again.
+  {
+    let streak = null;
+    for (const code of ['short_file (got 1 of 2)', 'short_file (got 3 of 4)', 'short_file']) streak = S.nextFailureStreak(streak, code);
+    assert.deepEqual(plain(streak), { code: 'short_file', count: 3 }, 'the detail after the code does not make it another reason');
+    assert.deepEqual(plain(S.nextFailureStreak(streak, 'generate_failed')), { code: 'generate_failed', count: 1 });
+    assert.equal(S.pausedReasonText(''), '');
+  }
+
   // Item 8: no jargon left in English user-facing strings.
   const en = JSON.parse(fs.readFileSync('src/_locales/en/messages.json', 'utf8'));
   for (const [key, entry] of Object.entries(en)) {

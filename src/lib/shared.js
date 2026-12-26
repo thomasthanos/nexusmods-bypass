@@ -545,23 +545,39 @@
     return lines.join('\n').trim();
   }
 
-  // Runs read their own history type. A whole-collection view can include its subset runs.
-  function summarizeCollectionHistory(collection, type, allIds = [], { includeSubsets = false } = {}) {
+  // The last run of a collection that got every file it was for: when, which files ('all', 'mandatory' or
+  // 'optional'), how, and how many. A run like that empties its lists, so that the next one asks for every file
+  // again; without this record the history view then said nothing had ever been downloaded. null when there is none.
+  function lastCompleteRun(collection) {
+    const { at, type, method, count } = collection?.lastComplete || {};
+    if (!(Number(at) > 0) || !Number.isInteger(count) || count < 1
+      || !['all', 'mandatory', 'optional'].includes(type)) return null;
+    return { at: Number(at), type, method: method === 'vortex' ? 'vortex' : 'browser', count };
+  }
+
+  // Runs read their own history type. A whole-collection view can include its subset runs, and, given which
+  // files each type has now (idsByType), the last complete run as well: its files count as downloaded, or as sent,
+  // while the collection still has as many of them. A new revision usually does not, and nothing is claimed then.
+  function summarizeCollectionHistory(collection, type, allIds = [], { includeSubsets = false, idsByType = null } = {}) {
     // History can outlive a revision. Count only files on this screen, while retaining the older
     // entries in storage so returning to that revision still has its progress.
     const current = new Set(allIds);
     const types = includeSubsets && type === 'all' ? ['all', 'mandatory', 'optional'] : [type];
-    const collect = (keys) => new Set(keys.flatMap((key) => {
+    const lastComplete = lastCompleteRun(collection);
+    const ofLastRun = (lastComplete && idsByType?.[lastComplete.type]) || [];
+    const covered = ofLastRun.length === lastComplete?.count ? ofLastRun : [];
+    const collect = (keys, more) => new Set([...keys.flatMap((key) => {
       const ids = collection?.[key];
-      return Array.isArray(ids) ? ids.filter((id) => current.has(id)) : [];
-    }));
-    const downloaded = collect(types);
-    const sent = collect(types.map(vortexSentType));
+      return Array.isArray(ids) ? ids : [];
+    }), ...more].filter((id) => current.has(id)));
+    const downloaded = collect(types, lastComplete?.method === 'vortex' ? [] : covered);
+    const sent = collect(types.map(vortexSentType), lastComplete?.method === 'vortex' ? covered : []);
     for (const id of downloaded) sent.delete(id);
     const missing = allIds.filter((id) => !downloaded.has(id));
     // Missing files that were never handed to Vortex either: the opt-in "skip sent" resend.
     const unsent = missing.filter((id) => !sent.has(id));
-    return { downloaded: downloaded.size, sent: sent.size, missing, unsent, total: allIds.length };
+    return { downloaded: downloaded.size, sent: sent.size, missing, unsent, total: allIds.length,
+      ...(idsByType ? { lastComplete } : {}) };
   }
 
   // Vortex hand-offs are recorded apart from real downloads: the browser cannot see whether Vortex
@@ -913,8 +929,34 @@
   const NETWORK_WAIT_MAX_SECONDS = 5 * 60;
   const NETWORK_WAIT_MAX_STRIKES = 6;
 
+  // The code a failure is known by: "short_file (got 10 of 20)" is short_file.
+  const failureRoot = (code) => String(code || '').split(/[\s(]/, 1)[0];
+
   function isConnectionFailure(code) {
-    return CONNECTION_FAILURE_CODES.has(String(code || '').split(/[\s(]/, 1)[0]);
+    return CONNECTION_FAILURE_CODES.has(failureRoot(code));
+  }
+
+  // One reason failing file after file is about the account, the site or the browser, not about the files:
+  // a collection of 1,000 files that Nexus answered 403 made 3,000 to 6,000 requests, every one for nothing.
+  // A run that meets this many in a row pauses itself and says why; Resume gives it as many again.
+  const FAILURE_STREAK_LIMIT = 8;
+
+  // The streak with one more failed file in it. A file that went through, or that Nexus answered for (a
+  // removed one is skipped), ends the streak: the caller drops it.
+  function nextFailureStreak(streak, code) {
+    const root = failureRoot(code) || 'request_failed';
+    return { code: root, count: streak?.code === root ? (Number(streak.count) || 0) + 1 : 1 };
+  }
+
+  // Why a run paused itself, for the deck and the popup; '' for a pause the person chose.
+  function pausedReasonText(code) {
+    if (!code) return '';
+    if (code === 'rate_limited') {
+      return t('pausedRateLimited', null,
+        'Paused: Nexus Mods keeps asking to slow down. Wait about an hour, then press play to continue.');
+    }
+    return t('pausedRepeatedFailures', [String(FAILURE_STREAK_LIMIT)],
+      `Paused: ${FAILURE_STREAK_LIMIT} files in a row failed for the same reason. Check that Nexus Mods opens and that you are signed in, then press play to continue.`);
   }
 
   // Gateway answers and Cloudflare's origin errors: Nexus, or the way to it, is down, not the one file
@@ -934,7 +976,7 @@
   const MAX_TRACKED_SKIPS = 200;
 
   function queueSkipReason(code) {
-    const root = String(code || '').split(/[\s(]/, 1)[0];
+    const root = failureRoot(code);
     return QUEUE_UNAVAILABLE_CODES.has(root) ? root : '';
   }
 
@@ -1240,7 +1282,7 @@
         at: new Date(line.at).toISOString(),
         level: ['debug', 'info', 'warn', 'error'].includes(line.level) ? line.level : 'info',
         page,
-        text: sanitizeDiagnosticText(line.text, 400)
+        text: sanitizeDiagnosticText(debugLineText(line), 400)
       }));
     return { consent: 'extended-v1', ...(file ? { file } : {}), logs };
   }
@@ -1430,12 +1472,36 @@
     }
   }
 
+  // What a debug line can carry beside its text: the download attempt it belongs to, the stage that attempt
+  // reached, how long the stage took, and where the file goes. Anything else a caller adds is dropped.
+  const DEBUG_DESTINATIONS = new Set(['vortex', 'browser', 'jdownloader', 'native']);
+  const MAX_STEP_MS = 24 * 60 * 60 * 1000;
+  const ATTEMPT_ID = /^A-[2-9A-HJ-NP-Z]{4}$/;
+
+  function debugStepFields(raw) {
+    const fields = {};
+    if (ATTEMPT_ID.test(String(raw?.run || ''))) fields.run = raw.run;
+    if (/^[a-z][a-z-]{1,19}$/.test(String(raw?.stage || ''))) fields.stage = raw.stage;
+    if (Number.isFinite(raw?.ms) && raw.ms >= 0 && raw.ms <= MAX_STEP_MS) fields.ms = Math.round(raw.ms);
+    if (DEBUG_DESTINATIONS.has(raw?.dest)) fields.dest = raw.dest;
+    return fields;
+  }
+
+  // A debug line as text, the way a report, a copy and an export carry it: a report's lines have no fields of
+  // their own for the attempt and its stage.
+  function debugLineText(line) {
+    const { run, stage, ms, dest } = debugStepFields(line);
+    const step = [run, stage, ms === undefined ? '' : `${ms}ms`, dest].filter(Boolean).join(' ');
+    return `${step ? `[${step}] ` : ''}${String(line?.text ?? '')}`;
+  }
+
   // Lines worth not losing to a tab that closes or navigates inside the 2 s batching window.
   const DEBUG_FLUSH_NOW_PATTERN = /^Vortex hand-off/;
 
-  function queueDebugEntry(level, text) {
+  function queueDebugEntry(level, text, step = null) {
     if (!debugPersist || !text) return;
-    debugPending.push({ at: Date.now(), level: String(level || 'info'), page: debugPageType(), text });
+    debugPending.push({ at: Date.now(), level: String(level || 'info'), page: debugPageType(), text,
+      ...debugStepFields({ run: attemptId(), ...step }) });
     if (debugPending.length > 100) debugPending.splice(0, debugPending.length - 100);
     if (level === 'error' || DEBUG_FLUSH_NOW_PATTERN.test(text)) return flushDebugLog();
     if (debugFlushTimer) return;
@@ -1537,6 +1603,22 @@
 
   let activity = {};
 
+  // Each start of a download, one file or a whole collection, is an attempt with a short id of its own, so the
+  // lines and errors it leaves in the log can be read together. No 0, 1, I or O: people read them out.
+  const ATTEMPT_LETTERS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const NEW_ATTEMPT_TRIGGERS = new Set(['manual', 'automatic', 'collection']);
+  const ATTEMPT_IDLE_MS = 10 * 60 * 1000;
+
+  function newAttemptId(random = Math.random) {
+    return `A-${Array.from({ length: 4 }, () => ATTEMPT_LETTERS[Math.floor(random() * ATTEMPT_LETTERS.length)]).join('')}`;
+  }
+
+  // The attempt under way, '' for none. One that has been quiet for ten minutes is over: what the page does
+  // after that is not part of it.
+  function attemptId() {
+    return activity.run && Date.now() - activity.at < ATTEMPT_IDLE_MS ? activity.run : '';
+  }
+
   const MAX_TRAIL_ENTRIES = 8;
   const MAX_TRAIL_CHARS = 90;
   const activityTrail = [];
@@ -1560,6 +1642,14 @@
     if (text) queueDebugEntry('debug', text);
   }
 
+  // One step of the attempt under way: { stage, ms, dest, text, level }. Kept in the debug log while debug logs
+  // are on, and never in the short trail a report carries.
+  function noteStep({ level = 'info', stage = '', text = '', ...step } = {}) {
+    if (activity.run) activity.at = Date.now();
+    if (!debugPersist) return;
+    queueDebugEntry(level, sanitizeDiagnosticText(trailText(text), 400) || stage, { ...step, stage });
+  }
+
   // The console setting never reaches the person reading a report; this does.
   function noteActivity(level, args) {
     const text = sanitizeDiagnosticText(trailText(args), MAX_TRAIL_CHARS);
@@ -1579,9 +1669,11 @@
     return lines;
   }
 
+  // A start by hand, by Auto-start or of a collection is a new attempt; a fallback goes on with the one it came from.
   function setActivity(patch) {
     if (!patch || typeof patch !== 'object') return;
-    activity = { ...activity, ...patch, at: Date.now() };
+    const run = patch.run || (NEW_ATTEMPT_TRIGGERS.has(patch.trigger) ? newAttemptId() : activity.run);
+    activity = { ...activity, ...patch, run, at: Date.now() };
   }
 
   function describeActivity(source = activity) {
@@ -1614,6 +1706,7 @@
       technicalMessage: sanitizeDiagnosticText(error?.technicalMessage, 600),
       stack: sanitizeDiagnosticText(error?.stack, 1500),
       url: sanitizeUrlForReport(error?.url),
+      ...(ATTEMPT_ID.test(String(error?.run || '')) ? { run: error.run } : {}),
       ...(reportFileIdentity(error?.fileIdentity) ? { fileIdentity: reportFileIdentity(error.fileIdentity) } : {})
     };
   }
@@ -1657,6 +1750,7 @@
     const entry = buildErrorEntry({
       ...error,
       action: describeActivity(),
+      run: attemptId(),
       url: typeof location !== 'undefined' && location?.href ? location.href : ''
     });
     if (!admitRecordedError(entry)) return;
@@ -1884,6 +1978,11 @@
     createNxmPromptGate,
     MAX_TRACKED_SKIPS,
     queueSkipReason,
+    failureRoot,
+    FAILURE_STREAK_LIMIT,
+    nextFailureStreak,
+    pausedReasonText,
+    lastCompleteRun,
     queueItemGapMs,
     queueSizeKb,
     orderQueueBySize,
@@ -1921,9 +2020,14 @@
     createErrorThrottle,
     stackFrameOf,
     recordError,
+    newAttemptId,
+    attemptId,
     setActivity,
+    noteStep,
     noteActivity,
     noteDebug,
+    debugStepFields,
+    debugLineText,
     queueDebugEntry,
     flushDebugLog,
     PROTOCOL_BLUR_OPENED_MS,

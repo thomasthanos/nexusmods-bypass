@@ -89,6 +89,25 @@ async function debugLogAndAutoReports() {
   log = await context.storageGetLocal(N.DEBUG_LOG_KEY, []);
   assert.equal(log.length, N.MAX_DEBUG_ENTRIES, 'the ring buffer is capped');
   await context.__STORAGE_HANDLERS.DEBUG_LOG_CLEAR();
+
+  // A long collection run pushed out the problems that were worth reading. They outlive ordinary lines.
+  await context.__STORAGE_HANDLERS.DEBUG_LOG_APPEND({ entries: [
+    { at: 1, level: 'error', text: 'the first problem', run: 'A-7K2F', stage: 'resolve', ms: 1204.6, dest: 'browser', cookie: 'secret' },
+    { at: 2, level: 'info', text: 'bad fields', run: 'A-0OI1', stage: 'NOT A STAGE', ms: -5, dest: 'elsewhere' }
+  ] });
+  for (let i = 0; i < 6; i += 1) await context.__STORAGE_HANDLERS.DEBUG_LOG_APPEND({ entries: Array.from({ length: 100 }, (_, j) => ({ at: 10 + i, text: `file ${j} done` })) });
+  log = await context.storageGetLocal(N.DEBUG_LOG_KEY, []);
+  assert.equal(log.length, N.MAX_DEBUG_ENTRIES);
+  assert.deepEqual({ ...log[0] }, { at: 1, level: 'error', page: '', text: 'the first problem', run: 'A-7K2F', stage: 'resolve', ms: 1205, dest: 'browser' },
+    'kept, with the attempt it belongs to and nothing a caller made up');
+  assert.equal(log.some((line) => line.text === 'bad fields'), false, 'an ordinary line goes in its turn');
+  assert.equal(N.debugLineText(log[0]), '[A-7K2F resolve 1205ms browser] the first problem', 'and the same line reads whole in a report');
+  for (let i = 0; i < 3; i += 1) await context.__STORAGE_HANDLERS.DEBUG_LOG_APPEND({ entries: Array.from({ length: 100 }, (_, j) => ({ level: 'warn', text: `problem ${i}-${j}` })) });
+  log = await context.storageGetLocal(N.DEBUG_LOG_KEY, []);
+  assert.equal(log.length, N.MAX_DEBUG_ENTRIES);
+  assert.equal(log.some((line) => line.text === 'the first problem'), false, 'only the last hundred problems are kept that way');
+  assert.equal(log.at(-1).text, 'problem 2-99');
+  await context.__STORAGE_HANDLERS.DEBUG_LOG_CLEAR();
   assert.deepEqual(await context.storageGetLocal(N.DEBUG_LOG_KEY, null), []);
 
   assert.equal(N.DEFAULTS.AutoErrorReports, false, 'auto reports are off by default');

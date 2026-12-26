@@ -1334,12 +1334,12 @@
       startingButton = null;
     };
 
-    const startCollectionDownload = async (mods, type, button) => {
+    const startCollectionDownload = async (mods, type, button, options = {}) => {
       menuController?.close();
       if (!await confirmLargeRun(mods)) return;
       setStarting(button);
       runUiTask(
-        () => ndc.downloadMods(mods, type).finally(endStarting),
+        () => ndc.downloadMods(mods, type, options).finally(endStarting),
         { context: 'Starting collection download', title: NXTK.t('dlgCollectionIssue', null, 'Collection download issue') }
       );
     };
@@ -1372,7 +1372,7 @@
         if (!mods.length) return;
         // Only the missing files are queued, so the "downloaded mods found" question is not asked again.
         ndc.skipHistoryPromptOnce = true;
-        startCollectionDownload(mods, 'all');
+        startCollectionDownload(mods, 'all', null, { partial: true });
       }
     })));
 

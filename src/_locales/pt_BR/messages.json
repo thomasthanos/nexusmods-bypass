@@ -999,6 +999,12 @@
   "logPausedRateLimitDone": {
     "message": "Pausado. O limite foi liberado — pressione play para continuar."
   },
+  "pausedRepeatedFailures": {
+    "message": "Pausado: $1 arquivos seguidos falharam pelo mesmo motivo. Verifique se o Nexus Mods abre e se você está conectado e pressione play para continuar."
+  },
+  "pausedRateLimited": {
+    "message": "Pausado: o Nexus Mods continua pedindo para ir mais devagar. Espere cerca de uma hora e pressione play para continuar."
+  },
   "logClaimBackground": {
     "message": "Ainda há um download em segundo plano para esta coleção. Abra a aba dele e pare-o, ou feche essa aba."
   },

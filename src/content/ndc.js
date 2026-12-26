@@ -161,6 +161,8 @@ window.NexusExt = window.NexusExt || {};
       this.rateLimitStrikes = 0;
       this.rateLimitedUntil = 0;
       this.vortexRunProgress = null;
+      // Why the run paused itself ('' when it did not), so the reason is written once (notePausedFor).
+      this.pausedFor = '';
 
       this.runStatus = STATUS_DOWNLOADING;
 
@@ -235,6 +237,14 @@ window.NexusExt = window.NexusExt || {};
         } catch (_) { }
       }
       this.downloadController = null;
+    }
+
+    // A run that paused itself says why, once, however many events and polls carry the reason.
+    notePausedFor(code = '') {
+      const reason = String(code || '');
+      if (reason === this.pausedFor) return;
+      this.pausedFor = reason;
+      if (reason) this.ui?.logText(NXTK.pausedReasonText(reason), 'error');
     }
 
     // Renew the worker claim to prevent duplicate collection runs across tabs.
@@ -964,7 +974,7 @@ window.NexusExt = window.NexusExt || {};
       if (typeof NexusExt.UI?.showRunSummary !== 'function') return;
       const retryable = summary.failed.map((entry) => entry.mod).filter(Boolean);
       NexusExt.UI.showRunSummary(summary, {
-        onRetryFailed: retryable.length ? () => this.downloadMods(retryable, type, { collection: runLog.collection }) : null
+        onRetryFailed: retryable.length ? () => this.downloadMods(retryable, type, { collection: runLog.collection, partial: true }) : null
       });
     }
 
@@ -1006,7 +1016,7 @@ window.NexusExt = window.NexusExt || {};
       });
     }
 
-    async downloadBrowserQueue(mods, type, history, { restart = false, collection = null } = {}) {
+    async downloadBrowserQueue(mods, type, history, { restart = false, collection = null, partial = false } = {}) {
       this.ui.startDownload(mods.length);
       const runCollection = collection || { name: this.collectionName, revision: this.loadedRevision?.number };
       const alreadyDownloaded = type === null
@@ -1072,6 +1082,8 @@ window.NexusExt = window.NexusExt || {};
           label: this.displayName || this.collectionId,
           type,
           restart,
+          runTotal: mods.length,
+          partial,
           folder,
           collectionFolder,
           collectionName: { name: runCollection.name, revision: runCollection.revision, game: mods[0]?.file?.mod?.game?.name || '' },
@@ -1236,6 +1248,7 @@ window.NexusExt = window.NexusExt || {};
           this.ui.setProgress?.(queueProgressBase + queueIndex, visibleTotal);
           if (snapshot.status === 'paused' || snapshot.status === 'running') {
             this.ui.setDownloadStatus?.(snapshot.status);
+            this.notePausedFor(snapshot.pausedFor);
             const pacingUntil = Number(snapshot.pacingUntil) || 0;
             if (snapshot.status === 'running' && pacingUntil > Date.now() && snapshot.waitingUntil <= pacingUntil) {
               startWaitCountdown(pacingUntil, 'pacing');
@@ -1271,6 +1284,10 @@ window.NexusExt = window.NexusExt || {};
             this.ui.setDownloadStatus?.(message.status);
           }
           if (message.status === 'paused') eta?.spoil();
+          if (message.type === 'NXT_NDC_STATE') {
+            this.notePausedFor(message.pausedFor);
+            return;
+          }
           if (message.type === 'NXT_NDC_PROGRESS') {
             stopWaitCountdown();
             const name = message.itemName || 'Nexus file';
@@ -1321,7 +1338,6 @@ window.NexusExt = window.NexusExt || {};
             }
             return;
           }
-          if (message.type === 'NXT_NDC_STATE') return;
           if (message.type === 'NXT_NDC_WAITING') {
             eta?.spoil();
             startWaitCountdown(Number(message.until) || 0, String(message.reason || 'rate_limited'));
@@ -1396,6 +1412,7 @@ window.NexusExt = window.NexusExt || {};
           );
           this.ui.setProgress?.(queueProgressBase + queueIndex, visibleTotal);
           this.ui.setDownloadStatus?.(reply.value.status);
+          this.notePausedFor(reply.value.pausedFor);
         }).catch((cause) => finish('error', String(cause?.message || cause)));
       });
     }
@@ -1450,6 +1467,8 @@ window.NexusExt = window.NexusExt || {};
       this.running = true;
       try {
         this.ui.logText(T('logReconnectedBackground', 'Reconnected to a collection download still running in the background.'), 'info');
+        this.pausedFor = '';
+        this.notePausedFor(snapshot.pausedFor);
         // The card starts from what the job did before this page attached (a reload mid-run), not
         // from nothing. Those failures cannot be retried from here: this page never had their mods.
         const label = (entry) => ({ name: String(entry?.name || ''), pageUrl: String(entry?.pageUrl || '') });
@@ -1516,7 +1535,10 @@ window.NexusExt = window.NexusExt || {};
       }
     }
 
-    async runCollection(mods, type, { collection = null } = {}) {
+    // partial: only some of the type's files (Retry failed, Resend missing), so finishing them all does not
+    // make it a complete run of the collection, and the list of the files already here stays.
+    async runCollection(mods, type, { collection = null, partial = false } = {}) {
+      this.pausedFor = '';
       const run = this.activeRun;
       const stopped = () => this.isStopped() || (run && !this.isCurrentRun(run));
       if (this.disposed || this.downloadSignal?.aborted || (run && !this.isCurrentRun(run))) return;
@@ -1613,7 +1635,7 @@ window.NexusExt = window.NexusExt || {};
       }
 
       if (this.downloadMethod === DOWNLOAD_METHOD_BROWSER) {
-        await this.downloadBrowserQueue(mods, type, history, { restart, collection });
+        await this.downloadBrowserQueue(mods, type, history, { restart, collection, partial });
         return;
       }
 
@@ -1852,15 +1874,15 @@ window.NexusExt = window.NexusExt || {};
 
       if (outcome === 'finished' && this.isStopped()) outcome = 'stopped';
 
-      if (history && outcome === 'finished' && !failedDownload.length && !skipped.length
+      if (history && !partial && outcome === 'finished' && !failedDownload.length && !skipped.length
         && this.ui.progress === this.ui.modsCount) {
-        for (const listType of [type, NXTK.vortexSentType(type)]) {
-          await NexusExt.Storage.clearHistoryType({
-            gameId: this.gameId,
-            collectionId: this.collectionId,
-            type: listType
-          });
-        }
+        await NexusExt.Storage.completeHistoryType({
+          gameId: this.gameId,
+          collectionId: this.collectionId,
+          type,
+          method: 'vortex',
+          count: mods.length
+        });
       }
 
       this.logSkippedSummary(skipped);
