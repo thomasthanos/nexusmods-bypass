@@ -30,6 +30,8 @@ window.NexusExt = window.NexusExt || {};
   let fallbackWatchdogDeadline = 0;
   let downloadAttemptSequence = 0;
   let downloadNavigationSequence = 0;
+  let modPageSequence = 0;
+  let shownModPage = '';
   let nativeFallbackKey = '';
   let nativeFallbackIsNMM = null;
   let nativeFallbackAutoStartPending = false;
@@ -804,10 +806,15 @@ window.NexusExt = window.NexusExt || {};
     return downloadAttemptSequence;
   }
 
-  function invalidateDownloadAttempts() {
+  // Ends the lookups that belonged to what was left: an automatic start's with any change of address, a click's
+  // only with its mod. The file someone clicked was dropped without a word when they looked at another tab of
+  // the mod meanwhile.
+  function invalidateDownloadAttempts({ sameMod = false } = {}) {
     cancelScheduledTabClose();
-    downloadAttemptSequence += 1;
     downloadNavigationSequence += 1;
+    if (sameMod) return;
+    downloadAttemptSequence += 1;
+    modPageSequence += 1;
   }
 
   globalThis.addEventListener?.('pagehide', invalidateDownloadAttempts);
@@ -1910,8 +1917,12 @@ window.NexusExt = window.NexusExt || {};
     // while every pending lookup from a page that was left must stop before handing its link off.
     const navigationId = downloadNavigationSequence;
     const navigationKey = location.origin + location.pathname + location.search;
-    const isCurrentPage = () => navigationId === downloadNavigationSequence
-      && navigationKey === location.origin + location.pathname + location.search;
+    const modPageId = modPageSequence;
+    const modPage = getModPagePath();
+    const isCurrentPage = button
+      ? () => modPageId === modPageSequence && modPage === getModPagePath()
+      : () => navigationId === downloadNavigationSequence
+        && navigationKey === location.origin + location.pathname + location.search;
     try {
       const page = new URL(href || location.href, location.href);
       lastRunContext = { filePageUrl: NXTK.isSafeNexusPageUrl(page.href) ? page.href : '', method: isNMM ? 'vortex' : 'browser' };
@@ -2108,9 +2119,10 @@ window.NexusExt = window.NexusExt || {};
       const closeNow = async () => {
         closeTabTimer = null;
         closeTabToast = null;
-        if (attemptId !== downloadAttemptSequence) return;
+        const stillHere = () => attemptId === downloadAttemptSequence && isCurrentPage();
+        if (!stillHere()) return;
         const opened = await handoffVerdict;
-        if (!opened || attemptId !== downloadAttemptSequence) return;
+        if (!opened || !stillHere()) return;
         NXTK.flushDebugLog?.();
         safeSendMessage({ type: 'CLOSE_TAB' });
       };
@@ -3980,6 +3992,7 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
     cfg = await NexusExt.Storage.getSettings();
     NXTK.setForceEnglish(cfg.ForceEnglish);
     NXTK.setDebugLogging?.(cfg.DebugLogs);
+    shownModPage = getModPagePath();
     syncUpsellStylesheet();
     syncNativeFallbackState();
     if (!listenersAttached) {
@@ -4006,7 +4019,9 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
   }
 
   async function onNavigate() {
-    invalidateDownloadAttempts();
+    const modPage = getModPagePath();
+    invalidateDownloadAttempts({ sameMod: !!modPage && modPage === shownModPage });
+    shownModPage = modPage;
     clearNativeDownloadPassthrough();
     cfg = await NexusExt.Storage.getSettings();
     syncUpsellStylesheet();

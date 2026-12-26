@@ -104,5 +104,35 @@ const uid = (game, file) => game * 2 ** 32 + file;
   page.close();
 }
 
+// --- A clicked download goes on while the person looks at another tab of the mod --------------------------------
+// The lookup was dropped without a word when the address changed, as an automatic start's should be.
+{
+  const slow = (url) => new Promise((resolve) => setTimeout(() => resolve(generatorAnswer(url)), 80));
+  const started = async (settings, begin, ...next) => {
+    const page = openPage({ url: `${MOD_PAGE}?tab=files`, settings, answer: slow });
+    await page.w.NexusExt.NNW.init();
+    await begin(page);
+    await until(() => page.requests.length === 1, 'the link is asked for');
+    for (const address of next) await page.go(address);
+    await wait(250);
+    const count = page.sent('DOWNLOAD_START').length;
+    assert.equal(page.requests.length, 1, 'nothing is asked for twice');
+    page.close();
+    return count;
+  };
+  const description = `${MOD_PAGE}?tab=description`;
+  const otherMod = 'https://www.nexusmods.com/skyrimspecialedition/mods/2347';
+  const click = (page) => page.click(page.add(`<a href="${MOD_PAGE}?tab=files&amp;file_id=101">Manual download</a>`));
+  assert.equal(await started({}, click, description), 1, 'the file clicked is downloaded, once');
+  assert.equal(await started({}, click, otherMod), 0, 'not when the mod itself was left');
+  assert.equal(await started({}, click, otherMod, `${MOD_PAGE}?tab=files`), 0, 'nor when the person came back to it');
+
+  const filePage = `${MOD_PAGE}?tab=files&file_id=101`;
+  const automatic = [{ AutoStartDownload: true, NDC_downloadMethod: 1 }, (page) => page.go(filePage)];
+  assert.equal(await started(...automatic), 1, 'an automatic start downloads its file');
+  assert.equal(await started(...automatic, description), 0, 'and is only for the page it began on');
+  assert.equal(await started(...automatic, description, filePage), 0, 'also when that page is opened again meanwhile');
+}
+
 console.log('Nexus page behavior OK');
 process.exit(0);
