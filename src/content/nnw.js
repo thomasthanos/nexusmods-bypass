@@ -858,6 +858,7 @@ window.NexusExt = window.NexusExt || {};
       upsellBlocker();
       archivedFileHandler();
       expandRequirementsSection();
+      dressPageSignInBox();
       if (apiFileListWanted()) loadApiFileList();
     }).catch((cause) => Logger.warn('Could not apply page enhancements:', cause));
   }
@@ -2537,6 +2538,7 @@ window.NexusExt = window.NexusExt || {};
   const resumableCards = new WeakMap();
 
   function syncResumableCards() {
+    dressPageSignInBox();
     for (const root of getSearchRoots(document)) {
       for (const host of root.querySelectorAll('mod-file-download')) {
         if (resumableCards.has(host) || !host.shadowRoot) continue;
@@ -2559,6 +2561,10 @@ window.NexusExt = window.NexusExt || {};
     entry.scheduled = false;
     ensureRdStyle(host.shadowRoot);
     renderFileRow(host, entry);
+    const panel = nexusPanelOf(host)?.panel;
+    // Nexus's panel is one box in a wrapper.
+    dressNexusBoxes(host.shadowRoot, 'nxtk-nexus-panel', [panel?.children.length === 1 ? panel.firstElementChild : panel]);
+    dressNexusBoxes(host.shadowRoot, 'nxtk-nexus-gate', signInBoxesIn(host.shadowRoot));
     if (!offersResumableChoice(host)) return;
     skipNexusCountdown(host);
     renderLargeFileChooser(host);
@@ -2572,7 +2578,31 @@ window.NexusExt = window.NexusExt || {};
     const style = document.createElement('style');
     style.dataset.nxtkRd = '1';
     style.textContent = RD_CARD_CSS;
-    root.append(style);
+    (root.head || root).append(style);
+  }
+
+  // Two boxes of Nexus's own get the extension's look: the panel of a download under way, and the sign-in box a
+  // signed-out visitor gets. Each is told by what is in it and marked with a class of ours, and the mark goes
+  // when the box says something else. Rules on Nexus's utility classes also caught its other boxes: requirements,
+  // permissions, notices.
+  function dressNexusBoxes(root, mark, boxes) {
+    for (const box of root.querySelectorAll(`.${mark}`)) if (!boxes.includes(box)) box.classList.remove(mark);
+    for (const box of boxes) {
+      if (box?.tagName !== 'DIV' || box.classList.contains(mark)) continue;
+      ensureRdStyle(root.getRootNode());
+      box.classList.add(mark);
+    }
+  }
+
+  // An icon with a sentence, and under it a link to register.
+  function signInBoxesIn(root) {
+    return Array.from(root.querySelectorAll('a[href^="https://users.nexusmods.com/register"]'), (link) => link.parentElement?.parentElement)
+      .filter((box) => Array.from(box?.children || []).some((row) => Array.from(row.children).some((part) => part.matches('svg + p'))));
+  }
+
+  function dressPageSignInBox() {
+    const section = document.getElementById('section');
+    if (section) dressNexusBoxes(section, 'nxtk-nexus-gate', signInBoxesIn(section));
   }
 
   function rdEl(tag, className, text = '') {
@@ -3084,19 +3114,17 @@ window.NexusExt = window.NexusExt || {};
   }
 
   // Inside the card's shadow root, where the page's extension stylesheet does not reach. The --nxtk-*
-  // colours are set on the page's :root and carry into the shadow root.
+  // colours are set on the page's :root and carry into the shadow root. Of Nexus's own boxes it styles only
+  // those marked nxtk-nexus-* (dressNexusBoxes).
   const RD_CARD_CSS = `
-
-/* Keep Nexus account-gate controls native; match their structure rather than mutable utility classes.
-   Also included in RD_CARD_CSS for the download component's shadow root. */
-div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/register"]){box-sizing:border-box;width:100%;display:flex;flex-direction:column;align-items:stretch;gap:18px;padding:20px 22px;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.45));border-radius:var(--nxtk-radius-md,16px);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),var(--nxtk-glass-tint-deep,rgba(10,12,22,.92));box-shadow:0 18px 44px rgba(0,0,0,.35);color:var(--nxtk-text,#eceaf2);font:400 14px/1.45 "Inter",system-ui,sans-serif}
-div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/register"]) > div{display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
-div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/register"]) > div > svg{flex-shrink:0;color:var(--nxtk-accent-hover,#ecaa5a)}
-div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/register"]) p{flex:1;min-width:0;margin:0;color:var(--nxtk-text-bright,#f8f8fc);font:700 15px/1.5 "Inter",system-ui,sans-serif;overflow-wrap:anywhere}
-div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/register"]) :is(button,a){box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:1 1 120px;min-height:42px;max-width:100%;padding:10px 18px;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.45));border-radius:var(--nxtk-radius-sm,12px);background:var(--nxtk-glass-tint-soft,rgba(28,30,44,.7));color:var(--nxtk-text-bright,#f8f8fc);font:600 14px/1.4 "Inter",system-ui,sans-serif;text-decoration:none;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
-div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/register"]) button{background:linear-gradient(135deg,var(--nxtk-accent,#d98f40),var(--nxtk-accent-dim,#b87a30));color:#fff}
-div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/register"]) :is(button,a):hover{border-color:var(--nxtk-accent-hover,#ecaa5a);box-shadow:var(--nxtk-accent-glow,0 0 20px rgba(217,143,64,.24))}
-div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/register"]) :is(button,a):focus-visible{outline:2px solid var(--nxtk-accent-hover,#ecaa5a);outline-offset:3px}
+div.nxtk-nexus-gate{box-sizing:border-box;width:100%;display:flex;flex-direction:column;align-items:stretch;gap:18px;padding:20px 22px;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.45));border-radius:var(--nxtk-radius-md,16px);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),var(--nxtk-glass-tint-deep,rgba(10,12,22,.92));box-shadow:0 18px 44px rgba(0,0,0,.35);color:var(--nxtk-text,#eceaf2);font:400 14px/1.45 "Inter",system-ui,sans-serif}
+.nxtk-nexus-gate > div{display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
+.nxtk-nexus-gate > div > svg{flex-shrink:0;color:var(--nxtk-accent-hover,#ecaa5a)}
+.nxtk-nexus-gate p{flex:1;min-width:0;margin:0;color:var(--nxtk-text-bright,#f8f8fc);font:700 15px/1.5 "Inter",system-ui,sans-serif;overflow-wrap:anywhere}
+.nxtk-nexus-gate :is(button,a){box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:1 1 120px;min-height:42px;max-width:100%;padding:10px 18px;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.45));border-radius:var(--nxtk-radius-sm,12px);background:var(--nxtk-glass-tint-soft,rgba(28,30,44,.7));color:var(--nxtk-text-bright,#f8f8fc);font:600 14px/1.4 "Inter",system-ui,sans-serif;text-decoration:none;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+.nxtk-nexus-gate button{background:linear-gradient(135deg,var(--nxtk-accent,#d98f40),var(--nxtk-accent-dim,#b87a30));color:#1d1409}
+.nxtk-nexus-gate :is(button,a):hover{border-color:var(--nxtk-accent-hover,#ecaa5a);box-shadow:var(--nxtk-accent-glow,0 0 20px rgba(217,143,64,.24))}
+.nxtk-nexus-gate :is(button,a):focus-visible{outline:2px solid var(--nxtk-accent-hover,#ecaa5a);outline-offset:3px}
 .${RD_CARD_CLASS}{display:flex;flex-direction:column;gap:12px;padding:20px 22px;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.45));border-radius:var(--nxtk-radius-md,16px);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),var(--nxtk-glass-tint-deep,rgba(10,12,22,.92));box-shadow:0 18px 44px rgba(0,0,0,.35),var(--nxtk-accent-glow,0 0 24px rgba(217,143,64,.35));color:var(--nxtk-text,#eceaf2);font:400 14px/1.45 "Inter",system-ui,sans-serif;text-align:left}
 .nxtk-rd-head,.nxtk-rd-status{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .nxtk-rd-title{color:var(--nxtk-text-bright,#f8f8fc);font-size:15px;font-weight:700}
@@ -3111,7 +3139,7 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
 .nxtk-rd-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .nxtk-rd-btn{min-height:36px;padding:9px 16px;border:1px solid var(--nxtk-border,rgba(255,255,255,.1));border-radius:var(--nxtk-radius-sm,12px);background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.02)),var(--nxtk-glass-tint-soft,rgba(28,30,44,.7));color:var(--nxtk-text-bright,#f8f8fc);font:600 13px/1 "Inter",system-ui,sans-serif;cursor:pointer;transition:transform .18s,border-color .18s}
 .nxtk-rd-btn:hover{transform:translateY(-1px);border-color:var(--nxtk-border-strong,rgba(255,255,255,.18))}
-.nxtk-rd-btn.is-primary{border-color:var(--nxtk-accent-border,rgba(217,143,64,.45));background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.02)),linear-gradient(135deg,var(--nxtk-accent,#d98f40),var(--nxtk-accent-dim,#b87a30));color:#fff}
+.nxtk-rd-btn.is-primary{border-color:var(--nxtk-accent-border,rgba(217,143,64,.45));background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.02)),linear-gradient(135deg,var(--nxtk-accent,#d98f40),var(--nxtk-accent-dim,#b87a30));color:#1d1409}
 .nxtk-rd-link{margin-left:auto;padding:0;border:0;background:none;color:var(--nxtk-text-muted,rgba(236,234,242,.62));font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
 .nxtk-rd-link:hover{color:var(--nxtk-accent-hover,#ecaa5a)}
 .nxtk-rd-btn:focus-visible,.nxtk-rd-link:focus-visible,.nxtk-rd-file-download:focus-visible{outline:2px solid var(--nxtk-accent-hover,#ecaa5a);outline-offset:2px}
@@ -3123,7 +3151,7 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
 .nxtk-rd-file-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .nxtk-rd-file-name{flex:1;min-width:0;overflow:hidden;color:var(--nxtk-text-bright,#f8f8fc);font-weight:600;text-overflow:ellipsis;white-space:nowrap}
 .nxtk-rd-file-size{flex-shrink:0;padding:3px 10px;border:1px solid var(--nxtk-border,rgba(255,255,255,.1));border-radius:999px;background:rgba(255,255,255,.05);color:var(--nxtk-text-muted,rgba(236,234,242,.62));font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.nxtk-rd-file-download{flex-shrink:0;margin-left:auto;padding:6px 16px;white-space:nowrap;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.45));border-radius:999px;background:linear-gradient(135deg,var(--nxtk-accent,#d98f40),var(--nxtk-accent-dim,#b87a30));color:#fff;font:600 13px/1 "Inter",system-ui,sans-serif;cursor:pointer;transition:transform .18s,box-shadow .18s}
+.nxtk-rd-file-download{flex-shrink:0;margin-left:auto;padding:6px 16px;white-space:nowrap;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.45));border-radius:999px;background:linear-gradient(135deg,var(--nxtk-accent,#d98f40),var(--nxtk-accent-dim,#b87a30));color:#1d1409;font:600 13px/1 "Inter",system-ui,sans-serif;cursor:pointer;transition:transform .18s,box-shadow .18s}
 .nxtk-rd-file-download:hover{transform:translateY(-1px);box-shadow:var(--nxtk-accent-glow,0 0 24px rgba(217,143,64,.35))}
 .nxtk-rd-file-download:active{transform:translateY(0) scale(.98)}
 [data-nxtk-ask]>.nxm-modal-backdrop{background:rgba(8,10,18,.55);-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%)}
@@ -3148,22 +3176,22 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
 .nxtk-rd-option:focus-visible,.nxtk-rd-close:focus-visible,.nxtk-rd-ask-more:focus-visible{outline:2px solid var(--nxtk-accent-hover,#ecaa5a);outline-offset:2px}
 @media (max-width:560px){.nxtk-rd-ask{padding:20px}.nxtk-rd-options{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.nxtk-rd-bar>span,.nxtk-rd-btn,.nxtk-rd-option,.nxtk-rd-close,.nxtk-rd-file-download{transition:none}.nxtk-rd-ask{animation:none}}
-#download-section .bg-surface-low,.space-y-6>.bg-surface-low,.rounded.bg-surface-low{position:relative;isolation:isolate;box-sizing:border-box;width:100%;margin-top:14px;padding:22px 26px!important;border:1px solid var(--nxtk-border,rgba(255,255,255,.1))!important;border-radius:var(--nxtk-radius-md,16px)!important;background:radial-gradient(circle at 50% -10%,rgba(217,143,64,.14),transparent 65%),linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),var(--nxtk-glass-tint-deep,rgba(10,12,22,.94))!important;box-shadow:inset 0 1px 0 0 rgba(255,255,255,.12),0 16px 40px rgba(0,0,0,.38),var(--nxtk-accent-glow,0 0 24px rgba(217,143,64,.2))!important;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);color:var(--nxtk-text,#eceaf2)!important;font:400 14px/1.5 "Inter",system-ui,sans-serif!important;text-align:center!important;transition:border-color .2s,box-shadow .2s}
-#download-section .bg-surface-low:hover,.space-y-6>.bg-surface-low:hover{border-color:var(--nxtk-accent-border,rgba(217,143,64,.45))!important;box-shadow:inset 0 1px 0 0 rgba(255,255,255,.16),0 20px 48px rgba(0,0,0,.45),var(--nxtk-accent-glow,0 0 28px rgba(217,143,64,.3))!important}
-#download-section .bg-surface-low::after,.space-y-6>.bg-surface-low::after{content:"NexusMods Bypass";position:absolute;top:14px;right:16px;padding:3px 10px;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.4));border-radius:999px;background:var(--nxtk-accent-soft,rgba(217,143,64,.15));color:var(--nxtk-accent-hover,#ecaa5a);font:600 11px/1 "Inter",system-ui,sans-serif;letter-spacing:.3px;pointer-events:none;opacity:.92}
-#download-section .bg-surface-low .font-semibold,.space-y-6>.bg-surface-low .font-semibold{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;margin:0 0 8px!important;color:var(--nxtk-text-bright,#f8f8fc)!important;font-size:16px!important;font-weight:700!important;letter-spacing:-.2px!important;line-height:1.35!important}
-#download-section .bg-surface-low .font-semibold::before,.space-y-6>.bg-surface-low .font-semibold::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--nxtk-accent,#d98f40);box-shadow:0 0 10px var(--nxtk-accent,#d98f40),0 0 4px #fff;animation:nxtk-pulse-dot 1.8s ease-in-out infinite}
+div.nxtk-nexus-panel{position:relative;isolation:isolate;box-sizing:border-box;width:100%;margin-top:14px;padding:22px 26px!important;border:1px solid var(--nxtk-border,rgba(255,255,255,.1))!important;border-radius:var(--nxtk-radius-md,16px)!important;background:radial-gradient(circle at 50% -10%,rgba(217,143,64,.14),transparent 65%),linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),var(--nxtk-glass-tint-deep,rgba(10,12,22,.94))!important;box-shadow:inset 0 1px 0 0 rgba(255,255,255,.12),0 16px 40px rgba(0,0,0,.38),var(--nxtk-accent-glow,0 0 24px rgba(217,143,64,.2))!important;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);color:var(--nxtk-text,#eceaf2)!important;font:400 14px/1.5 "Inter",system-ui,sans-serif!important;text-align:center!important;transition:border-color .2s,box-shadow .2s}
+.nxtk-nexus-panel:hover{border-color:var(--nxtk-accent-border,rgba(217,143,64,.45))!important;box-shadow:inset 0 1px 0 0 rgba(255,255,255,.16),0 20px 48px rgba(0,0,0,.45),var(--nxtk-accent-glow,0 0 28px rgba(217,143,64,.3))!important}
+.nxtk-nexus-panel::after{content:"NexusMods Bypass";position:absolute;top:14px;right:16px;padding:3px 10px;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.4));border-radius:999px;background:var(--nxtk-accent-soft,rgba(217,143,64,.15));color:var(--nxtk-accent-hover,#ecaa5a);font:600 11px/1 "Inter",system-ui,sans-serif;letter-spacing:.3px;pointer-events:none;opacity:.92}
+.nxtk-nexus-panel .font-semibold{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;margin:0 0 8px!important;color:var(--nxtk-text-bright,#f8f8fc)!important;font-size:16px!important;font-weight:700!important;letter-spacing:-.2px!important;line-height:1.35!important}
+.nxtk-nexus-panel .font-semibold::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--nxtk-accent,#d98f40);box-shadow:0 0 10px var(--nxtk-accent,#d98f40),0 0 4px #fff;animation:nxtk-pulse-dot 1.8s ease-in-out infinite}
 @keyframes nxtk-pulse-dot{0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1.2);box-shadow:0 0 16px var(--nxtk-accent,#d98f40),0 0 6px #fff}}
-#download-section .bg-surface-low p:not(.font-semibold),.space-y-6>.bg-surface-low p:not(.font-semibold),#download-section .bg-surface-low .text-neutral-moderate,.space-y-6>.bg-surface-low .text-neutral-moderate{margin:4px 0 0!important;color:var(--nxtk-text-muted,rgba(236,234,242,.7))!important;font-size:13.5px!important;line-height:1.5!important}
-#download-section .bg-surface-low a.nxm-link,#download-section .bg-surface-low a,.space-y-6>.bg-surface-low a.nxm-link,.space-y-6>.bg-surface-low a{display:inline-flex!important;align-items:center!important;gap:6px!important;margin-left:8px!important;padding:5px 14px!important;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.45))!important;border-radius:999px!important;background:var(--nxtk-accent-soft,rgba(217,143,64,.16))!important;color:var(--nxtk-accent-hover,#ecaa5a)!important;font-size:13px!important;font-weight:600!important;text-decoration:none!important;cursor:pointer!important;box-shadow:0 2px 8px rgba(0,0,0,.2)!important;vertical-align:middle!important;transition:all .2s cubic-bezier(.32,.72,0,1)!important}
-#download-section .bg-surface-low a.nxm-link:hover,#download-section .bg-surface-low a:hover,.space-y-6>.bg-surface-low a.nxm-link:hover,.space-y-6>.bg-surface-low a:hover{background:rgba(217,143,64,.28)!important;border-color:var(--nxtk-accent,#d98f40)!important;color:#fff!important;box-shadow:0 0 16px rgba(217,143,64,.45),0 4px 12px rgba(0,0,0,.3)!important;transform:translateY(-1px)!important}
-#download-section .bg-surface-low a.nxm-link:active,#download-section .bg-surface-low a:active,.space-y-6>.bg-surface-low a.nxm-link:active,.space-y-6>.bg-surface-low a:active{transform:translateY(0) scale(.98)!important}
-#download-section .bg-surface-low a:focus-visible,.space-y-6>.bg-surface-low a:focus-visible{outline:2px solid var(--nxtk-accent-hover,#ecaa5a)!important;outline-offset:2px!important}
-#download-section .bg-surface-low button:not(.nxm-link),.space-y-6>.bg-surface-low button:not(.nxm-link){min-height:34px!important;padding:8px 16px!important;border:1px solid var(--nxtk-border,rgba(255,255,255,.1))!important;border-radius:var(--nxtk-radius-sm,12px)!important;background:var(--nxtk-glass-tint-soft,rgba(28,30,44,.7))!important;color:var(--nxtk-text-bright,#f8f8fc)!important;font:600 13px/1 "Inter",system-ui,sans-serif!important;cursor:pointer!important;transition:transform .18s,border-color .18s!important}
-#download-section .bg-surface-low button:not(.nxm-link):hover,.space-y-6>.bg-surface-low button:not(.nxm-link):hover{transform:translateY(-1px)!important;border-color:var(--nxtk-border-strong,rgba(255,255,255,.18))!important}
-#download-section .bg-surface-low .h-4,#download-section .bg-surface-low [role=progressbar],.space-y-6>.bg-surface-low .h-4,.space-y-6>.bg-surface-low [role=progressbar]{height:8px!important;overflow:hidden!important;border-radius:999px!important;background:rgba(255,255,255,.08)!important;margin:10px 0!important}
-#download-section .bg-surface-low .h-4>div,#download-section .bg-surface-low [role=progressbar]>*,.space-y-6>.bg-surface-low .h-4>div,.space-y-6>.bg-surface-low [role=progressbar]>*{height:100%!important;border-radius:inherit!important;background:linear-gradient(90deg,var(--nxtk-accent-dim,#b87a30),var(--nxtk-accent-hover,#ecaa5a))!important;box-shadow:var(--nxtk-accent-glow,0 0 24px rgba(217,143,64,.35))!important}
-@media (max-width:560px){#download-section .bg-surface-low::after,.space-y-6>.bg-surface-low::after{position:static;display:inline-block;margin-bottom:12px}}
+.nxtk-nexus-panel p:not(.font-semibold),.nxtk-nexus-panel .text-neutral-moderate{margin:4px 0 0!important;color:var(--nxtk-text-muted,rgba(236,234,242,.7))!important;font-size:13.5px!important;line-height:1.5!important}
+.nxtk-nexus-panel a{display:inline-flex!important;align-items:center!important;gap:6px!important;margin-left:8px!important;padding:5px 14px!important;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.45))!important;border-radius:999px!important;background:var(--nxtk-accent-soft,rgba(217,143,64,.16))!important;color:var(--nxtk-accent-hover,#ecaa5a)!important;font-size:13px!important;font-weight:600!important;text-decoration:none!important;cursor:pointer!important;box-shadow:0 2px 8px rgba(0,0,0,.2)!important;vertical-align:middle!important;transition:all .2s cubic-bezier(.32,.72,0,1)!important}
+.nxtk-nexus-panel a:hover{background:rgba(217,143,64,.28)!important;border-color:var(--nxtk-accent,#d98f40)!important;color:#fff!important;box-shadow:0 0 16px rgba(217,143,64,.45),0 4px 12px rgba(0,0,0,.3)!important;transform:translateY(-1px)!important}
+.nxtk-nexus-panel a:active{transform:translateY(0) scale(.98)!important}
+.nxtk-nexus-panel a:focus-visible{outline:2px solid var(--nxtk-accent-hover,#ecaa5a)!important;outline-offset:2px!important}
+.nxtk-nexus-panel button:not(.nxm-link){min-height:34px!important;padding:8px 16px!important;border:1px solid var(--nxtk-border,rgba(255,255,255,.1))!important;border-radius:var(--nxtk-radius-sm,12px)!important;background:var(--nxtk-glass-tint-soft,rgba(28,30,44,.7))!important;color:var(--nxtk-text-bright,#f8f8fc)!important;font:600 13px/1 "Inter",system-ui,sans-serif!important;cursor:pointer!important;transition:transform .18s,border-color .18s!important}
+.nxtk-nexus-panel button:not(.nxm-link):hover{transform:translateY(-1px)!important;border-color:var(--nxtk-border-strong,rgba(255,255,255,.18))!important}
+.nxtk-nexus-panel .h-4,.nxtk-nexus-panel [role=progressbar]{height:8px!important;overflow:hidden!important;border-radius:999px!important;background:rgba(255,255,255,.08)!important;margin:10px 0!important}
+.nxtk-nexus-panel .h-4>div,.nxtk-nexus-panel [role=progressbar]>*{height:100%!important;border-radius:inherit!important;background:linear-gradient(90deg,var(--nxtk-accent-dim,#b87a30),var(--nxtk-accent-hover,#ecaa5a))!important;box-shadow:var(--nxtk-accent-glow,0 0 24px rgba(217,143,64,.35))!important}
+@media (max-width:560px){.nxtk-nexus-panel::after{position:static;display:inline-block;margin-bottom:12px}}
 `;
 
   // Nexus builds and relabels the download card after load (and inside shadow roots), so the binding

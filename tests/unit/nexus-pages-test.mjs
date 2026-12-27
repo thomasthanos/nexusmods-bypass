@@ -1,6 +1,7 @@
 // What the content scripts do on Nexus's own pages: which clicks are theirs, and what is left of the page's own
 // buttons, boxes and windows afterwards. The real scripts run in jsdom (helpers/nexus-page.mjs).
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { openPage, until, wait, fixture, generatorAnswer, MOD_PAGE } from './helpers/nexus-page.mjs';
 
 const uid = (game, file) => game * 2 ** 32 + file;
@@ -246,6 +247,65 @@ for (const name of ['Preparing for Winter', 'Reconnecting Whiterun', 'Download c
   page.section.insertAdjacentHTML('beforeend', '<div class="space-y-6"><div class="rounded"><p>Downloading: <strong>8%</strong></p></div></div>');
   await until(() => page.shadow.querySelector('.nxtk-rd')?.dataset.state === 'downloading', `"${name}": the real one is`);
   page.close();
+}
+
+// --- Only the boxes the extension knows are dressed -------------------------------------------------------------
+// The panel of a download under way and the sign-in box were styled by rules on Nexus's utility classes, which
+// also caught its other boxes: requirements, permissions, a notice. Each got the extension's look and name.
+{
+  // Boxes of Nexus's own, with the classes and parts those rules looked for.
+  const OTHERS = `<div class="tabcontent"><div class="space-y-6">
+      <div class="rounded bg-surface-low p-6"><p class="font-semibold">Permissions and credits</p><a href="https://cf-files.nexus-cdn.com/readme.txt">Readme</a></div>
+    </div></div>`;
+  const BOX = '<div class="rounded bg-surface-low p-6">';
+  const STARTING = `<div class="space-y-6">${BOX}<p class="font-semibold">Your download is starting</p><p>If not, <a class="nxm-link" href="https://cf-files.nexus-cdn.com/x.7z">click here</a></p></div></div>`;
+  const SCANNED = `<div class="space-y-6">${BOX}<p class="font-semibold">Virus scan: clean</p></div></div>`;
+  const GATE = '<div class="gate"><div><svg></svg><p>Log in or register to download this file</p></div>'
+    + '<div><button type="button">Log in</button><a href="https://users.nexusmods.com/register">Register</a></div></div>';
+  const ours = (root) => Array.from(root.querySelectorAll('[class*="nxtk-nexus"]'), (box) => [box.className.match(/nxtk-\S+/g).join(' '), box.textContent.trim().slice(0, 25)]);
+
+  const page = await openCard(SCANNED + STARTING);
+  const others = page.add(OTHERS, page.d.getElementById('section'));
+  const before = others.outerHTML;
+  assert.deepEqual(ours(page.shadow), [['nxtk-nexus-panel', 'Your download is starting']], 'the panel of the download under way');
+  assert.equal(page.shadow.querySelector('.nxtk-nexus-panel').className, 'rounded bg-surface-low p-6 nxtk-nexus-panel', 'its own classes stay, in their order');
+  // Drawn again, and then something else in the same box.
+  page.section.lastElementChild.remove();
+  page.section.insertAdjacentHTML('beforeend', STARTING.replace('p-6 ', 'p-6 text-center '));
+  await until(() => ours(page.shadow).length === 1, 'a panel Nexus draws again is dressed again');
+  page.shadow.querySelector('.nxtk-nexus-panel').innerHTML = '<p class="font-semibold">Virus scan: clean</p>';
+  await until(() => ours(page.shadow).length === 0, 'and one that says something else is Nexus\'s own again');
+  assert.equal(others.outerHTML, before, 'no other box of the page is touched');
+  assert.deepEqual(ours(page.d), []);
+  assert.equal(page.shadow.querySelectorAll('style[data-nxtk-rd]').length, 1, 'one sheet, however often the card is drawn');
+
+  // Signed out, Nexus asks for a sign-in in the card, or on the page beside it.
+  const signedOut = await openCard(GATE);
+  assert.deepEqual(ours(signedOut.shadow), [['nxtk-nexus-gate', 'Log in or register to dow']]);
+  const header = signedOut.add(`<header>${GATE}</header>`);
+  const plain = signedOut.add('<p><a href="https://users.nexusmods.com/register">Register</a></p>', signedOut.d.getElementById('section'));
+  signedOut.add(GATE, signedOut.d.getElementById('section'));
+  await until(() => ours(signedOut.d).length === 1, 'the page\'s own sign-in box is dressed as well');
+  assert.equal(signedOut.d.querySelectorAll('style[data-nxtk-rd]').length, 1, 'with the same one sheet');
+  assert.equal(header.querySelector('[class*="nxtk"]') || plain.querySelector('[class*="nxtk"]'), null, 'not a box outside the mod, nor any link to register');
+
+  // Every rule names something of ours; the page's :root carries the colours.
+  const selectors = (css) => {
+    const found = [];
+    const text = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes[^{]*\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '').replace(/@media[^{]*\{/g, '');
+    for (const [, head] of text.matchAll(/([^{}]+)\{[^{}]*\}/g)) found.push(...head.trim().split(/,(?![^(]*\))/).map((part) => part.trim()));
+    return found;
+  };
+  const cardSheet = page.shadow.querySelector('style[data-nxtk-rd]').textContent;
+  for (const [sheet, css] of [['content-styles.css', fs.readFileSync('src/content/content-styles.css', 'utf8')], ['the card\'s sheet', cardSheet]]) {
+    assert.ok(selectors(css).length > 40, `${sheet} is read`);
+    assert.deepEqual(selectors(css).filter((selector) => !selector.includes('nxtk') && selector !== ':root'), [], `${sheet} styles only what is ours`);
+  }
+  for (const [rule] of cardSheet.matchAll(/[^{}]+\{[^{}]*135deg,var\(--nxtk-accent,#d98f40\)[^{}]*\}/g)) {
+    assert.match(rule, /;color:#1d1409[;}]/, `dark text on amber, to be read: ${rule.slice(0, 60)}`);
+  }
+  page.close();
+  signedOut.close();
 }
 
 console.log('Nexus page behavior OK');
