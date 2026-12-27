@@ -961,7 +961,7 @@
     "message": "Download vor dem Start abgebrochen."
   },
   "logCollectionPaused": {
-    "message": "Collection pausiert. Fertige Dateien bleiben im Verlauf, ein erneuter Versuch ist daher sicher."
+    "message": "Der Vorgang endete hier. Beim nächsten Start werden bereits gesendete Dateien noch einmal gesendet, und Vortex überspringt die, die es schon hat."
   },
   "logQueueRateLimited": {
     "message": "Nexus-Mods-Limit erreicht. Die Hintergrund-Warteschlange wird automatisch fortgesetzt."
@@ -974,9 +974,6 @@
   },
   "logReconnectedBackground": {
     "message": "Mit einem noch im Hintergrund laufenden Collection-Download verbunden."
-  },
-  "logRetryIgnored": {
-    "message": "Wiederholung ignoriert: Dieser Collection-Durchlauf wurde gestoppt."
   },
   "logVortexNotice": {
     "message": "Vortex muss laufen. Dateien werden beim Senden vermerkt – der Browser sieht nicht, ob Vortex sie erhalten hat."
@@ -1089,14 +1086,6 @@
   },
   "logRunStopped": {
     "message": "Collection-Download gestoppt: $1",
-    "placeholders": {
-      "a": {
-        "content": "$1"
-      }
-    }
-  },
-  "logRetryFailed": {
-    "message": "Wiederholung fehlgeschlagen: $1",
     "placeholders": {
       "a": {
         "content": "$1"
@@ -2034,6 +2023,9 @@
       "code": { "content": "$1" },
       "n": { "content": "$2" }
     }
+  },
+  "logRetryNext": {
+    "message": "Wird als Nächstes erneut versucht: $1"
   },
   "logVortexHandoffSummary": {
     "message": "$COUNT$ Dateien an Vortex übergeben. Prüfe den Downloads-Tab von Vortex. Falls welche fehlen, starte einfach erneut: Gesendete Dateien gelten als „gesendet“, nicht als „heruntergeladen“, und Vortex überspringt vorhandene Dateien, sodass nur die fehlenden erneut geladen werden.",

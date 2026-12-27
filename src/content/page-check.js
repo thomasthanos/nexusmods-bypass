@@ -53,15 +53,6 @@ window.NexusExt = window.NexusExt || {};
     return /^\d+$/.test(fileIdOf(loc)) ? 'mod-file' : 'mod';
   }
 
-  function isChallengeDocument(doc) {
-    try {
-      if (doc.querySelector?.('#challenge-form, .cf-chl-interstitial, #cf-browser-verification')) return true;
-      return /^just a moment/i.test(String(doc.title || '').trim());
-    } catch (_) {
-      return false;
-    }
-  }
-
   // The HTTP status Nexus answered this page's address with, from the browser's record of the page load
   // (Chromium 109, Firefox 129); 0 when it does not say, or the page has been navigated in place since.
   // While Nexus is down it serves an error page of its own at the address asked: diagnostics #10 (Firefox,
@@ -133,7 +124,7 @@ window.NexusExt = window.NexusExt || {};
     const page = pageTypeOf(doc, loc, isCollectionRoute);
     if (!page) return null;
     const base = { page, label: PAGE_LABELS[page] || page, url: navKey(loc) };
-    if (isChallengeDocument(doc)) return { ...base, skipped: 'Cloudflare check on screen', checks: [] };
+    if (globalThis.NXTKResponseClassifier?.isChallengeDocument(doc)) return { ...base, skipped: 'Cloudflare check on screen', checks: [] };
     // Nexus is down: what is on screen is its error page, which has none of the page's parts.
     if (status >= 500) return { ...base, skipped: `Nexus answered HTTP ${status}`, checks: [] };
     if (doc.readyState === 'loading' || doc.querySelector?.('main[aria-busy="true"], #mainContent[aria-busy="true"]')) {

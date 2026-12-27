@@ -961,7 +961,7 @@
     "message": "Téléchargement annulé avant le démarrage."
   },
   "logCollectionPaused": {
-    "message": "Collection en pause. Les fichiers terminés restent dans l’historique, vous pouvez réessayer sans risque."
+    "message": "Le téléchargement s’est arrêté ici. Quand vous le relancerez, les fichiers déjà envoyés le seront à nouveau, et Vortex ignore ceux qu’il possède déjà."
   },
   "logQueueRateLimited": {
     "message": "Limite Nexus Mods atteinte. La file d’attente reprendra automatiquement."
@@ -974,9 +974,6 @@
   },
   "logReconnectedBackground": {
     "message": "Reconnecté à un téléchargement de collection encore actif en arrière-plan."
-  },
-  "logRetryIgnored": {
-    "message": "Nouvelle tentative ignorée : cette exécution a été arrêtée."
   },
   "logVortexNotice": {
     "message": "Vortex doit être lancé. Les fichiers sont enregistrés à l’envoi — le navigateur ne voit pas si Vortex les a reçus."
@@ -1089,14 +1086,6 @@
   },
   "logRunStopped": {
     "message": "Téléchargement de la collection arrêté : $1",
-    "placeholders": {
-      "a": {
-        "content": "$1"
-      }
-    }
-  },
-  "logRetryFailed": {
-    "message": "Nouvelle tentative échouée : $1",
     "placeholders": {
       "a": {
         "content": "$1"
@@ -2034,6 +2023,9 @@
       "code": { "content": "$1" },
       "n": { "content": "$2" }
     }
+  },
+  "logRetryNext": {
+    "message": "Prochaine nouvelle tentative : $1"
   },
   "logVortexHandoffSummary": {
     "message": "$COUNT$ fichiers transmis à Vortex. Vérifiez l’onglet Téléchargements de Vortex. S’il en manque, relancez simplement : les fichiers envoyés sont notés « envoyés », pas « téléchargés », et Vortex ignore ceux qu’il a déjà, donc seuls les manquants sont retéléchargés.",

@@ -875,7 +875,7 @@
     "message": "İndirme başlamadan iptal edildi."
   },
   "logCollectionPaused": {
-    "message": "Koleksiyon duraklatıldı. Tamamlanan dosyalar geçmişte kalır, bu yüzden sorunu çözdükten sonra güvenle tekrar deneyebilirsiniz."
+    "message": "İndirme burada durdu. Yeniden başlattığınızda daha önce gönderilen dosyalar bir kez daha gönderilir ve Vortex zaten sahip olduklarını atlar."
   },
   "logQueueRateLimited": {
     "message": "Nexus Mods istek sınırına ulaşıldı. Arka plan kuyruğu otomatik olarak sürdürülecek."
@@ -888,9 +888,6 @@
   },
   "logReconnectedBackground": {
     "message": "Arka planda süren koleksiyon indirmesine yeniden bağlanıldı."
-  },
-  "logRetryIgnored": {
-    "message": "Tekrar deneme yok sayıldı: bu çalışma durdurulmuştu."
   },
   "logVortexNotice": {
     "message": "Vortex çalışıyor olmalı. Dosyalar gönderildikleri anda kaydedilir — tarayıcı, Vortex'in bunları gerçekten alıp almadığını göremez."
@@ -1003,14 +1000,6 @@
   },
   "logRunStopped": {
     "message": "Koleksiyon indirmesi durduruldu: $1",
-    "placeholders": {
-      "a": {
-        "content": "$1"
-      }
-    }
-  },
-  "logRetryFailed": {
-    "message": "Tekrar deneme başarısız: $1",
     "placeholders": {
       "a": {
         "content": "$1"
@@ -2034,6 +2023,9 @@
       "code": { "content": "$1" },
       "n": { "content": "$2" }
     }
+  },
+  "logRetryNext": {
+    "message": "Sırada yeniden denenecek: $1"
   },
   "logVortexHandoffSummary": {
     "message": "$COUNT$ dosya Vortex'e aktarıldı. Vortex'in İndirmeler sekmesini kontrol edin. Eksik varsa yeniden çalıştırmanız yeterli: gönderilen dosyalar \"indirildi\" değil \"gönderildi\" olarak tutulur ve Vortex zaten sahip olduklarını atlar, böylece yalnızca eksikler yeniden indirilir.",

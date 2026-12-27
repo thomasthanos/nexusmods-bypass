@@ -45,7 +45,10 @@ global.chrome = {
   alarms: { create: noop, clear: noop }
 };
 
-export const context = vm.createContext({ chrome: global.chrome, console, URL, Date, Math, Number, String, Object, Array, Set, Map, Promise, RegExp, JSON, setTimeout, clearTimeout, setInterval, clearInterval, isNaN, parseInt, AbortController, structuredClone, fetch: noop });
+// The worker's own waits run ten times faster: they end in the same order, and a hung request, which the worker
+// gives 15 seconds, does not hold the tests for as long.
+const faster = (callback, ms, ...args) => setTimeout(callback, ms / 10, ...args);
+export const context = vm.createContext({ chrome: global.chrome, console, URL, Date, Math, Number, String, Object, Array, Set, Map, Promise, RegExp, JSON, setTimeout: faster, clearTimeout, setInterval, clearInterval, isNaN, parseInt, AbortController, structuredClone, fetch: noop });
 context.importScripts = (...paths) => {
   for (const path of paths) {
     vm.runInContext(fs.readFileSync(`src/${path}`, 'utf8'), context, { filename: `src/${path}` });

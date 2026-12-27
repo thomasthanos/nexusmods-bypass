@@ -1047,8 +1047,7 @@ function blockingVerdictTests() {
     '<div id="challenge-form"></div>',
     '<script src="/cdn-cgi/challenge-platform/h/g/orchestrate/chl_page/v1?ray=1"></script>',
     '<div class="cf-chl-interstitial"></div>',
-    '<!-- cf-mitigated -->',
-    '<div>cf_chl_opt</div>',
+    '<script>(function(){window._cf_chl_opt = {cvId: \'3\'};}());</script>',
     '<title>Attention Required! | Cloudflare</title>'
   ]) {
     const page = `<html><body>${signedIn}${fileControl}${marker}</body></html>`;
@@ -1112,6 +1111,18 @@ function classifierParityTests() {
     ['Cloudflare title', '<title>Attention Required! | Cloudflare</title>', {}, 'cloudflare'],
     ['bare challenge page', '<title>Just a moment...</title>', {}, 'cloudflare'],
     ['mislabelled JSON challenge page', '<title>Just a moment...</title>', { contentType: 'application/json' }, 'cloudflare'],
+    // Cloudflare writes its page in the reader's language; what runs the check is the same in each.
+    ['German challenge page', fs.readFileSync(new URL('../fixtures/cloudflare-check-german.html', import.meta.url), 'utf8'), {}, 'cloudflare'],
+    ['a mod called "Just a moment"', '<title>Just a moment... at Skyrim Special Edition Nexus - Mods and Community</title><section id="section"></section>', {}, null],
+    ['the address of a page opened after a check', '<link rel="canonical" href="/skyrim/mods/1?__cf_chl_tk=abc"><a href="?__cf_chl_rt_tk=abc">Files</a>', {}, null],
+    ['a header name in prose', '<p>Nexus answers with cf-mitigated: challenge, and cf_chl_opt in the page</p>', {}, null],
+    ['challenge markup quoted in a description', '<p>&lt;form id="challenge-form"&gt; and window._cf_chl_opt</p>', {}, null],
+    ['everything of a check quoted on a mod\'s page', '<section id="section"><pre>window._cf_chl_opt = {}; /cdn-cgi/challenge-platform/h/g/orchestrate/x</pre></section>', {}, null],
+    // An error page has the site's header, "Log in" button and all. Its status says what it is.
+    ...[404, 410, 429, 500, 503].map((status) => [`"Log in" button on a ${status} page`, '<header><button>Log in</button></header><h1>Error</h1>', { status }, null]),
+    ['"Log in" button on a 403 page', '<header><button>Log in</button></header>', { status: 403 }, 'requires_login'],
+    ['sign-in redirect that ends in an error', '', { status: 503, finalUrl: 'https://users.nexusmods.com/auth/sign_in' }, 'requires_login'],
+    ['a check answered 503', '<title>Just a moment...</title><button>Log in</button>', { status: 503 }, 'cloudflare'],
     ['challenge prose on live page', '<a href="/auth/sign_out">Log out</a><a data-download-url="x">Download</a><p>Just a moment</p>', {}, null],
     ['removed mod', '<p>This mod has been removed</p>', {}, 'mod_unavailable'],
     ['removed prose beside encoded file offer', '<p>This mod has been removed</p><a href="/file?x=1&amp;nmm=1">Download</a>', {}, null],
@@ -1143,6 +1154,7 @@ function classifierParityTests() {
   for (const [label, body, options, expected] of cases) {
     const input = {
       text: body,
+      status: options.status || 200,
       finalUrl: options.finalUrl || '',
       cfMitigated: options.cfMitigated || '',
       contentType: options.contentType || '',
@@ -1150,6 +1162,7 @@ function classifierParityTests() {
     };
     const contentCode = runContent(body, { status: 200, ...options })?.code || null;
     const workerCode = runWorker({
+      status: input.status,
       url: input.finalUrl,
       cfMitigated: input.cfMitigated,
       contentType: input.contentType

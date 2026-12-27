@@ -918,7 +918,7 @@
     "message": "下载在开始前已取消。"
   },
   "logCollectionPaused": {
-    "message": "合集已暂停。已完成的文件保留在历史记录中，解决问题后可安全重试。"
+    "message": "下载在此停止。再次开始时，已发送的文件会重新发送，Vortex 会跳过已有的文件。"
   },
   "logQueueRateLimited": {
     "message": "已达到 Nexus Mods 频率限制。后台队列将自动恢复。"
@@ -931,9 +931,6 @@
   },
   "logReconnectedBackground": {
     "message": "已重新连接到后台仍在进行的合集下载。"
-  },
-  "logRetryIgnored": {
-    "message": "已忽略重试：此次合集运行已停止。"
   },
   "logVortexNotice": {
     "message": "Vortex 必须正在运行。文件在发送时即被记录——浏览器无法得知 Vortex 是否真正收到。"
@@ -1046,14 +1043,6 @@
   },
   "logRunStopped": {
     "message": "合集下载已停止：$1",
-    "placeholders": {
-      "a": {
-        "content": "$1"
-      }
-    }
-  },
-  "logRetryFailed": {
-    "message": "重试失败：$1",
     "placeholders": {
       "a": {
         "content": "$1"
@@ -1950,6 +1939,9 @@
       "code": { "content": "$1" },
       "n": { "content": "$2" }
     }
+  },
+  "logRetryNext": {
+    "message": "接下来重试：$1"
   },
   "logVortexHandoffSummary": {
     "message": "已将 $COUNT$ 个文件交给 Vortex。请查看 Vortex 的下载标签页。如有缺失，直接再次运行即可：已发送的文件记为“已发送”而非“已下载”，而 Vortex 会跳过已有的文件，因此只会重新下载缺失的文件。",

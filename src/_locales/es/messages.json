@@ -961,7 +961,7 @@
     "message": "Descarga cancelada antes de empezar."
   },
   "logCollectionPaused": {
-    "message": "Colección en pausa. Los archivos completados quedan en el historial, así que puedes reintentar con seguridad."
+    "message": "La descarga se detuvo aquí. Cuando la inicies de nuevo, los archivos ya enviados se enviarán otra vez, y Vortex omite los que ya tiene."
   },
   "logQueueRateLimited": {
     "message": "Se alcanzó el límite de Nexus Mods. La cola continuará automáticamente."
@@ -974,9 +974,6 @@
   },
   "logReconnectedBackground": {
     "message": "Reconectado a una descarga de colección que sigue en segundo plano."
-  },
-  "logRetryIgnored": {
-    "message": "Reintento ignorado: esta ejecución se detuvo."
   },
   "logVortexNotice": {
     "message": "Vortex debe estar en ejecución. Los archivos se registran al enviarse: el navegador no ve si Vortex los recibió."
@@ -1089,14 +1086,6 @@
   },
   "logRunStopped": {
     "message": "Descarga de la colección detenida: $1",
-    "placeholders": {
-      "a": {
-        "content": "$1"
-      }
-    }
-  },
-  "logRetryFailed": {
-    "message": "El reintento falló: $1",
     "placeholders": {
       "a": {
         "content": "$1"
@@ -2034,6 +2023,9 @@
       "code": { "content": "$1" },
       "n": { "content": "$2" }
     }
+  },
+  "logRetryNext": {
+    "message": "Se reintentará a continuación: $1"
   },
   "logVortexHandoffSummary": {
     "message": "Se entregaron $COUNT$ archivos a Vortex. Revisa la pestaña Descargas de Vortex. Si falta alguno, vuelve a ejecutar: los archivos enviados se guardan como «enviados», no como «descargados», y Vortex omite los que ya tiene, así que solo se descargan los que faltan.",

@@ -60,6 +60,7 @@ const CHECKS = [
   'tests/unit/discord-notification-test.mjs',
   'tests/unit/manifest-diff-test.mjs',
   'tests/unit/nexus-api-test.mjs',
+  'tests/unit/nexus-pages-test.mjs',
   'tests/unit/debug-view-test.mjs',
   'tests/unit/ux-friendly-test.mjs',
   'tests/unit/settings-ui-test.mjs'
@@ -340,7 +341,7 @@ function assertWorkerUsesShared() {
     fail('background.js must import lib/shared.js before lib/download-url-parser.js');
   }
   const worker = readFileSync(join(pkg, 'background.js'), 'utf8');
-  for (const needle of ['DEFAULTS = {', 'SENSITIVE_PARAM_NAMES = ', 'function validateDownloadTarget(']) {
+  for (const needle of ['DEFAULTS = {', 'function redactSensitiveValues(', 'function validateDownloadTarget(']) {
     if (worker.includes(needle)) fail(`background.js carries its own ${needle.trim()} — use lib/shared.js instead`);
   }
 }
@@ -415,19 +416,6 @@ function readLiteralAfter(source, needle, openChar, closeChar, file) {
   }
   return fail(`${file}: ${needle.trim()} is unterminated`);
 }
-
-function assertRedactionIsConsistent() {
-  const source = readFileSync(join(pkg, 'lib/shared.js'), 'utf8');
-  const sensitive = readLiteralAfter(source, 'SENSITIVE_PARAM_NAMES = ', '[', ']', 'lib/shared.js');
-  const ambiguous = [...readLiteralAfter(source, 'AMBIGUOUS_PARAM_NAMES = new Set(', '[', ']', 'lib/shared.js')];
-  for (const name of ambiguous) {
-    if (!sensitive.includes(name)) {
-      fail(`lib/shared.js: "${name}" is exempt from the loose redaction rule but is not a sensitive name`);
-    }
-  }
-}
-
-assertRedactionIsConsistent();
 
 const GECKO_ID = 'nexus-mods-bypass@thomasthanos.github.io';
 

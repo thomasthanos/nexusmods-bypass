@@ -875,7 +875,7 @@
     "message": "Pobieranie anulowano przed rozpoczęciem."
   },
   "logCollectionPaused": {
-    "message": "Kolekcja wstrzymana. Ukończone pliki pozostają w historii, więc po rozwiązaniu problemu można bezpiecznie ponowić."
+    "message": "Pobieranie zatrzymało się tutaj. Po ponownym uruchomieniu wysłane już pliki zostaną wysłane jeszcze raz, a Vortex pominie te, które już ma."
   },
   "logQueueRateLimited": {
     "message": "Osiągnięto limit żądań Nexus Mods. Kolejka w tle wznowi się automatycznie."
@@ -888,9 +888,6 @@
   },
   "logReconnectedBackground": {
     "message": "Połączono ponownie z pobieraniem kolekcji nadal trwającym w tle."
-  },
-  "logRetryIgnored": {
-    "message": "Ponowienie zignorowano: ten przebieg został zatrzymany."
   },
   "logVortexNotice": {
     "message": "Vortex musi być uruchomiony. Pliki są zapisywane w chwili wysłania — przeglądarka nie widzi, czy Vortex faktycznie je otrzymał."
@@ -1003,14 +1000,6 @@
   },
   "logRunStopped": {
     "message": "Pobieranie kolekcji zatrzymane: $1",
-    "placeholders": {
-      "a": {
-        "content": "$1"
-      }
-    }
-  },
-  "logRetryFailed": {
-    "message": "Ponowienie nie powiodło się: $1",
     "placeholders": {
       "a": {
         "content": "$1"
@@ -2202,6 +2191,9 @@
       "code": { "content": "$1" },
       "n": { "content": "$2" }
     }
+  },
+  "logRetryNext": {
+    "message": "Następny do ponowienia: $1"
   },
   "logVortexHandoffSummary": {
     "message": "Przekazano do Vortex plików: $COUNT$. Sprawdź kartę Pobrane w Vortex. Jeśli czegoś brakuje, po prostu uruchom ponownie: wysłane pliki są zapisane jako „wysłane”, a nie „pobrane”, a Vortex pomija pliki, które już ma, więc pobiorą się tylko brakujące.",

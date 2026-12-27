@@ -875,7 +875,7 @@
     "message": "開始前にダウンロードをキャンセルしました。"
   },
   "logCollectionPaused": {
-    "message": "コレクションを一時停止しました。完了済みファイルは履歴に残るため、問題を解決してから安全に再試行できます。"
+    "message": "ダウンロードはここで停止しました。もう一度開始すると送信済みのファイルも再び送信されますが、Vortex は既にあるファイルをスキップします。"
   },
   "logQueueRateLimited": {
     "message": "Nexus Mods のレート制限に達しました。バックグラウンドのキューは自動的に再開します。"
@@ -888,9 +888,6 @@
   },
   "logReconnectedBackground": {
     "message": "バックグラウンドで実行中のコレクションのダウンロードに再接続しました。"
-  },
-  "logRetryIgnored": {
-    "message": "再試行は無視されました。この実行は停止済みです。"
   },
   "logVortexNotice": {
     "message": "Vortex を起動しておく必要があります。ファイルは送信した時点で記録されます — Vortex が実際に受け取ったかどうかをブラウザーは確認できません。"
@@ -1003,14 +1000,6 @@
   },
   "logRunStopped": {
     "message": "コレクションのダウンロードを停止しました: $1",
-    "placeholders": {
-      "a": {
-        "content": "$1"
-      }
-    }
-  },
-  "logRetryFailed": {
-    "message": "再試行に失敗しました: $1",
     "placeholders": {
       "a": {
         "content": "$1"
@@ -1950,6 +1939,9 @@
       "code": { "content": "$1" },
       "n": { "content": "$2" }
     }
+  },
+  "logRetryNext": {
+    "message": "次に再試行します: $1"
   },
   "logVortexHandoffSummary": {
     "message": "$COUNT$ 個のファイルを Vortex に渡しました。Vortex のダウンロードタブを確認してください。足りないものがあれば、もう一度実行するだけです。送信済みファイルは「ダウンロード済み」ではなく「送信済み」として記録され、Vortex は既にあるファイルをスキップするため、足りないものだけが再ダウンロードされます。",

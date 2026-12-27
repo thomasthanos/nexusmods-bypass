@@ -225,11 +225,19 @@ async function rejectsCode(action, code, message) {
     KingdomComeDeliverance2: ['kingdomcomedeliverance2', 7286],
     DragonsDogma2: ['dragonsdogma2', 6234],
     NieRAutomata: ['nierautomata', 1950],
-    Terraria: ['terraria', 549]
+    Terraria: ['terraria', 549],
+    // Compared on 2026-12-27 with Wabbajack's registry and Nexus's games list.
+    VtMB2: ['vtmbloodlines2', 8298],
+    AmericanMcGeesAlice: ['americanmcgeesalice', 3368],
+    AliceMadnessReturns: ['alicemadnessreturns', 3533],
+    DuneAwakening: ['duneawakening', 7828],
+    DaysGone: ['daysgone', 3803]
   };
   for (const [name, [domain, id]] of Object.entries(mappings)) {
-    assert.equal(Importer.GAMES[name].domain, domain, `${name}: Nexus domain`);
+    assert.equal(Importer.GAMES[name]?.domain, domain, `${name}: Nexus domain`);
     assert.equal(Importer.GAMES[name].id, id, `${name}: Nexus ID`);
+    const { items: [item], skipped } = Importer.analyzeManifest({ Archives: [nexusArchive(name, 12, 34)] });
+    assert.deepEqual([item?.gameId, item?.gameDomain, skipped.length], [id, domain, 0], `${name}: its files are imported`);
   }
   assert.equal(Importer.GAMES.KarrynsPrison, null);
 

@@ -216,13 +216,17 @@ function load(name, url = 'https://www.nexusmods.com/skyrimspecialedition/mods/1
 const archivedFilesDone = (async () => {
   const page = 'https://www.nexusmods.com/riseofthetombraider/mods/23';
   const w = load('mod-files-archived.html', `${page}?tab=files&category=archived`);
+  const style = w.document.createElement('style');
+  style.textContent = fs.readFileSync(path.join(root, 'src/content/content-styles.css'), 'utf8');
+  w.document.head.append(style);
   w.NexusExt.Storage = { getSettings: async () => ({ ...w.NXTK.DEFAULTS }) };
   for (const file of ['src/lib/download-url-parser.js', 'src/content/nnw.js']) w.eval(fs.readFileSync(path.join(root, file), 'utf8'));
   const NNW = w.NexusExt.NNW;
   NNW.updateConfig({ ...w.NXTK.DEFAULTS, HandleArchivedFiles: true });
   NNW.archivedFileHandler();
   const box = (id) => w.document.getElementById(`file-expander-header-${id}`).nextElementSibling.querySelector('.accordion-downloads');
-  const links = (id) => [...box(id).querySelectorAll('a')].map((a) => a.href);
+  const links = (id) => [...box(id).children].filter((part) => w.getComputedStyle(part).display !== 'none')
+    .flatMap((part) => (part.tagName === 'A' ? [part] : [...part.querySelectorAll('a')])).map((a) => a.href);
   const buttons = (id) => [`${page}?tab=files&file_id=${id}&nmm=1`, `${page}?tab=files&file_id=${id}`];
   for (const id of ['301', '202', '101']) {
     assert.deepEqual(links(id), buttons(id), `archived file ${id} gets its own Mod manager and Manual download buttons`);
@@ -234,7 +238,7 @@ const archivedFilesDone = (async () => {
   assert.deepEqual(links('92'), buttons('92'), 'a file with no box of its own never takes the next file\'s');
   assert.deepEqual([...w.document.querySelectorAll('#file-row-66 a')].map((a) => a.href), buttons('66'),
     'a file wrapped on its own finds the box beside it');
-  const added = () => w.document.querySelectorAll('.accordion-downloads[data-nxtk-done] a').length;
+  const added = () => w.document.querySelectorAll('.accordion-downloads[data-nxtk-done] > a').length;
   NNW.archivedFileHandler();
   assert.equal(added(), 12, 'a second pass adds nothing');
 

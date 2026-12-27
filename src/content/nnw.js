@@ -30,6 +30,8 @@ window.NexusExt = window.NexusExt || {};
   let fallbackWatchdogDeadline = 0;
   let downloadAttemptSequence = 0;
   let downloadNavigationSequence = 0;
+  let modPageSequence = 0;
+  let shownModPage = '';
   let nativeFallbackKey = '';
   let nativeFallbackIsNMM = null;
   let nativeFallbackAutoStartPending = false;
@@ -231,6 +233,33 @@ window.NexusExt = window.NexusExt || {};
     }
   }
 
+  // Whether a link leads to the page of the mod shown here, on any of its tabs. Nexus writes the same address
+  // with and without /games in front.
+  function isThisModPage(href) {
+    const page = (value) => getModPagePath(value).toLowerCase().replace(/^(https:\/\/[^/]+)\/games\//, '$1/');
+    return !!page() && page(href) === page();
+  }
+
+  // Whether a link asks for a file of the mod shown here: on the mod's own page, or by one of Nexus's download
+  // routes that names no other game. A click on any other link is the browser's. Descriptions link to files of
+  // other mods, games and sites, and those were asked for under this page's game number: a Fallout 4 file's link
+  // on a Skyrim page downloaded the Skyrim file with that number, and a link to another site never opened.
+  const DOWNLOAD_ROUTE = /^\/(?:Core\/Libs\/Common\/(?:Widgets\/(?:ModRequirementsPopUp|DownloadPopUp)|Managers\/Downloads)|api\/files\/(\d{1,16})(?:\/download)?)\/?$/i;
+  function isOwnDownloadLink(href) {
+    try {
+      const url = new URL(href, location.href);
+      if (url.origin !== location.origin) return false;
+      const route = DOWNLOAD_ROUTE.exec(url.pathname);
+      if (!route) return url.searchParams.has('file_id') && isThisModPage(url.href);
+      const itsGame = String(Math.floor(Number(route[1] || 0) / 2 ** 32) || '')
+        || url.searchParams.get('game_id') || url.searchParams.get('game');
+      const gameId = getGameId();
+      return !itsGame || !gameId || itsGame === gameId;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // nmm=1 asks for the mod-manager link; anything else (nmm=0, nmmx=1) does not.
   function hrefWantsNmm(href) {
     try {
@@ -398,8 +427,9 @@ window.NexusExt = window.NexusExt || {};
   }
   function nexusPanelOf(host) {
     const section = host?.shadowRoot?.querySelector('#download-section');
+    const fileRow = section && nexusFileRowOf(host);
     for (const child of section?.children || []) {
-      if (child.hasAttribute(RD_UI_ATTR)) continue;
+      if (child === fileRow || child.hasAttribute(RD_UI_ATTR)) continue;
       const read = readNexusPanel(child);
       if (read.state) return { panel: child, ...read };
     }
@@ -589,15 +619,7 @@ window.NexusExt = window.NexusExt || {};
   }
 
   function isCloudflareChallengeDocument() {
-    try {
-      if (/just a moment|attention required|checking your browser|security verification/i.test(document.title || '')) {
-        return true;
-      }
-      if (document.documentElement?.classList?.contains('cf-chl-interstitial')) return true;
-      return !!document.querySelector('#challenge-form');
-    } catch (_) {
-      return false;
-    }
+    return globalThis.NXTKResponseClassifier?.isChallengeDocument(document) === true;
   }
 
   // A mod Nexus will not show (removed, hidden, unpublished, missing) is served as a notice where the mod
@@ -777,10 +799,15 @@ window.NexusExt = window.NexusExt || {};
     return downloadAttemptSequence;
   }
 
-  function invalidateDownloadAttempts() {
+  // Ends the lookups that belonged to what was left: an automatic start's with any change of address, a click's
+  // only with its mod. The file someone clicked was dropped without a word when they looked at another tab of
+  // the mod meanwhile.
+  function invalidateDownloadAttempts({ sameMod = false } = {}) {
     cancelScheduledTabClose();
-    downloadAttemptSequence += 1;
     downloadNavigationSequence += 1;
+    if (sameMod) return;
+    downloadAttemptSequence += 1;
+    modPageSequence += 1;
   }
 
   globalThis.addEventListener?.('pagehide', invalidateDownloadAttempts);
@@ -831,6 +858,7 @@ window.NexusExt = window.NexusExt || {};
       upsellBlocker();
       archivedFileHandler();
       expandRequirementsSection();
+      dressPageSignInBox();
       if (apiFileListWanted()) loadApiFileList();
     }).catch((cause) => Logger.warn('Could not apply page enhancements:', cause));
   }
@@ -1420,28 +1448,23 @@ window.NexusExt = window.NexusExt || {};
     return best;
   }
 
+  // Puts our text over the button's label and remembers the label, also one Nexus has drawn anew meanwhile. A
+  // button with no text of its own is an icon and stays one: its colour and spoken name say what goes on.
   function applyButtonLabel(button, text) {
     const original = button._nxtkOriginalButtonState;
-    let node = original?.labelNode;
-    if (!node || !node.isConnected) {
-      node = findButtonLabelNode(button);
-      if (original) original.labelNode = node;
-    }
-    if (node) {
-      if (node.nodeValue !== text) node.nodeValue = text;
-    } else {
-      button.textContent = text;
-    }
+    const node = original.labelNode?.isConnected ? original.labelNode : findButtonLabelNode(button);
+    original.labelNode = node;
+    if (node && node.nodeValue !== original.stateText) original.text = node.nodeValue;
+    original.stateText = text;
+    if (node && node.nodeValue !== text) node.nodeValue = text;
     button.setAttribute?.('aria-label', text);
   }
 
   function setButtonState(button, state, message) {
     if (!button._nxtkOriginalButtonState) {
-      const labelNode = findButtonLabelNode(button);
       button._nxtkOriginalButtonState = {
-        labelNode,
-        text: labelNode ? labelNode.nodeValue : button.textContent,
         ariaLabel: button.getAttribute?.('aria-label') ?? null,
+        styled: button.hasAttribute?.('style') === true,
         color: button.style.color
       };
     }
@@ -1453,9 +1476,12 @@ window.NexusExt = window.NexusExt || {};
     };
     const config = stateConfig[state] || stateConfig.error;
     const original = button._nxtkOriginalButtonState;
-    original.stateText = config.text;
     applyButtonLabel(button, config.text);
     button.style.color = config.color;
+    clearTimeout(original.timer);
+    if (state !== 'waiting') {
+      original.timer = setTimeout(() => restoreButtonState(button), state === 'error' ? ERROR_STATE_MS : SENT_STATE_MS);
+    }
     // A framework re-render puts its own label back; keep ours until the state is restored.
     if (!original.observer && typeof MutationObserver === 'function') {
       original.observer = new MutationObserver(() => {
@@ -1475,12 +1501,13 @@ window.NexusExt = window.NexusExt || {};
   function restoreButtonState(button) {
     const original = button?._nxtkOriginalButtonState;
     if (!original) return;
+    clearTimeout(original.timer);
     original.observer?.disconnect();
-    if (original.labelNode?.isConnected) original.labelNode.nodeValue = original.text;
-    else if (!original.labelNode) button.textContent = original.text;
+    if (original.labelNode?.nodeValue === original.stateText) original.labelNode.nodeValue = original.text;
     if (original.ariaLabel === null) button.removeAttribute?.('aria-label');
     else button.setAttribute?.('aria-label', original.ariaLabel);
     button.style.color = original.color;
+    if (!original.styled && !button.getAttribute?.('style')) button.removeAttribute?.('style');
     delete button._nxtkOriginalButtonState;
   }
 
@@ -1845,8 +1872,10 @@ window.NexusExt = window.NexusExt || {};
   // "Open Vortex?" dialog can stay up well past 8 s before it is cancelled.
   const SINGLE_HANDOFF_MAX_MS = NXTK.PROTOCOL_BLUR_OPENED_MS ?? 20000;
 
-  // How long "Sent to Vortex" stays on the button and in the status toast.
+  // How long "Sent to Vortex" stays on the button and in the status toast, and "Downloading!" on the button. The
+  // reason of a failure stays longer, to be read.
   const SENT_STATE_MS = 2500;
+  const ERROR_STATE_MS = 10000;
 
   async function runDownload(given) {
     // Every start goes by the file id: a uid from the modal or the API route is the same file, and was
@@ -1883,8 +1912,12 @@ window.NexusExt = window.NexusExt || {};
     // while every pending lookup from a page that was left must stop before handing its link off.
     const navigationId = downloadNavigationSequence;
     const navigationKey = location.origin + location.pathname + location.search;
-    const isCurrentPage = () => navigationId === downloadNavigationSequence
-      && navigationKey === location.origin + location.pathname + location.search;
+    const modPageId = modPageSequence;
+    const modPage = getModPagePath();
+    const isCurrentPage = button
+      ? () => modPageId === modPageSequence && modPage === getModPagePath()
+      : () => navigationId === downloadNavigationSequence
+        && navigationKey === location.origin + location.pathname + location.search;
     try {
       const page = new URL(href || location.href, location.href);
       lastRunContext = { filePageUrl: NXTK.isSafeNexusPageUrl(page.href) ? page.href : '', method: isNMM ? 'vortex' : 'browser' };
@@ -2043,14 +2076,7 @@ window.NexusExt = window.NexusExt || {};
       Logger.info('Vortex hand-off: link sent, showing "Sent to Vortex"');
       handoffVerdict = watchSingleHandoff(promptGate);
       handoffVerdict.then((opened) => { if (!opened) options.claim?.release?.(); }, () => undefined);
-      if (button) {
-        setButtonState(button, 'sent');
-        // Per button: a start on another file moments later used to leave "Sent to Vortex" on this one.
-        button._nxtkSentAttempt = attemptId;
-        setTimeout(() => {
-          if (button._nxtkSentAttempt === attemptId && button.isConnected) restoreButtonState(button);
-        }, SENT_STATE_MS);
-      }
+      if (button) setButtonState(button, 'sent');
     } else {
       const managed = await startManagedFileDownload(finalUrl, fileId, isCurrentPage);
       if (!managed.started) {
@@ -2081,9 +2107,10 @@ window.NexusExt = window.NexusExt || {};
       const closeNow = async () => {
         closeTabTimer = null;
         closeTabToast = null;
-        if (attemptId !== downloadAttemptSequence) return;
+        const stillHere = () => attemptId === downloadAttemptSequence && isCurrentPage();
+        if (!stillHere()) return;
         const opened = await handoffVerdict;
-        if (!opened || attemptId !== downloadAttemptSequence) return;
+        if (!opened || !stillHere()) return;
         NXTK.flushDebugLog?.();
         safeSendMessage({ type: 'CLOSE_TAB' });
       };
@@ -2120,8 +2147,6 @@ window.NexusExt = window.NexusExt || {};
 
     const OWN_UI_SELECTOR = `.nxtk-close-toast, .nxtk-modal-backdrop, .nxtk-modal, #nxtk-extension-root, #nxtk-dropdown-portal, #nxtk-settings-fab, [${RD_UI_ATTR}]`;
     const IGNORE_ANCESTORS = 'nav, .nav, .pagination, .comment-container, .comment-content, .forum-post, .header-nav, .search-results, .nxtk-deck';
-    const DOWNLOAD_HREF_PATTERNS = ['/Core/Libs/Common/', 'tab=files&file_id=', 'file_id=', 'ModRequirementsPopUp', '/api/files/'];
-    const isDownloadHref = (href) => DOWNLOAD_HREF_PATTERNS.some(p => href.includes(p));
 
     // Registered on window in the capture phase: it runs before any handler Nexus puts on the page,
     // its shadow roots or the button itself, so when the extension takes a click Nexus never sees it
@@ -2133,6 +2158,7 @@ window.NexusExt = window.NexusExt || {};
       // The extension's own UI (toasts with "Keep open", dialogs, the deck) is never a Nexus download.
       if (path.some((node) => node?.closest && node.matches?.(OWN_UI_SELECTOR))) return;
       noteFileClick(path);
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 
       if (cfg.SkipRequirements && path.length) {
         const modal = path.find((node) => DOWNLOAD_MODAL_TAGS.has(node?.tagName));
@@ -2159,8 +2185,6 @@ window.NexusExt = window.NexusExt || {};
         }
       }
 
-      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-
       // The first link or button on the click's path, shadow DOM included (event.target is retargeted
       // to the shadow host, which hid links inside Nexus's file cards from this check).
       const element = path.find((node) => node?.tagName === 'A' || node?.tagName === 'BUTTON')
@@ -2183,7 +2207,7 @@ window.NexusExt = window.NexusExt || {};
           ));
         return;
       }
-      if (!isDownloadHref(linkHref)) return;
+      if (!isOwnDownloadLink(linkHref)) return;
       const fileId = fileIdFromHref(linkHref);
       if (!fileId) return;
       const isNMM = hrefWantsNmm(linkHref) || matchesAny(element, 'modManagerControl');
@@ -2277,8 +2301,8 @@ window.NexusExt = window.NexusExt || {};
       // A click inside the modal is the modal's own button; it must not replace the file it is for.
       if (path.some((node) => DOWNLOAD_MODAL_TAGS.has(node?.tagName))) return;
       for (const node of path) {
-        const id = fileIdFromNode(node)
-          || (node?.tagName === 'A' ? fileIdFromHref(node.href || node.getAttribute?.('href') || '') : '');
+        const href = node?.tagName === 'A' ? node.href || node.getAttribute?.('href') || '' : '';
+        const id = fileIdFromNode(node) || (href && isOwnDownloadLink(href) ? fileIdFromHref(href) : '');
         if (/^\d{1,12}$/.test(String(id || ''))) {
           lastFileClick = { id: String(id), at: Date.now() };
           return;
@@ -2290,9 +2314,11 @@ window.NexusExt = window.NexusExt || {};
     }
     function isModalDownloadAction(button) {
       if (isDismissControl(button)) return false;
-      if (classifyDownloadControl(button)) return true;
       const href = button.href || button.getAttribute?.('href') || '';
-      if (href && isDownloadHref(href)) return true;
+      if (href && isOwnDownloadLink(href)) return true;
+      // The window also lists the mods the file needs: their links open those mods, whatever they are called.
+      if (/^https?:/i.test(href) && !isThisModPage(href)) return false;
+      if (classifyDownloadControl(button)) return true;
       return textIs(controlLabel(button), 'downloadWord', ['download']);
     }
 
@@ -2396,6 +2422,8 @@ window.NexusExt = window.NexusExt || {};
     return buttons.filter((button) => {
       const Sel = globalThis.NexusSelectors;
       const buttonText = normalizeText(button.textContent);
+      // Nexus's id says what the button is in any language. A label with a number in it still counts down.
+      if (button.id === 'slowDownloadButton' && buttonText && !/\p{N}/u.test(buttonText)) return true;
       const isSlow = Sel ? Sel.textMatches(buttonText, 'slowDownload') : buttonText.includes('slow download');
       if (!isSlow) return false;
       if (button.id === 'slowDownloadButton') return true;
@@ -2511,6 +2539,7 @@ window.NexusExt = window.NexusExt || {};
   const resumableCards = new WeakMap();
 
   function syncResumableCards() {
+    dressPageSignInBox();
     for (const root of getSearchRoots(document)) {
       for (const host of root.querySelectorAll('mod-file-download')) {
         if (resumableCards.has(host) || !host.shadowRoot) continue;
@@ -2533,6 +2562,10 @@ window.NexusExt = window.NexusExt || {};
     entry.scheduled = false;
     ensureRdStyle(host.shadowRoot);
     renderFileRow(host, entry);
+    const panel = nexusPanelOf(host)?.panel;
+    // Nexus's panel is one box in a wrapper.
+    dressNexusBoxes(host.shadowRoot, 'nxtk-nexus-panel', [panel?.children.length === 1 ? panel.firstElementChild : panel]);
+    dressNexusBoxes(host.shadowRoot, 'nxtk-nexus-gate', signInBoxesIn(host.shadowRoot));
     if (!offersResumableChoice(host)) return;
     skipNexusCountdown(host);
     renderLargeFileChooser(host);
@@ -2546,7 +2579,31 @@ window.NexusExt = window.NexusExt || {};
     const style = document.createElement('style');
     style.dataset.nxtkRd = '1';
     style.textContent = RD_CARD_CSS;
-    root.append(style);
+    (root.head || root).append(style);
+  }
+
+  // Two boxes of Nexus's own get the extension's look: the panel of a download under way, and the sign-in box a
+  // signed-out visitor gets. Each is told by what is in it and marked with a class of ours, and the mark goes
+  // when the box says something else. Rules on Nexus's utility classes also caught its other boxes: requirements,
+  // permissions, notices.
+  function dressNexusBoxes(root, mark, boxes) {
+    for (const box of root.querySelectorAll(`.${mark}`)) if (!boxes.includes(box)) box.classList.remove(mark);
+    for (const box of boxes) {
+      if (box?.tagName !== 'DIV' || box.classList.contains(mark)) continue;
+      ensureRdStyle(root.getRootNode());
+      box.classList.add(mark);
+    }
+  }
+
+  // An icon with a sentence, and under it a link to register.
+  function signInBoxesIn(root) {
+    return Array.from(root.querySelectorAll('a[href^="https://users.nexusmods.com/register"]'), (link) => link.parentElement?.parentElement)
+      .filter((box) => Array.from(box?.children || []).some((row) => Array.from(row.children).some((part) => part.matches('svg + p'))));
+  }
+
+  function dressPageSignInBox() {
+    const section = document.getElementById('section');
+    if (section) dressNexusBoxes(section, 'nxtk-nexus-gate', signInBoxesIn(section));
   }
 
   function rdEl(tag, className, text = '') {
@@ -3058,19 +3115,17 @@ window.NexusExt = window.NexusExt || {};
   }
 
   // Inside the card's shadow root, where the page's extension stylesheet does not reach. The --nxtk-*
-  // colours are set on the page's :root and carry into the shadow root.
+  // colours are set on the page's :root and carry into the shadow root. Of Nexus's own boxes it styles only
+  // those marked nxtk-nexus-* (dressNexusBoxes).
   const RD_CARD_CSS = `
-
-/* Keep Nexus account-gate controls native; match their structure rather than mutable utility classes.
-   Also included in RD_CARD_CSS for the download component's shadow root. */
-div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/register"]){box-sizing:border-box;width:100%;display:flex;flex-direction:column;align-items:stretch;gap:18px;padding:20px 22px;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.45));border-radius:var(--nxtk-radius-md,16px);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),var(--nxtk-glass-tint-deep,rgba(10,12,22,.92));box-shadow:0 18px 44px rgba(0,0,0,.35);color:var(--nxtk-text,#eceaf2);font:400 14px/1.45 "Inter",system-ui,sans-serif}
-div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/register"]) > div{display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
-div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/register"]) > div > svg{flex-shrink:0;color:var(--nxtk-accent-hover,#ecaa5a)}
-div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/register"]) p{flex:1;min-width:0;margin:0;color:var(--nxtk-text-bright,#f8f8fc);font:700 15px/1.5 "Inter",system-ui,sans-serif;overflow-wrap:anywhere}
-div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/register"]) :is(button,a){box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:1 1 120px;min-height:42px;max-width:100%;padding:10px 18px;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.45));border-radius:var(--nxtk-radius-sm,12px);background:var(--nxtk-glass-tint-soft,rgba(28,30,44,.7));color:var(--nxtk-text-bright,#f8f8fc);font:600 14px/1.4 "Inter",system-ui,sans-serif;text-decoration:none;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
-div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/register"]) button{background:linear-gradient(135deg,var(--nxtk-accent,#d98f40),var(--nxtk-accent-dim,#b87a30));color:#fff}
-div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/register"]) :is(button,a):hover{border-color:var(--nxtk-accent-hover,#ecaa5a);box-shadow:var(--nxtk-accent-glow,0 0 20px rgba(217,143,64,.24))}
-div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/register"]) :is(button,a):focus-visible{outline:2px solid var(--nxtk-accent-hover,#ecaa5a);outline-offset:3px}
+div.nxtk-nexus-gate{box-sizing:border-box;width:100%;display:flex;flex-direction:column;align-items:stretch;gap:18px;padding:20px 22px;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.45));border-radius:var(--nxtk-radius-md,16px);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),var(--nxtk-glass-tint-deep,rgba(10,12,22,.92));box-shadow:0 18px 44px rgba(0,0,0,.35);color:var(--nxtk-text,#eceaf2);font:400 14px/1.45 "Inter",system-ui,sans-serif}
+.nxtk-nexus-gate > div{display:flex;align-items:center;gap:12px;min-width:0;flex-wrap:wrap}
+.nxtk-nexus-gate > div > svg{flex-shrink:0;color:var(--nxtk-accent-hover,#ecaa5a)}
+.nxtk-nexus-gate p{flex:1;min-width:0;margin:0;color:var(--nxtk-text-bright,#f8f8fc);font:700 15px/1.5 "Inter",system-ui,sans-serif;overflow-wrap:anywhere}
+.nxtk-nexus-gate :is(button,a){box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:1 1 120px;min-height:42px;max-width:100%;padding:10px 18px;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.45));border-radius:var(--nxtk-radius-sm,12px);background:var(--nxtk-glass-tint-soft,rgba(28,30,44,.7));color:var(--nxtk-text-bright,#f8f8fc);font:600 14px/1.4 "Inter",system-ui,sans-serif;text-decoration:none;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+.nxtk-nexus-gate button{background:linear-gradient(135deg,var(--nxtk-accent,#d98f40),var(--nxtk-accent-dim,#b87a30));color:#1d1409}
+.nxtk-nexus-gate :is(button,a):hover{border-color:var(--nxtk-accent-hover,#ecaa5a);box-shadow:var(--nxtk-accent-glow,0 0 20px rgba(217,143,64,.24))}
+.nxtk-nexus-gate :is(button,a):focus-visible{outline:2px solid var(--nxtk-accent-hover,#ecaa5a);outline-offset:3px}
 .${RD_CARD_CLASS}{display:flex;flex-direction:column;gap:12px;padding:20px 22px;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.45));border-radius:var(--nxtk-radius-md,16px);background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),var(--nxtk-glass-tint-deep,rgba(10,12,22,.92));box-shadow:0 18px 44px rgba(0,0,0,.35),var(--nxtk-accent-glow,0 0 24px rgba(217,143,64,.35));color:var(--nxtk-text,#eceaf2);font:400 14px/1.45 "Inter",system-ui,sans-serif;text-align:left}
 .nxtk-rd-head,.nxtk-rd-status{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .nxtk-rd-title{color:var(--nxtk-text-bright,#f8f8fc);font-size:15px;font-weight:700}
@@ -3085,7 +3140,7 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
 .nxtk-rd-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .nxtk-rd-btn{min-height:36px;padding:9px 16px;border:1px solid var(--nxtk-border,rgba(255,255,255,.1));border-radius:var(--nxtk-radius-sm,12px);background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,.02)),var(--nxtk-glass-tint-soft,rgba(28,30,44,.7));color:var(--nxtk-text-bright,#f8f8fc);font:600 13px/1 "Inter",system-ui,sans-serif;cursor:pointer;transition:transform .18s,border-color .18s}
 .nxtk-rd-btn:hover{transform:translateY(-1px);border-color:var(--nxtk-border-strong,rgba(255,255,255,.18))}
-.nxtk-rd-btn.is-primary{border-color:var(--nxtk-accent-border,rgba(217,143,64,.45));background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.02)),linear-gradient(135deg,var(--nxtk-accent,#d98f40),var(--nxtk-accent-dim,#b87a30));color:#fff}
+.nxtk-rd-btn.is-primary{border-color:var(--nxtk-accent-border,rgba(217,143,64,.45));background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.02)),linear-gradient(135deg,var(--nxtk-accent,#d98f40),var(--nxtk-accent-dim,#b87a30));color:#1d1409}
 .nxtk-rd-link{margin-left:auto;padding:0;border:0;background:none;color:var(--nxtk-text-muted,rgba(236,234,242,.62));font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
 .nxtk-rd-link:hover{color:var(--nxtk-accent-hover,#ecaa5a)}
 .nxtk-rd-btn:focus-visible,.nxtk-rd-link:focus-visible,.nxtk-rd-file-download:focus-visible{outline:2px solid var(--nxtk-accent-hover,#ecaa5a);outline-offset:2px}
@@ -3097,7 +3152,7 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
 .nxtk-rd-file-icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .nxtk-rd-file-name{flex:1;min-width:0;overflow:hidden;color:var(--nxtk-text-bright,#f8f8fc);font-weight:600;text-overflow:ellipsis;white-space:nowrap}
 .nxtk-rd-file-size{flex-shrink:0;padding:3px 10px;border:1px solid var(--nxtk-border,rgba(255,255,255,.1));border-radius:999px;background:rgba(255,255,255,.05);color:var(--nxtk-text-muted,rgba(236,234,242,.62));font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.nxtk-rd-file-download{flex-shrink:0;margin-left:auto;padding:6px 16px;white-space:nowrap;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.45));border-radius:999px;background:linear-gradient(135deg,var(--nxtk-accent,#d98f40),var(--nxtk-accent-dim,#b87a30));color:#fff;font:600 13px/1 "Inter",system-ui,sans-serif;cursor:pointer;transition:transform .18s,box-shadow .18s}
+.nxtk-rd-file-download{flex-shrink:0;margin-left:auto;padding:6px 16px;white-space:nowrap;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.45));border-radius:999px;background:linear-gradient(135deg,var(--nxtk-accent,#d98f40),var(--nxtk-accent-dim,#b87a30));color:#1d1409;font:600 13px/1 "Inter",system-ui,sans-serif;cursor:pointer;transition:transform .18s,box-shadow .18s}
 .nxtk-rd-file-download:hover{transform:translateY(-1px);box-shadow:var(--nxtk-accent-glow,0 0 24px rgba(217,143,64,.35))}
 .nxtk-rd-file-download:active{transform:translateY(0) scale(.98)}
 [data-nxtk-ask]>.nxm-modal-backdrop{background:rgba(8,10,18,.55);-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%)}
@@ -3122,22 +3177,22 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
 .nxtk-rd-option:focus-visible,.nxtk-rd-close:focus-visible,.nxtk-rd-ask-more:focus-visible{outline:2px solid var(--nxtk-accent-hover,#ecaa5a);outline-offset:2px}
 @media (max-width:560px){.nxtk-rd-ask{padding:20px}.nxtk-rd-options{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.nxtk-rd-bar>span,.nxtk-rd-btn,.nxtk-rd-option,.nxtk-rd-close,.nxtk-rd-file-download{transition:none}.nxtk-rd-ask{animation:none}}
-#download-section .bg-surface-low,.space-y-6>.bg-surface-low,.rounded.bg-surface-low{position:relative;isolation:isolate;box-sizing:border-box;width:100%;margin-top:14px;padding:22px 26px!important;border:1px solid var(--nxtk-border,rgba(255,255,255,.1))!important;border-radius:var(--nxtk-radius-md,16px)!important;background:radial-gradient(circle at 50% -10%,rgba(217,143,64,.14),transparent 65%),linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),var(--nxtk-glass-tint-deep,rgba(10,12,22,.94))!important;box-shadow:inset 0 1px 0 0 rgba(255,255,255,.12),0 16px 40px rgba(0,0,0,.38),var(--nxtk-accent-glow,0 0 24px rgba(217,143,64,.2))!important;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);color:var(--nxtk-text,#eceaf2)!important;font:400 14px/1.5 "Inter",system-ui,sans-serif!important;text-align:center!important;transition:border-color .2s,box-shadow .2s}
-#download-section .bg-surface-low:hover,.space-y-6>.bg-surface-low:hover{border-color:var(--nxtk-accent-border,rgba(217,143,64,.45))!important;box-shadow:inset 0 1px 0 0 rgba(255,255,255,.16),0 20px 48px rgba(0,0,0,.45),var(--nxtk-accent-glow,0 0 28px rgba(217,143,64,.3))!important}
-#download-section .bg-surface-low::after,.space-y-6>.bg-surface-low::after{content:"NexusMods Bypass";position:absolute;top:14px;right:16px;padding:3px 10px;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.4));border-radius:999px;background:var(--nxtk-accent-soft,rgba(217,143,64,.15));color:var(--nxtk-accent-hover,#ecaa5a);font:600 11px/1 "Inter",system-ui,sans-serif;letter-spacing:.3px;pointer-events:none;opacity:.92}
-#download-section .bg-surface-low .font-semibold,.space-y-6>.bg-surface-low .font-semibold{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;margin:0 0 8px!important;color:var(--nxtk-text-bright,#f8f8fc)!important;font-size:16px!important;font-weight:700!important;letter-spacing:-.2px!important;line-height:1.35!important}
-#download-section .bg-surface-low .font-semibold::before,.space-y-6>.bg-surface-low .font-semibold::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--nxtk-accent,#d98f40);box-shadow:0 0 10px var(--nxtk-accent,#d98f40),0 0 4px #fff;animation:nxtk-pulse-dot 1.8s ease-in-out infinite}
+div.nxtk-nexus-panel{position:relative;isolation:isolate;box-sizing:border-box;width:100%;margin-top:14px;padding:22px 26px!important;border:1px solid var(--nxtk-border,rgba(255,255,255,.1))!important;border-radius:var(--nxtk-radius-md,16px)!important;background:radial-gradient(circle at 50% -10%,rgba(217,143,64,.14),transparent 65%),linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.01)),var(--nxtk-glass-tint-deep,rgba(10,12,22,.94))!important;box-shadow:inset 0 1px 0 0 rgba(255,255,255,.12),0 16px 40px rgba(0,0,0,.38),var(--nxtk-accent-glow,0 0 24px rgba(217,143,64,.2))!important;-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);color:var(--nxtk-text,#eceaf2)!important;font:400 14px/1.5 "Inter",system-ui,sans-serif!important;text-align:center!important;transition:border-color .2s,box-shadow .2s}
+.nxtk-nexus-panel:hover{border-color:var(--nxtk-accent-border,rgba(217,143,64,.45))!important;box-shadow:inset 0 1px 0 0 rgba(255,255,255,.16),0 20px 48px rgba(0,0,0,.45),var(--nxtk-accent-glow,0 0 28px rgba(217,143,64,.3))!important}
+.nxtk-nexus-panel::after{content:"NexusMods Bypass";position:absolute;top:14px;right:16px;padding:3px 10px;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.4));border-radius:999px;background:var(--nxtk-accent-soft,rgba(217,143,64,.15));color:var(--nxtk-accent-hover,#ecaa5a);font:600 11px/1 "Inter",system-ui,sans-serif;letter-spacing:.3px;pointer-events:none;opacity:.92}
+.nxtk-nexus-panel .font-semibold{display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;margin:0 0 8px!important;color:var(--nxtk-text-bright,#f8f8fc)!important;font-size:16px!important;font-weight:700!important;letter-spacing:-.2px!important;line-height:1.35!important}
+.nxtk-nexus-panel .font-semibold::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--nxtk-accent,#d98f40);box-shadow:0 0 10px var(--nxtk-accent,#d98f40),0 0 4px #fff;animation:nxtk-pulse-dot 1.8s ease-in-out infinite}
 @keyframes nxtk-pulse-dot{0%,100%{opacity:.45;transform:scale(.85)}50%{opacity:1;transform:scale(1.2);box-shadow:0 0 16px var(--nxtk-accent,#d98f40),0 0 6px #fff}}
-#download-section .bg-surface-low p:not(.font-semibold),.space-y-6>.bg-surface-low p:not(.font-semibold),#download-section .bg-surface-low .text-neutral-moderate,.space-y-6>.bg-surface-low .text-neutral-moderate{margin:4px 0 0!important;color:var(--nxtk-text-muted,rgba(236,234,242,.7))!important;font-size:13.5px!important;line-height:1.5!important}
-#download-section .bg-surface-low a.nxm-link,#download-section .bg-surface-low a,.space-y-6>.bg-surface-low a.nxm-link,.space-y-6>.bg-surface-low a{display:inline-flex!important;align-items:center!important;gap:6px!important;margin-left:8px!important;padding:5px 14px!important;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.45))!important;border-radius:999px!important;background:var(--nxtk-accent-soft,rgba(217,143,64,.16))!important;color:var(--nxtk-accent-hover,#ecaa5a)!important;font-size:13px!important;font-weight:600!important;text-decoration:none!important;cursor:pointer!important;box-shadow:0 2px 8px rgba(0,0,0,.2)!important;vertical-align:middle!important;transition:all .2s cubic-bezier(.32,.72,0,1)!important}
-#download-section .bg-surface-low a.nxm-link:hover,#download-section .bg-surface-low a:hover,.space-y-6>.bg-surface-low a.nxm-link:hover,.space-y-6>.bg-surface-low a:hover{background:rgba(217,143,64,.28)!important;border-color:var(--nxtk-accent,#d98f40)!important;color:#fff!important;box-shadow:0 0 16px rgba(217,143,64,.45),0 4px 12px rgba(0,0,0,.3)!important;transform:translateY(-1px)!important}
-#download-section .bg-surface-low a.nxm-link:active,#download-section .bg-surface-low a:active,.space-y-6>.bg-surface-low a.nxm-link:active,.space-y-6>.bg-surface-low a:active{transform:translateY(0) scale(.98)!important}
-#download-section .bg-surface-low a:focus-visible,.space-y-6>.bg-surface-low a:focus-visible{outline:2px solid var(--nxtk-accent-hover,#ecaa5a)!important;outline-offset:2px!important}
-#download-section .bg-surface-low button:not(.nxm-link),.space-y-6>.bg-surface-low button:not(.nxm-link){min-height:34px!important;padding:8px 16px!important;border:1px solid var(--nxtk-border,rgba(255,255,255,.1))!important;border-radius:var(--nxtk-radius-sm,12px)!important;background:var(--nxtk-glass-tint-soft,rgba(28,30,44,.7))!important;color:var(--nxtk-text-bright,#f8f8fc)!important;font:600 13px/1 "Inter",system-ui,sans-serif!important;cursor:pointer!important;transition:transform .18s,border-color .18s!important}
-#download-section .bg-surface-low button:not(.nxm-link):hover,.space-y-6>.bg-surface-low button:not(.nxm-link):hover{transform:translateY(-1px)!important;border-color:var(--nxtk-border-strong,rgba(255,255,255,.18))!important}
-#download-section .bg-surface-low .h-4,#download-section .bg-surface-low [role=progressbar],.space-y-6>.bg-surface-low .h-4,.space-y-6>.bg-surface-low [role=progressbar]{height:8px!important;overflow:hidden!important;border-radius:999px!important;background:rgba(255,255,255,.08)!important;margin:10px 0!important}
-#download-section .bg-surface-low .h-4>div,#download-section .bg-surface-low [role=progressbar]>*,.space-y-6>.bg-surface-low .h-4>div,.space-y-6>.bg-surface-low [role=progressbar]>*{height:100%!important;border-radius:inherit!important;background:linear-gradient(90deg,var(--nxtk-accent-dim,#b87a30),var(--nxtk-accent-hover,#ecaa5a))!important;box-shadow:var(--nxtk-accent-glow,0 0 24px rgba(217,143,64,.35))!important}
-@media (max-width:560px){#download-section .bg-surface-low::after,.space-y-6>.bg-surface-low::after{position:static;display:inline-block;margin-bottom:12px}}
+.nxtk-nexus-panel p:not(.font-semibold),.nxtk-nexus-panel .text-neutral-moderate{margin:4px 0 0!important;color:var(--nxtk-text-muted,rgba(236,234,242,.7))!important;font-size:13.5px!important;line-height:1.5!important}
+.nxtk-nexus-panel a{display:inline-flex!important;align-items:center!important;gap:6px!important;margin-left:8px!important;padding:5px 14px!important;border:1px solid var(--nxtk-accent-border,rgba(217,143,64,.45))!important;border-radius:999px!important;background:var(--nxtk-accent-soft,rgba(217,143,64,.16))!important;color:var(--nxtk-accent-hover,#ecaa5a)!important;font-size:13px!important;font-weight:600!important;text-decoration:none!important;cursor:pointer!important;box-shadow:0 2px 8px rgba(0,0,0,.2)!important;vertical-align:middle!important;transition:all .2s cubic-bezier(.32,.72,0,1)!important}
+.nxtk-nexus-panel a:hover{background:rgba(217,143,64,.28)!important;border-color:var(--nxtk-accent,#d98f40)!important;color:#fff!important;box-shadow:0 0 16px rgba(217,143,64,.45),0 4px 12px rgba(0,0,0,.3)!important;transform:translateY(-1px)!important}
+.nxtk-nexus-panel a:active{transform:translateY(0) scale(.98)!important}
+.nxtk-nexus-panel a:focus-visible{outline:2px solid var(--nxtk-accent-hover,#ecaa5a)!important;outline-offset:2px!important}
+.nxtk-nexus-panel button:not(.nxm-link){min-height:34px!important;padding:8px 16px!important;border:1px solid var(--nxtk-border,rgba(255,255,255,.1))!important;border-radius:var(--nxtk-radius-sm,12px)!important;background:var(--nxtk-glass-tint-soft,rgba(28,30,44,.7))!important;color:var(--nxtk-text-bright,#f8f8fc)!important;font:600 13px/1 "Inter",system-ui,sans-serif!important;cursor:pointer!important;transition:transform .18s,border-color .18s!important}
+.nxtk-nexus-panel button:not(.nxm-link):hover{transform:translateY(-1px)!important;border-color:var(--nxtk-border-strong,rgba(255,255,255,.18))!important}
+.nxtk-nexus-panel .h-4,.nxtk-nexus-panel [role=progressbar]{height:8px!important;overflow:hidden!important;border-radius:999px!important;background:rgba(255,255,255,.08)!important;margin:10px 0!important}
+.nxtk-nexus-panel .h-4>div,.nxtk-nexus-panel [role=progressbar]>*{height:100%!important;border-radius:inherit!important;background:linear-gradient(90deg,var(--nxtk-accent-dim,#b87a30),var(--nxtk-accent-hover,#ecaa5a))!important;box-shadow:var(--nxtk-accent-glow,0 0 24px rgba(217,143,64,.35))!important}
+@media (max-width:560px){.nxtk-nexus-panel::after{position:static;display:inline-block;margin-bottom:12px}}
 `;
 
   // Nexus builds and relabels the download card after load (and inside shadow roots), so the binding
@@ -3195,13 +3250,14 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
   function interceptRequirementsTab() {
     document.addEventListener('click', function (event) {
       if (!event.isTrusted || event.defaultPrevented || !cfg.SkipRequirements) return;
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       const linkElement = event.composedPath
         ? event.composedPath().find(node =>
             node?.tagName === 'A' &&
             node.href?.includes('tab=requirements')
           )
         : event.target.closest("a[href*='tab=requirements']");
-      if (!linkElement) return;
+      if (!linkElement || !isThisModPage(linkElement.href)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       const linkHref = linkElement.href || linkElement.getAttribute('href') || '';
@@ -3559,9 +3615,9 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
   function upsellBlocker() {
     syncDownloadModals();
     if (!cfg.HidePremiumUpsells) return;
+    startPremiumObserver();
     applyUpsellHiding(document);
     document.querySelectorAll('mod-file-download').forEach(hideCardUpsells);
-    startPremiumObserver();
   }
 
   const UPSELL_FLUSH_DEBOUNCE_MS = 100;
@@ -3611,7 +3667,14 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
     premiumObserver = new MutationObserver((mutations) => {
       let queued = false;
       for (const mutation of mutations) {
-        for (const node of mutation.addedNodes) {
+        let nodes = mutation.addedNodes;
+        // Nexus wrote the classes of a hidden element anew and ours went with them: it is looked at again.
+        if (mutation.type === 'attributes') {
+          if (!mutation.target.dataset.nxtkUpsellHidden || mutation.target.matches('.nxtk-upsell-hidden, .nxtk-ad-hidden')) continue;
+          giveBackUpsellElement(mutation.target);
+          nodes = [mutation.target];
+        }
+        for (const node of nodes) {
           if (node.nodeType !== 1) continue;
           if (node.closest && node.closest("[id^=\"nxtk-\"], .nxtk-deck")) continue;
 
@@ -3656,6 +3719,18 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
     });
     el.classList.add(className);
     el.setAttribute("aria-hidden", "true");
+    premiumObserver?.observe(el, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  function giveBackUpsellElement(el) {
+    let saved = null;
+    try { saved = JSON.parse(el.dataset.nxtkUpsellHidden || 'null'); } catch (_) { }
+    el.classList.remove('nxtk-upsell-hidden');
+    el.classList.remove('nxtk-ad-hidden');
+    if (!saved?.hadClass && !el.classList.length) el.removeAttribute('class');
+    if (typeof saved?.ariaHidden === 'string') el.setAttribute('aria-hidden', saved.ariaHidden);
+    else el.removeAttribute('aria-hidden');
+    delete el.dataset.nxtkUpsellHidden;
   }
 
   function resetUpsellBlocker() {
@@ -3670,16 +3745,7 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
     pendingUpsellNeedsFullScan = false;
 
     const hidden = '.nxtk-upsell-hidden, .nxtk-ad-hidden, [data-nxtk-upsell-hidden]';
-    [document, ...downloadModalRoots()].flatMap((root) => [...root.querySelectorAll(hidden)]).forEach((el) => {
-      let saved = null;
-      try { saved = JSON.parse(el.dataset.nxtkUpsellHidden || 'null'); } catch (_) { }
-      el.classList.remove('nxtk-upsell-hidden');
-      el.classList.remove('nxtk-ad-hidden');
-      if (!saved?.hadClass && !el.classList.length) el.removeAttribute('class');
-      if (typeof saved?.ariaHidden === 'string') el.setAttribute('aria-hidden', saved.ariaHidden);
-      else el.removeAttribute('aria-hidden');
-      delete el.dataset.nxtkUpsellHidden;
-    });
+    [document, ...downloadModalRoots()].flatMap((root) => [...root.querySelectorAll(hidden)]).forEach(giveBackUpsellElement);
 
     document.querySelectorAll('mod-file-download').forEach((host) => {
       host.shadowRoot?.querySelectorAll('.nxtk-shadow-style').forEach((style) => {
@@ -3736,6 +3802,7 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
   function buildArchivedDownloadLink(href, label) {
     const anchor = document.createElement('a');
     anchor.className = 'btn inline-flex';
+    anchor.dataset.nxtkArchive = '1';
     anchor.href = href;
     const span = document.createElement('span');
     span.className = 'flex-label';
@@ -3870,10 +3937,7 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
       cancelArchivedFooterWait = waitForElement('#files-tab-footer', (footer) => {
         if (!cfg.HandleArchivedFiles || !archiveUrl) return;
         const p = footer.querySelector('p');
-        if (p) {
-          p.dataset.nxtkArchiveHidden = '1';
-          p.style.display = 'none';
-        }
+        if (p) p.dataset.nxtkArchiveHidden = '1';
         const hasArchiveBtn = footer.querySelector('[data-nxtk-archive]');
         if (!hasArchiveBtn) {
 
@@ -3882,7 +3946,6 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
             NXTK.t('btnFileArchive', null, 'File archive')
           );
           btn.classList.add('nxtk-archive-btn');
-          btn.dataset.nxtkArchive = '1';
           footer.appendChild(btn);
         }
       });
@@ -3896,7 +3959,7 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
         || String(header?.id || '').match(/^file-expander-header-(\d+)$/)?.[1]
         || apiFileIdForHeader(header);
       const box = findArchivedDownloadBox(header);
-      if (!ARCHIVED_FILE_ID_PATTERN.test(fileId) || !box || box.dataset.nxtkDone) continue;
+      if (!ARCHIVED_FILE_ID_PATTERN.test(fileId) || !box || box.querySelector('[data-nxtk-archive]')) continue;
       // A notice Nexus put in the box, or a file its virus scan flagged, keeps what Nexus shows: buttons
       // there would only lead to a failed download.
       if (box.querySelector('p') || header.querySelector('.icon-tickunsafe')) continue;
@@ -3906,9 +3969,9 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
         continue;
       }
       claimed.add(box);
+      // Beside Nexus's own parts, which the stylesheet hides in a box with this mark.
       box.dataset.nxtkDone = '1';
-      box._nxtkOriginalHtml = box.innerHTML;
-      box.replaceChildren(
+      box.append(
         buildArchivedDownloadLink(
           `${base}?tab=files&file_id=${fileId}&nmm=1`,
           NXTK.t('btnModManagerDownload', null, 'Mod manager download')
@@ -3929,14 +3992,9 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
 
     document.querySelectorAll('[data-nxtk-archive-hidden]').forEach((el) => {
       delete el.dataset.nxtkArchiveHidden;
-      el.style.display = '';
     });
 
     document.querySelectorAll('.accordion-downloads[data-nxtk-done]').forEach((box) => {
-      if (typeof box._nxtkOriginalHtml === 'string') {
-        box.innerHTML = box._nxtkOriginalHtml;
-      }
-      delete box._nxtkOriginalHtml;
       delete box.dataset.nxtkDone;
     });
   }
@@ -3952,6 +4010,7 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
     cfg = await NexusExt.Storage.getSettings();
     NXTK.setForceEnglish(cfg.ForceEnglish);
     NXTK.setDebugLogging?.(cfg.DebugLogs);
+    shownModPage = getModPagePath();
     syncUpsellStylesheet();
     syncNativeFallbackState();
     if (!listenersAttached) {
@@ -3978,7 +4037,9 @@ div:has(> div > svg + p):has(> div > a[href^="https://users.nexusmods.com/regist
   }
 
   async function onNavigate() {
-    invalidateDownloadAttempts();
+    const modPage = getModPagePath();
+    invalidateDownloadAttempts({ sameMod: !!modPage && modPage === shownModPage });
+    shownModPage = modPage;
     clearNativeDownloadPassthrough();
     cfg = await NexusExt.Storage.getSettings();
     syncUpsellStylesheet();

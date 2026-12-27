@@ -1223,7 +1223,7 @@
     "description": "Log line."
   },
   "logCollectionPaused": {
-    "message": "Collection paused. Completed files remain in history, so you can safely retry after resolving the issue.",
+    "message": "The run stopped here. When you start it again, files that were already sent go to Vortex once more, and Vortex skips the ones it has.",
     "description": "Log line after a blocking error."
   },
   "logQueueRateLimited": {
@@ -1240,10 +1240,6 @@
   },
   "logReconnectedBackground": {
     "message": "Reconnected to a collection download still running in the background.",
-    "description": "Log line."
-  },
-  "logRetryIgnored": {
-    "message": "Retry ignored: this collection run was stopped.",
     "description": "Log line."
   },
   "logVortexNotice": {
@@ -1361,15 +1357,6 @@
   "logRunStopped": {
     "message": "Collection download stopped: $1",
     "description": "Log line. $1 is the error text.",
-    "placeholders": {
-      "a": {
-        "content": "$1"
-      }
-    }
-  },
-  "logRetryFailed": {
-    "message": "Retry failed: $1",
-    "description": "Log prefix. $1 is the error text; a link follows in code.",
     "placeholders": {
       "a": {
         "content": "$1"
@@ -2413,6 +2400,10 @@
       "code": { "content": "$1" },
       "n": { "content": "$2" }
     }
+  },
+  "logRetryNext": {
+    "message": "Next to be tried again: $1",
+    "description": "Log line of a running collection, after Retry was pressed for a file that had failed. $1 is the file's name; it is the next file the run tries."
   },
   "logVortexHandoffSummary": {
     "message": "Handed $COUNT$ files to Vortex. Check Vortex's Downloads tab. If any are missing, just run again: sent files are kept as \"sent\", not \"downloaded\", and Vortex skips files it already has, so only the missing ones download again.",

@@ -862,40 +862,6 @@ window.NexusExt = window.NexusExt || {};
       return false;
     }
 
-    async retryMod(mod, { type = null, onSucceeded = null } = {}) {
-      if (!(await this.browserDoneAsking())) {
-        this.ui?.logText(T('logRetryIgnored', 'Retry ignored: this collection run was stopped.'), 'info');
-        return;
-      }
-
-      const result = await this.fetchFreshLink(mod, {}, 'Retry:');
-      if (this.isStopped()) return;
-
-      if (result.downloadUrl) {
-        if (this.handOffDownload(mod, result.downloadUrl, 'Retry:')) {
-          NXTK.bumpTotalDownloads?.();
-          if (type !== null) {
-            try {
-              await this.recordHistoryEntry(NXTK.vortexSentType(type), historyEntryId(mod));
-            } catch (_) { }
-          }
-          onSucceeded?.();
-        }
-        return;
-      }
-
-      const error = this.resolveLinkError(result);
-      this.recordFileFailure(error);
-      const link = `<a href="${escapeHtml(this.fileLinkFor(mod))}" target="_blank" rel="noopener noreferrer">${escapeHtml(mod.file.name)}</a>`;
-      this.ui.log(`${TS('logRetryFailed', [escapeHtml(Errors.toLogMessage(error))], `Retry failed: ${escapeHtml(Errors.toLogMessage(error))}`)} ${link}`, 'error');
-      if (this.showAlertsOnError && error.retryable) {
-        NexusExt.UI.showError(error, {
-          onRetry: () => this.retryMod(mod, { type, onSucceeded }),
-          ...this.errorContextFor(mod)
-        });
-      }
-    }
-
     logSkipped(name, reason) {
       this.ui.logText(TS('logSkippedItem', [name, skipReasonText(reason)],
         `Skipped: ${name} (${skipReasonText(reason)})`), 'info');
@@ -933,6 +899,8 @@ window.NexusExt = window.NexusExt || {};
         account: this.vortexAccountNoted || ''
       };
       this.lastRunSummary = summary;
+      // A run also ends when its page is left: the page after it is not the place for this card.
+      if (this.disposed) return;
       if (!summary.sent.length && !summary.skipped.length && !summary.failed.length) return;
       if (typeof NexusExt.UI?.showRunSummary !== 'function') return;
       // Vortex installs files that arrive one by one with an installer window each (discussion #64). Once they
@@ -942,16 +910,15 @@ window.NexusExt = window.NexusExt || {};
         : '';
       NexusExt.UI.showRunSummary(summary, {
         onAddCollection: collectionLink ? () => { document.location.href = collectionLink; } : null,
-        onRetryFailed: async () => {
-          // The card outlives its run, and a run that ended stopped, blocked or on a sign-in leaves the
-          // status at Stopped, which skipped every retry. Asking for the retries is a new start.
-          if (!this.running && !this.disposed && this.runStatus === STATUS_STOPPED) this.runStatus = STATUS_DOWNLOADING;
-          for (const entry of summary.failed.slice()) {
-            if (this.isStopped()) break;
-            await this.retryMod(entry.mod, { type });
-          }
-        }
+        onRetryFailed: () => this.retryInVortex(summary.failed.map((entry) => entry.mod), type, collection)
       });
+    }
+
+    // Files that failed on their way to Vortex, asked for again: a run like any other, with its claim, the gap
+    // between two links, the waits for Nexus's limits and the stop at a browser check. They used to go out one
+    // after another beside all of that.
+    retryInVortex(mods, type, collection) {
+      return this.downloadMods(mods, type, { collection, partial: true, vortexConfirmed: true });
     }
 
     // The same card for a browser-download run, from what the background queue reported.
@@ -970,6 +937,7 @@ window.NexusExt = window.NexusExt || {};
         note: passed.some((entry) => entry.reason === CANCELED_IN_BROWSER) ? Errors.toLogMessage({ code: CANCELED_IN_BROWSER }) : ''
       };
       this.lastRunSummary = summary;
+      if (this.disposed) return;
       if (!summary.sent.length && !summary.skipped.length && !summary.failed.length) return;
       if (typeof NexusExt.UI?.showRunSummary !== 'function') return;
       const retryable = summary.failed.map((entry) => entry.mod).filter(Boolean);
@@ -1424,9 +1392,15 @@ window.NexusExt = window.NexusExt || {};
       // no Stop or Pause for the rest of the run.
       if (this.running && this.vortexRunProgress) {
         const { done, total } = this.vortexRunProgress;
+        // Setting up the deck marks the run as going on, which resumed one that was paused.
+        const { runStatus, pausedFor } = this;
         this.ui.startDownload(total, { resumed: true });
         this.ui.setProgress(done, total);
-        if (this.runStatus === STATUS_PAUSED) this.ui.setDownloadStatus?.('paused');
+        if (runStatus === STATUS_PAUSED) {
+          this.ui.setDownloadStatus?.('paused');
+          this.pausedFor = '';
+          this.notePausedFor(pausedFor);
+        }
         return true;
       }
       const alreadyWatching = this.running;
@@ -1537,7 +1511,8 @@ window.NexusExt = window.NexusExt || {};
 
     // partial: only some of the type's files (Retry failed, Resend missing), so finishing them all does not
     // make it a complete run of the collection, and the list of the files already here stays.
-    async runCollection(mods, type, { collection = null, partial = false } = {}) {
+    // vortexConfirmed: "Send to Vortex?" was answered when these files were first sent.
+    async runCollection(mods, type, { collection = null, partial = false, vortexConfirmed = false } = {}) {
       this.pausedFor = '';
       const run = this.activeRun;
       const stopped = () => this.isStopped() || (run && !this.isCurrentRun(run));
@@ -1557,7 +1532,7 @@ window.NexusExt = window.NexusExt || {};
         return;
       }
 
-      if (this.downloadMethod === DOWNLOAD_METHOD_VORTEX
+      if (this.downloadMethod === DOWNLOAD_METHOD_VORTEX && !vortexConfirmed
         && typeof NexusExt.UI?.showVortexHandoffModal === 'function') {
         const memory = await NXTK.readVortexOpenState?.();
         if (stopped()) return;
@@ -1598,7 +1573,8 @@ window.NexusExt = window.NexusExt || {};
         const currentHistory = NXTK.summarizeCollectionHistory(
           history[this.gameId][this.collectionId], type, mods.map(historyEntryId)
         );
-        if (currentHistory.downloaded && !skipPrompt) {
+        // "Start over" clears that list, which a run of only some files must leave alone.
+        if (currentHistory.downloaded && !skipPrompt && !partial) {
           const choice = await NexusExt.UI.showHistoryDecisionModal({
             downloadedCount: currentHistory.downloaded,
             totalCount: currentHistory.total
@@ -1641,26 +1617,46 @@ window.NexusExt = window.NexusExt || {};
 
       this.ui.startDownload(mods.length);
       // The run's own count, so a deck that Nexus re-renders mid-run can be set up again from it.
-      this.vortexRunProgress = { done: 0, total: mods.length };
+      const progress = { done: 0, total: mods.length };
+      this.vortexRunProgress = progress;
       let outcome = 'finished';
       this.vortexAccountNoted = null;
       this.ui.logText(T('dlgVortexCollectionTip', 'Downloading a whole collection? First turn off "Install Mods when downloaded" in Vortex (Settings → Interface), or Vortex opens an installer for every mod. When the files have arrived, add the collection to Vortex: it installs them with the choices saved in the collection.'), 'info');
 
       try {
 
-        const failedDownload = [];
+        let failedDownload = [];
         const skipped = [];
         let handedOffCount = 0;
         const sentMods = [];
         let forceStop = false;
         let failureAlerted = false;
+        let failureStreak = null;
         this.networkStrikes = 0;
 
-        for (const [index, mod] of mods.entries()) {
-        const modNumber = `${String(index + 1).padStart(String(mods.length).length, '0')}/${mods.length}`;
+        // Retry in the dialog of a failed file, which can be answered at any time. While the run goes on the file
+        // is put next in line, where it waits its turn like every other; afterwards it gets a run of its own.
+        const queue = [...mods];
+        const askedAgain = new Set();
+        let position = 0;
+        const retryFile = (mod) => {
+          if (this.vortexRunProgress !== progress) return this.retryInVortex([mod], type, collection);
+          if (askedAgain.has(mod)) return;
+          askedAgain.add(mod);
+          queue.splice(position + 1, 0, mod);
+          failureAlerted = false;
+          progress.done -= 1;
+          this.ui.setProgress?.(progress.done, progress.total);
+          this.ui.logText(TS('logRetryNext', [mod.file.name], `Next to be tried again: ${mod.file.name}`), 'info');
+        };
+
+        for (const [index, mod] of queue.entries()) {
+        position = index;
+        const modNumber = `${String(mods.indexOf(mod) + 1).padStart(String(mods.length).length, '0')}/${mods.length}`;
         const fileName = escapeHtml(mod.file.name);
         const fileUrl = escapeHtml(this.fileLinkFor(mod));
         let handedOff = false;
+        let failure = null;
 
         if (this.isStopped()) {
           outcome = 'stopped';
@@ -1687,6 +1683,9 @@ window.NexusExt = window.NexusExt || {};
           this.ui.logText(T('logDownloadStopped', 'Download stopped.'), 'info');
           break;
         }
+
+        // This try says how the file ends, not the one before it.
+        if (askedAgain.delete(mod)) failedDownload = failedDownload.filter((entry) => entry.mod !== mod);
 
         let downloadResult;
         let connectionLost = false;
@@ -1756,6 +1755,7 @@ window.NexusExt = window.NexusExt || {};
             }
           } else {
             this.advanceVortexRun();
+            failure = downloadError;
             failedDownload.push({ mod, error: downloadError });
             // One dialog per run: each failure replaced the one before, so a run with many failures
             // flashed a dialog per file and left only the last file's Retry. The rest are in the log
@@ -1764,18 +1764,13 @@ window.NexusExt = window.NexusExt || {};
               failureAlerted = true;
               NexusExt.UI.showError(downloadError, {
                 ...this.errorContextFor(mod),
-                onRetry: () => this.retryMod(mod, {
-                  type,
-                  onSucceeded: () => {
-                    const failedIndex = failedDownload.findIndex((entry) => entry.mod === mod);
-                    if (failedIndex !== -1) failedDownload.splice(failedIndex, 1);
-                  }
-                })
+                onRetry: () => retryFile(mod)
               });
             }
           }
         } else if (!this.handOffDownload(mod, downloadResult.downloadUrl, `[${modNumber}]`)) {
           this.advanceVortexRun();
+          failure = this.handOffError;
           failedDownload.push({ mod, error: this.handOffError });
         } else {
           this.advanceVortexRun();
@@ -1787,18 +1782,30 @@ window.NexusExt = window.NexusExt || {};
           if (history) {
             history = await this.recordHistoryEntry(NXTK.vortexSentType(type), historyEntryId(mod));
           }
-          if (handedOffCount === 1 && index < mods.length - 1 && !(await this.confirmFirstVortexHandoff())) {
+          if (handedOffCount === 1 && index < queue.length - 1 && !(await this.confirmFirstVortexHandoff())) {
             forceStop = true;
             outcome = 'stopped';
           }
         }
 
         if (forceStop) {
-          this.ui.logText(T('logCollectionPaused', 'Collection paused. Completed files remain in history, so you can safely retry after resolving the issue.'), 'info');
+          this.ui.logText(T('logCollectionPaused', 'The run stopped here. When you start it again, files that were already sent go to Vortex once more, and Vortex skips the ones it has.'), 'info');
           break;
         }
 
-        if (handedOff && index < mods.length - 1) {
+        // The same reason for this many files in a row is not about the files (NXTK.nextFailureStreak, as in the
+        // browser queue): the run pauses before it asks for the rest, and Resume gives it as many again.
+        failureStreak = failure ? NXTK.nextFailureStreak(failureStreak, failure.code) : null;
+        if (failureStreak?.count >= NXTK.FAILURE_STREAK_LIMIT && index < queue.length - 1) {
+          this.ui.setDownloadStatus?.('paused');
+          this.runStatus = STATUS_PAUSED;
+          this.notePausedFor(failureStreak.code);
+          await this.delayWithPause(0);
+          this.notePausedFor('');
+          failureStreak = null;
+        }
+
+        if (handedOff && index < queue.length - 1) {
           const computePause = () => {
             // A short floor always stays between hand-offs, so a run never fires requests back to back.
             // After the first one it is longer: only the link that starts Vortex reaches it on the
@@ -1863,7 +1870,7 @@ window.NexusExt = window.NexusExt || {};
               }, 100);
             });
           }
-        } else if (!handedOff && index < mods.length - 1) {
+        } else if (!handedOff && index < queue.length - 1) {
           // Nothing went to Vortex, so nothing spaces this file's requests from the next one's: a run
           // of removed mods asked about them back to back until Cloudflare stepped in. A Cloudflare
           // answer is let lapse longer (NXTK.queueItemGapMs).
