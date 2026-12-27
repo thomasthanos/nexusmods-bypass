@@ -13,7 +13,8 @@ const dropped = async () => { await wait(5); return refused(); };
 
 // "page page link" as asked, a long row as its length.
 const askedFor = (page, isOurs = () => true) => {
-  const kinds = page.requests.filter(({ url }) => isOurs(url)).map(({ url }) => (/GenerateDownloadUrl/.test(url) ? 'link' : 'page'));
+  const kinds = page.requests.filter(({ url }) => isOurs(url))
+    .map(({ url }) => (/GenerateDownloadUrl/.test(url) ? 'link' : /\/api\/files\//.test(url) ? 'route' : 'page'));
   return kinds.length > 4 && new Set(kinds).size === 1 ? `${kinds[0]} x${kinds.length}` : kinds.join(' ');
 };
 
@@ -35,8 +36,8 @@ async function single(answer, { toVortex, ...options }) {
 
 async function collection(answer, options) {
   const page = openCollection({ speed: 5000, ...options, answer: (url, init, count) => {
-    const [, modId, fileId] = /mods\/(\d+)\?.*file_id=(\d+)/.exec(url);
-    return fileId === '101' ? answer(url, init, count) : { body: vortexPage(fileId, modId) };
+    const [, modId, fileId] = /mods\/(\d+)\?.*file_id=(\d+)/.exec(url) || [];
+    return fileId === '102' ? { body: vortexPage(fileId, modId) } : answer(url, init, count);
   } });
   const run = page.run();
   await until(() => page.outcome || page.status === 'paused', 'the run ends or pauses', 12000);
@@ -47,7 +48,7 @@ async function collection(answer, options) {
   const { sent = [], skipped = [], failed = [] } = page.summary || {};
   const was = [[sent, 'sent'], [skipped, 'skipped'], [failed, 'failed']].find(([list]) => list.some(({ name }) => name === 'File 101.7z'))?.[1];
   const seen = {
-    asked: askedFor(page, (url) => /file_id=101/.test(url)),
+    asked: askedFor(page, (url) => /file_id=101|\/api\/files\//.test(url)),
     ends: paused ? 'paused' : second.length ? `${was}, next file` : `stopped: ${page.outcome}`,
     reads: page.logs.join('\n'),
     waits: first.slice(1).map(({ at }, i) => Math.round((at - first[i].at) / 1000)),
@@ -102,6 +103,19 @@ assert.deepEqual(await single(generatorAnswer, {}), { asked: 'link', ends: 'star
 assert.deepEqual(await single(() => ({ body: vortexPage(101) }), { toVortex: true }), { asked: 'page', ends: 'sent', reads: '' });
 const once = await collection((_url, _init, count) => (count === 1 ? { status: 429 } : { body: vortexPage(101, 201) }), {});
 assert.deepEqual([once.asked, once.ends], ['page page', 'sent, next file'], 'a limit that passes costs one wait and no file');
+// Signed out half-way: at the page after the generator, and at the download route a file's page points to.
+const uid = 1704 * 2 ** 32 + 101;
+const route = `<mod-download-modal file='${JSON.stringify({ uid, vortexDownloadUrl: `https://www.nexusmods.com/api/files/${uid}/download?nmm=1` })}'></mod-download-modal>`;
+const atPage = await single((url) => ({ status: /GenerateDownloadUrl/.test(url) ? 500 : 401 }), {});
+const atRoute = (url) => (/\/api\/files\//.test(url) ? { status: 401 } : { body: route });
+for (const [seen, expected] of [
+  [atPage, ['link page', TOLD]],
+  [await single(atRoute, { toVortex: true }), ['page route', TOLD]],
+  [await collection(atRoute, {}), ['page route', 'stopped: requires_login']]
+]) {
+  assert.deepEqual([seen.asked, seen.ends], expected, 'a 401 at a later step');
+  assert.match(seen.reads, /not signed in/);
+}
 // With "open the page for a browser check" off, the person is told instead.
 for (const toVortex of [false, true]) {
   const seen = await single(() => ({ status: 403, body: CHALLENGE }), { toVortex, settings: { CloudflareFallback: false } });
