@@ -856,7 +856,7 @@
         <div class="nxtk-history-text nxtk-history-view-help">${L('historyViewHelp', 'The browser cannot see whether Vortex got the files it was sent. Sending them again is safe: Vortex skips the ones it has.')}</div>
         <div class="nxtk-modal-footer">
           <button type="button" class="nxtk-btn nxtk-btn-secondary" data-history-clear></button>
-          <button type="button" class="nxtk-btn nxtk-btn-secondary" data-history-resend-unsent title="${L('historyViewResendUnsentHint', 'Skips files already sent to Vortex. Use it when Vortex got them.')}"></button>
+          <button type="button" class="nxtk-btn nxtk-btn-secondary" data-history-resend-unsent title="${L('historyViewResendUnsentHint', 'Leaves out files already sent to Vortex. Use it when Vortex received them.')}"></button>
           <button type="button" class="nxtk-btn nxtk-btn-primary" data-history-resend></button>
         </div>`
       });
@@ -2223,7 +2223,7 @@
       const newSel = $('#nxtk-rev-new');
       revisions.forEach(rev => {
         const size = (rev.totalSize / (1024 * 1024)).toFixed(2);
-        const date = new Date(rev.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+        const date = new Date(rev.createdAt).toLocaleDateString(NXTK.uiLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
         const text = NXTK.t('dlgUpdateRevisionLabel', [String(rev.revisionNumber), size, date],
           `Revision ${rev.revisionNumber} — ${size} MB — ${date}`);
         currentSel.appendChild(new Option(text, rev.revisionNumber));

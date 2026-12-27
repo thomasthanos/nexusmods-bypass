@@ -165,6 +165,23 @@ function sameAddressesTests() {
   }
 }
 
+// The popup draws a button's title itself and takes the attribute away meanwhile: what it says must not go with it.
+async function tooltipTests() {
+  const f = await openPopup();
+  try {
+    f.d.getElementById('tabHelp').click();
+    const button = f.d.getElementById('sendReport');
+    const { title } = button;
+    assert.ok(title);
+    button.focus();
+    assert.equal(button.hasAttribute('title'), false, 'one tooltip, not two');
+    assert.equal(f.d.getElementById(button.getAttribute('aria-describedby'))?.textContent.trim(), title, 'and a screen reader still says it');
+    button.blur();
+    assert.equal(button.title, title);
+    assert.equal(button.hasAttribute('aria-describedby'), false);
+  } finally { f.close(); }
+}
+
 // Quiet links to the same README section, for somebody already in the settings or on the welcome page.
 function quietLinksTests() {
   for (const file of ['src/onboarding/welcome.html', 'src/content/ui-settings.js']) {
@@ -185,6 +202,7 @@ await supportScreenTests();
 await reviewLinkTests();
 sameAddressesTests();
 quietLinksTests();
+await tooltipTests();
 licenceTests();
 console.log('support is offered, never asked for: OK');
 process.exit(0);

@@ -112,6 +112,9 @@
         if (titleVal) el.dataset.tooltip = titleVal;
         el.dataset.hadTitle = 'true';
         el.removeAttribute('title');
+        // The title was also what a screen reader says after the button's name.
+        contentEl.textContent = el.dataset.tooltip || '';
+        el.setAttribute('aria-describedby', tooltipEl.id);
       }
       return el.dataset.tooltip || '';
     }
@@ -120,6 +123,7 @@
       if (!el) return;
       if (el.dataset.hadTitle === 'true') {
         delete el.dataset.hadTitle;
+        el.removeAttribute('aria-describedby');
         if (el.dataset.tooltip) {
           el.setAttribute('title', el.dataset.tooltip);
         }
