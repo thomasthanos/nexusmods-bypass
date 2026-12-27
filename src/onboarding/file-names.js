@@ -23,15 +23,7 @@
     button.hidden = granted;
   };
 
-  try {
-    chrome.storage.local.get(NXTK.SETTINGS_KEY, (result) => {
-      void chrome.runtime.lastError;
-      const stored = result?.[NXTK.SETTINGS_KEY];
-      NXTK.setForceEnglish(stored ? stored.ForceEnglish : NXTK.DEFAULTS.ForceEnglish);
-      NXTK.applyI18nTo(document);
-    });
-  } catch (_) {
-  }
+  NXTK.localizePage();
 
   try {
     chrome.permissions.contains({ origins: ORIGINS }, (granted) => {

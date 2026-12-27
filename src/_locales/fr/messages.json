@@ -20,6 +20,9 @@
   "appDesc": {
     "message": "Lance seul les téléchargements Nexus Mods, envoie des collections entières à Vortex ou au navigateur et ignore les fichiers déjà là."
   },
+  "uiLang": {
+    "message": "fr"
+  },
   "setAutoCloseTabLabel": {
     "message": "Fermer l’onglet Nexus supplémentaire"
   },
@@ -79,16 +82,16 @@
     "message": "Cliquez sur l'icône de l'extension pour les réglages rapides, ou sur ⚙ sur une page Nexus pour tout configurer."
   },
   "privacyCardTitle": {
-    "message": "🔒 Conçu pour la vie privée"
+    "message": "Conçu pour la vie privée"
   },
   "privacyCardText": {
-    "message": "Pas d'analytique, pas de comptes, pas de serveurs externes. Tout reste dans votre navigateur."
+    "message": "Pas de publicité, pas de mesure d'audience, pas de compte. Vos paramètres et l'historique des téléchargements restent dans votre navigateur. Un rapport n'en sort que si vous l'envoyez ou si vous activez les rapports automatiques."
   },
   "bugCardTitle": {
-    "message": "🐛 Un problème ?"
+    "message": "Un problème ?"
   },
   "bugCardText": {
-    "message": "Chaque bouton « Signaler un bug » copie un rapport complet et ouvre une issue GitHub préremplie."
+    "message": "Cliquez sur l'icône de l'extension et ouvrez « Aide et bogues ». Le rapport est déjà rédigé, et vous le voyez en entier avant de l'envoyer ou de le publier sur GitHub."
   },
   "openNexusBtn": {
     "message": "Ouvrir Nexus Mods"
@@ -301,9 +304,6 @@
   },
   "deckTitle": {
     "message": "Téléchargeur de collections"
-  },
-  "deckReadyQueue": {
-    "message": "File prête"
   },
   "deckSubtitle": {
     "message": "Mettez des collections entières en file, importez les téléchargements terminés et réglez le rythme depuis un seul panneau."
@@ -1196,15 +1196,6 @@
   },
   "supportBack": {
     "message": "Retour"
-  },
-  "supportValuePrivate": {
-    "message": "Privé"
-  },
-  "supportValueAdFree": {
-    "message": "Sans publicité"
-  },
-  "supportValueFree": {
-    "message": "Toujours gratuit"
   },
   "supportFreeTitle": {
     "message": "Participer"
@@ -2265,7 +2256,7 @@
     "message": "Prêt en 30 secondes"
   },
   "setupSubtitle": {
-    "message": "Trois questions. Tout reste modifiable plus tard dans les paramètres."
+    "message": "Tout reste modifiable plus tard dans les paramètres."
   },
   "setupQVortex": {
     "message": "Utilisez-vous Vortex ?"

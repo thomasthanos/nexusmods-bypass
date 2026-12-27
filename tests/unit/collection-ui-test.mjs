@@ -408,11 +408,83 @@ async function deckSaysWhatHappensTests() {
   } finally { f.close(); }
 }
 
+// U21: Nexus's pages are in English and say so; what the extension adds in Greek has to say it is Greek.
+async function ownLanguageTests() {
+  for (const [locale, forced] of [['el', false], ['el', true]]) {
+    const f = browserPage({ locale, store: { nxtk_settings: { ForceEnglish: forced } } });
+    try {
+      f.d.documentElement.lang = 'en';
+      f.w.visualViewport = new f.w.EventTarget();
+      const { deck } = openDeck(f, mods(3));
+      const { UI } = f.w.NexusExt;
+      UI.createSettingsFAB();
+      UI.showNotice({ title: 'a', detail: 'b' });
+      UI.showStatusToast('c');
+      UI.showCloseCountdown({ ms: 60000 });
+      // Every text, with the language it is in: [text, lang].
+      const wrong = () => [...f.d.body.querySelectorAll('*')].filter((el) => [...el.childNodes].some((node) => node.nodeType === 3 && node.data.trim()))
+        .map((el) => [el.textContent.trim().slice(0, 40), el.closest('[lang]').lang]).filter(([, lang]) => lang !== (forced ? 'en' : 'el'));
+      deck.querySelector('#nxtk-menu-toggle').click();
+      assert.deepEqual(wrong(), [], 'the panel, its open menu, the settings button and three notices');
+      f.d.getElementById('nxtk-history-view').click();
+      await tick();
+      assert.ok(f.d.querySelector('#nxtk-history-view-modal .nxtk-modal-title'));
+      assert.deepEqual(wrong(), [], 'and a dialog');
+    } finally { f.close(); }
+  }
+}
+
+// U23: the tab closed three seconds after a file was sent, also under the hand of somebody on the way to "Keep open".
+async function countdownWaitsTests() {
+  const f = browserPage();
+  try {
+    f.load(...COLLECTION_SCRIPTS);
+    const ticks = [];
+    f.w.setInterval = (tickOnce) => ticks.push(tickOnce);
+    let done = 0;
+    f.w.NexusExt.UI.showCloseCountdown({ ms: 3000, onDone: () => { done += 1; } });
+    const keep = f.d.querySelector('.nxtk-close-toast-keep');
+    const left = () => f.d.querySelector('.nxtk-close-toast-copy span').textContent;
+    ticks[0]();
+    assert.match(left(), /2 seconds/);
+    keep.focus();
+    ticks[0]();
+    ticks[0]();
+    ticks[0]();
+    assert.match(left(), /2 seconds/, 'the count waits while the keyboard is at the notice');
+    assert.equal(done, 0);
+    keep.blur();
+    ticks[0]();
+    ticks[0]();
+    assert.equal(done, 1, 'and goes on when it leaves');
+  } finally { f.close(); }
+}
+
+// U25: "Open failed pages" opened the first ten and said nothing of the others; a second click opened the same ten again.
+async function openFailedPagesTests() {
+  const f = browserPage();
+  try {
+    f.load(...COLLECTION_SCRIPTS);
+    const failed = Array.from({ length: 12 }, (_, i) => ({ name: `Mod ${i}`, pageUrl: `https://www.nexusmods.com/skyrimspecialedition/mods/${i + 1}` }));
+    f.w.NexusExt.UI.showRunSummary({ method: 'browser', sent: [], skipped: [], failed });
+    const open = f.d.querySelector('[data-summary-open]');
+    open.click();
+    assert.equal(f.tabs.length, 10);
+    assert.equal(open.disabled, false, 'two are left');
+    open.click();
+    assert.deepEqual(f.tabs, failed.map((mod) => mod.pageUrl), 'the second click opens the rest, each page once');
+    assert.equal(open.disabled, true, 'and then there is nothing left to open');
+  } finally { f.close(); }
+}
+
 await bulkChoicesFollowTheSearchTests();
 await historyViewTests();
 await dialogKeyboardTests();
 await deckMenuKeyboardTests();
 await modListKeyboardTests();
 await deckSaysWhatHappensTests();
+await countdownWaitsTests();
+await ownLanguageTests();
+await openFailedPagesTests();
 console.log('collection panel and its dialogs: OK');
 process.exit(0);

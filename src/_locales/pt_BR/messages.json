@@ -20,6 +20,9 @@
   "appDesc": {
     "message": "Inicia sozinho os downloads do Nexus Mods, enfileira coleções inteiras no Vortex ou no navegador e pula arquivos que você já tem."
   },
+  "uiLang": {
+    "message": "pt-BR"
+  },
   "setAutoCloseTabLabel": {
     "message": "Fechar a aba extra do Nexus"
   },
@@ -79,16 +82,16 @@
     "message": "Clique no ícone da extensão para ajustes rápidos, ou no botão ⚙ em qualquer página do Nexus para todas as opções."
   },
   "privacyCardTitle": {
-    "message": "🔒 Privado por padrão"
+    "message": "Privado por padrão"
   },
   "privacyCardText": {
-    "message": "Sem análises, sem contas, sem servidores externos. Tudo fica no seu navegador."
+    "message": "Sem anúncios, sem análises, sem conta. As configurações e o histórico de downloads ficam no seu navegador. Um relatório só sai dele se você o enviar ou ativar os relatórios automáticos."
   },
   "bugCardTitle": {
-    "message": "🐛 Algo quebrou?"
+    "message": "Algo quebrou?"
   },
   "bugCardText": {
-    "message": "Cada botão \"Reportar bug\" copia um relatório completo e abre uma issue pré-preenchida no GitHub."
+    "message": "Clique no ícone da extensão e abra \"Ajuda e erros\". O relatório já vem escrito, e você o vê por inteiro antes de enviá-lo ou publicá-lo no GitHub."
   },
   "openNexusBtn": {
     "message": "Abrir Nexus Mods"
@@ -301,9 +304,6 @@
   },
   "deckTitle": {
     "message": "Baixador de coleções"
-  },
-  "deckReadyQueue": {
-    "message": "Fila pronta"
   },
   "deckSubtitle": {
     "message": "Enfileire coleções inteiras, importe downloads concluídos e ajuste o ritmo em um só painel."
@@ -1196,15 +1196,6 @@
   },
   "supportBack": {
     "message": "Voltar"
-  },
-  "supportValuePrivate": {
-    "message": "Privado"
-  },
-  "supportValueAdFree": {
-    "message": "Sem anúncios"
-  },
-  "supportValueFree": {
-    "message": "Sempre gratuito"
   },
   "supportFreeTitle": {
     "message": "Participe"
@@ -2265,7 +2256,7 @@
     "message": "Pronto em 30 segundos"
   },
   "setupSubtitle": {
-    "message": "Três perguntas. Você pode mudar tudo depois nas configurações."
+    "message": "Você pode mudar tudo depois nas configurações."
   },
   "setupQVortex": {
     "message": "Você usa o Vortex?"

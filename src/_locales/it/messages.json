@@ -20,6 +20,9 @@
   "appDesc": {
     "message": "Avvia da solo i download di Nexus Mods, mette in coda intere collezioni su Vortex o nel browser e salta i file che hai già."
   },
+  "uiLang": {
+    "message": "it"
+  },
   "setAutoCloseTabLabel": {
     "message": "Chiudi la scheda Nexus aggiuntiva"
   },
@@ -79,16 +82,16 @@
     "message": "Fai clic sull'icona dell'estensione per le opzioni rapide, o sul pulsante ⚙ su qualsiasi pagina Nexus per le impostazioni complete."
   },
   "privacyCardTitle": {
-    "message": "🔒 Privato per progettazione"
+    "message": "Privato per progettazione"
   },
   "privacyCardText": {
-    "message": "Nessuna analisi, nessun account, nessun server esterno. Tutto resta nel tuo browser."
+    "message": "Niente pubblicità, niente analisi, nessun account. Le impostazioni e la cronologia dei download restano nel tuo browser. Una segnalazione ne esce solo se la invii o se attivi le segnalazioni automatiche."
   },
   "bugCardTitle": {
-    "message": "🐛 Qualcosa non funziona?"
+    "message": "Qualcosa non funziona?"
   },
   "bugCardText": {
-    "message": "Ogni pulsante \"Segnala un bug\" copia un report diagnostico completo e apre una issue GitHub precompilata."
+    "message": "Fai clic sull'icona dell'estensione e apri \"Aiuto ed errori\". La segnalazione è già scritta e la vedi per intero prima di inviarla o pubblicarla su GitHub."
   },
   "openNexusBtn": {
     "message": "Apri Nexus Mods"
@@ -301,9 +304,6 @@
   },
   "deckTitle": {
     "message": "Downloader collezioni"
-  },
-  "deckReadyQueue": {
-    "message": "Coda pronta"
   },
   "deckSubtitle": {
     "message": "Metti in coda intere collection, importa i download già completati e regola il ritmo da un unico pannello."
@@ -1196,15 +1196,6 @@
   },
   "supportBack": {
     "message": "Indietro"
-  },
-  "supportValuePrivate": {
-    "message": "Privato"
-  },
-  "supportValueAdFree": {
-    "message": "Senza pubblicità"
-  },
-  "supportValueFree": {
-    "message": "Sempre gratuito"
   },
   "supportFreeTitle": {
     "message": "Partecipa"
@@ -2265,7 +2256,7 @@
     "message": "Pronto in 30 secondi"
   },
   "setupSubtitle": {
-    "message": "Tre domande. Puoi cambiare tutto più tardi nelle impostazioni."
+    "message": "Puoi cambiare tutto più tardi nelle impostazioni."
   },
   "setupQVortex": {
     "message": "Usi Vortex?"

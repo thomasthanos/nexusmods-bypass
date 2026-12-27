@@ -2,7 +2,7 @@
   'use strict';
 
   const NXTK = globalThis.NXTK;
-  if (!NXTK?.applyI18nTo) return;
+  if (!NXTK?.localizePage) return;
 
   try {
     const version = document.getElementById('welcomeVersion');
@@ -10,23 +10,7 @@
   } catch (_) {
   }
 
-  try {
-    chrome.storage.local.get(NXTK.SETTINGS_KEY, (result) => {
-      if (!chrome.runtime.lastError) {
-        const stored = result?.[NXTK.SETTINGS_KEY];
-        NXTK.setForceEnglish(stored ? stored.ForceEnglish : NXTK.DEFAULTS.ForceEnglish);
-      }
-      NXTK.applyI18nTo(document);
-      try {
-        const stored = result?.[NXTK.SETTINGS_KEY];
-        const forceEnglish = stored ? stored.ForceEnglish : NXTK.DEFAULTS.ForceEnglish;
-        const ui = forceEnglish ? 'en' : (chrome.i18n.getUILanguage?.() || '');
-        if (ui) document.documentElement.lang = ui;
-      } catch (_) {
-      }
-    });
-  } catch (_) {
-  }
+  NXTK.localizePage();
 
   // ---- First-run setup ----
   const t = (key, fallback, subs = null) => NXTK.t(key, subs, fallback);
@@ -154,16 +138,13 @@
     dialog.setAttribute('aria-labelledby', 'vortexDialogTitle');
     dialog.innerHTML = `
       <div class="vortex-dialog-box">
-        <div class="vortex-dialog-icon">
-          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
-        </div>
         <h2 class="vortex-dialog-title" id="vortexDialogTitle" data-i18n="vortexDialogTitle">Test Vortex connection</h2>
         <div id="vortexDialogBody" role="status">
           <div class="vortex-dialog-text" data-i18n="vortexDialogText">This sends a harmless test link, not a mod download. If your browser asks for permission, choose Open to allow Vortex to start.</div>
         </div>
         <div class="vortex-dialog-actions" id="vortexDialogActions">
-          <button type="button" class="btn btn-primary" id="vortexDialogOpen">${t('vortexDialogOpenBtn', 'Open Vortex')}</button>
-          <button type="button" class="btn btn-secondary" id="vortexDialogCancel">${t('vortexDialogCancelBtn', 'Cancel')}</button>
+          <button type="button" class="nxtk-btn nxtk-btn-primary" id="vortexDialogOpen">${t('vortexDialogOpenBtn', 'Open Vortex')}</button>
+          <button type="button" class="nxtk-btn" id="vortexDialogCancel">${t('vortexDialogCancelBtn', 'Cancel')}</button>
         </div>
       </div>`;
     NXTK.applyI18nTo(dialog);
@@ -176,7 +157,6 @@
   }
 
   $('setupTestVortex').addEventListener('click', () => {
-    $('setupAsk').hidden = true;
     const dialog = openVortexDialog();
     const body = dialog.querySelector('#vortexDialogBody');
     const actions = dialog.querySelector('#vortexDialogActions');
@@ -187,7 +167,7 @@
       // The button that had the focus is gone with the old answers.
       (actions.querySelector('button') || body).focus();
     };
-    const doneButton = `<button type="button" class="btn btn-primary" id="vortexDialogDone">${t('vortexDialogDoneBtn', 'Close')}</button>`;
+    const doneButton = `<button type="button" class="nxtk-btn nxtk-btn-primary" id="vortexDialogDone">${t('vortexDialogDoneBtn', 'Close')}</button>`;
     const showOpened = () => {
       const text = t('setupTestOk', 'Vortex opened. You are all set.');
       show(`<div class="vortex-dialog-result ok">✓ ${text}</div>`, doneButton);
@@ -199,7 +179,7 @@
 
     dialog.querySelector('#vortexDialogOpen').addEventListener('click', async () => {
       show(`<div class="vortex-dialog-spinner"></div>
-        <div class="vortex-dialog-text" style="margin-bottom:0">${t('setupTesting', 'Asking the browser to open Vortex… allow the prompt if one appears.')}</div>`);
+        <div class="vortex-dialog-text">${t('setupTesting', 'Asking the browser to open Vortex… allow the prompt if one appears.')}</div>`);
 
       // The browser's own question about the link is not Vortex. Its "Always allow" counts for this page, not for
       // Nexus (Chrome), so nothing is remembered here.
@@ -220,8 +200,8 @@
       dialog.querySelector('#vortexDialogTitle').textContent = t('setupAskOpened', 'Did Vortex open?');
       show(`<div class="vortex-dialog-result warn">${t('setupTestUnsure', 'Could not tell whether Vortex opened.')}</div>
         <div class="vortex-dialog-text">${t('setupTestAlreadyOpen', 'If Vortex was already open, this test cannot bring it to the front. Close Vortex and test again.')}</div>`, `
-        <button type="button" class="btn btn-primary" id="vortexAskYes">${t('dlgVortexOpenedYesShort', 'Yes')}</button>
-        <button type="button" class="btn btn-secondary" id="vortexAskNo">${t('dlgVortexOpenedNoShort', 'No')}</button>`);
+        <button type="button" class="nxtk-btn nxtk-btn-primary" id="vortexAskYes">${t('dlgVortexOpenedYesShort', 'Yes')}</button>
+        <button type="button" class="nxtk-btn" id="vortexAskNo">${t('dlgVortexOpenedNoShort', 'No')}</button>`);
 
       dialog.querySelector('#vortexAskYes').addEventListener('click', async () => {
         await NXTK.recordVortexOpenEvent('answeredYes');
@@ -237,17 +217,5 @@
         setStatus(text, 'warn');
       });
     });
-  });
-
-  // Keep the inline buttons working as fallback (they're still in the DOM).
-  $('setupAskYes').addEventListener('click', async () => {
-    $('setupAsk').hidden = true;
-    await NXTK.recordVortexOpenEvent('answeredYes');
-    setStatus(t('setupTestOk', 'Vortex opened. You are all set.'), 'ok');
-  });
-  $('setupAskNo').addEventListener('click', async () => {
-    $('setupAsk').hidden = true;
-    await NXTK.recordVortexOpenEvent('reset');
-    setStatus(t('setupTestFailed', 'Vortex did not open. Install Vortex and let it handle nxm:// links (Vortex Settings → Downloads), or choose browser downloads above.'), 'warn');
   });
 })();

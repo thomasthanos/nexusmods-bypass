@@ -20,6 +20,9 @@
   "appDesc": {
     "message": "自动开始 Nexus Mods 下载，将整个合集排入 Vortex 或浏览器队列，并跳过你已有的文件。"
   },
+  "uiLang": {
+    "message": "zh-CN"
+  },
   "setAutoCloseTabLabel": {
     "message": "关闭额外的 Nexus 标签页"
   },
@@ -79,16 +82,16 @@
     "message": "点击扩展图标进行快捷设置，或在任意 Nexus 页面点击 ⚙ 打开完整设置。"
   },
   "privacyCardTitle": {
-    "message": "🔒 隐私优先"
+    "message": "隐私优先"
   },
   "privacyCardText": {
-    "message": "无分析、无账户、无外部服务器。所有数据都留在您的浏览器中。"
+    "message": "无广告、无分析、无需账户。设置和下载记录都留在您的浏览器中。只有您主动发送或开启自动报告时，报告才会离开浏览器。"
   },
   "bugCardTitle": {
-    "message": "🐛 出问题了？"
+    "message": "出问题了？"
   },
   "bugCardText": {
-    "message": "每个\"报告问题\"按钮都会复制完整诊断报告并打开预填好的 GitHub issue。"
+    "message": "点击扩展图标，打开“帮助与问题”。报告会自动写好，在发送或发布到 GitHub 之前，您可以看到全部内容。"
   },
   "openNexusBtn": {
     "message": "打开 Nexus Mods"
@@ -301,9 +304,6 @@
   },
   "deckTitle": {
     "message": "合集下载器"
-  },
-  "deckReadyQueue": {
-    "message": "队列就绪"
   },
   "deckSubtitle": {
     "message": "在一个面板中排队下载整个合集、导入已完成的下载并调整下载节奏。"
@@ -1137,15 +1137,6 @@
   },
   "supportBack": {
     "message": "返回"
-  },
-  "supportValuePrivate": {
-    "message": "私密"
-  },
-  "supportValueAdFree": {
-    "message": "无广告"
-  },
-  "supportValueFree": {
-    "message": "永久免费"
   },
   "supportFreeTitle": {
     "message": "参与"
@@ -2181,7 +2172,7 @@
     "message": "30 秒完成设置"
   },
   "setupSubtitle": {
-    "message": "三个问题。之后都可以在设置中更改。"
+    "message": "之后都可以在设置中更改。"
   },
   "setupQVortex": {
     "message": "你使用 Vortex 吗?"

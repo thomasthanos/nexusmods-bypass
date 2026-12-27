@@ -20,6 +20,9 @@
   "appDesc": {
     "message": "Startet Nexus-Mods-Downloads automatisch, lädt ganze Collections über Vortex oder den Browser und überspringt vorhandene Dateien."
   },
+  "uiLang": {
+    "message": "de"
+  },
   "setAutoCloseTabLabel": {
     "message": "Zusätzlichen Nexus-Tab schließen"
   },
@@ -43,7 +46,7 @@
     "message": "Vortex oder Browser"
   },
   "methodCardText": {
-    "message": "Links direkt an Vortex schicken oder echte Dateien in den Downloads-Ordner laden — pro Durchlauf im Deck wählbar."
+    "message": "Dateien direkt an Vortex schicken oder im Downloads-Ordner speichern. In einer Kollektion kannst du vor jedem Durchlauf wählen."
   },
   "sourceBtn": {
     "message": "Quellcode & Doku"
@@ -79,16 +82,16 @@
     "message": "Klicke auf das Erweiterungssymbol für Schnelleinstellungen oder auf ⚙ auf einer Nexus-Seite für alle Optionen."
   },
   "privacyCardTitle": {
-    "message": "🔒 Privat by Design"
+    "message": "Privat by Design"
   },
   "privacyCardText": {
-    "message": "Keine Analytik, keine Konten, keine externen Server. Alles bleibt in deinem Browser."
+    "message": "Keine Werbung, keine Analyse, kein Konto. Einstellungen und Download-Verlauf bleiben in deinem Browser. Ein Bericht verlässt ihn nur, wenn du ihn sendest oder automatische Berichte einschaltest."
   },
   "bugCardTitle": {
-    "message": "🐛 Etwas kaputt?"
+    "message": "Etwas kaputt?"
   },
   "bugCardText": {
-    "message": "Jeder „Fehler melden\"-Button kopiert einen vollständigen Bericht und öffnet ein vorausgefülltes GitHub-Issue."
+    "message": "Klicke auf das Erweiterungssymbol und öffne „Hilfe & Fehler“. Der Bericht ist schon geschrieben, und du siehst ihn ganz, bevor du ihn sendest oder auf GitHub veröffentlichst."
   },
   "openNexusBtn": {
     "message": "Nexus Mods öffnen"
@@ -301,9 +304,6 @@
   },
   "deckTitle": {
     "message": "Collection-Downloader"
-  },
-  "deckReadyQueue": {
-    "message": "Warteschlange bereit"
   },
   "deckSubtitle": {
     "message": "Ganze Collections in die Warteschlange stellen, fertige Downloads importieren und das Download-Tempo an einer Stelle einstellen."
@@ -1196,15 +1196,6 @@
   },
   "supportBack": {
     "message": "Zurück"
-  },
-  "supportValuePrivate": {
-    "message": "Privat"
-  },
-  "supportValueAdFree": {
-    "message": "Werbefrei"
-  },
-  "supportValueFree": {
-    "message": "Immer kostenlos"
   },
   "supportFreeTitle": {
     "message": "Mitmachen"
@@ -2265,7 +2256,7 @@
     "message": "In 30 Sekunden eingerichtet"
   },
   "setupSubtitle": {
-    "message": "Drei Fragen. Alles lässt sich später in den Einstellungen ändern."
+    "message": "Alles lässt sich später in den Einstellungen ändern."
   },
   "setupQVortex": {
     "message": "Nutzt du Vortex?"

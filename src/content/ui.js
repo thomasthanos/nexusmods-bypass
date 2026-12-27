@@ -224,39 +224,12 @@ window.NexusExt = window.NexusExt || {};
     });
   }
 
-  function applyGlassLayers(el) {
-    if (!el || el.dataset.nxtkGlass === '1') return;
-    el.dataset.nxtkGlass = '1';
-
-    const specular = document.createElement('span');
-    specular.className = 'nxtk-glass-specular';
-    specular.setAttribute('aria-hidden', 'true');
-
-    const sheen = document.createElement('span');
-    sheen.className = 'nxtk-glass-sheen';
-    sheen.setAttribute('aria-hidden', 'true');
-
-    el.insertBefore(sheen, el.firstChild);
-    el.insertBefore(specular, el.firstChild);
-  }
-
-  function decorateGlass(root) {
-    if (!root) return root;
-    const selectors = [
-      '.nxtk-deck',
-      '.nxtk-settings-fab'
-    ];
-    selectors.forEach((sel) => {
-      const matches = root.matches?.(sel) ? [root] : [];
-      root.querySelectorAll?.(sel).forEach((el) => matches.push(el));
-      matches.forEach(applyGlassLayers);
-    });
-    return root;
-  }
-
   function prepareToolkitSurface(root) {
     if (!root) return root;
 
+    // The page around it is in English. Without a language of its own, a screen reader reads Greek or Japanese with
+    // an English voice, and the browser takes the wrong capitals and glyphs.
+    root.lang = NXTK.t('uiLang', null, 'en');
     root.querySelectorAll('button').forEach((button) => {
       if (!button.getAttribute('type')) button.type = 'button';
       button.draggable = false;
@@ -265,8 +238,6 @@ window.NexusExt = window.NexusExt || {};
     root.querySelectorAll('.nxtk-btn, .nxtk-selector-item, .nxtk-dropdown-item, .nxtk-history-option, .nxtk-modal-close, .nxtk-radio-label, .nxtk-mod-item').forEach((el) => {
       el.draggable = false;
     });
-
-    decorateGlass(root);
 
     return root;
   }
@@ -408,7 +379,7 @@ window.NexusExt = window.NexusExt || {};
       host = document.createElement('div');
       host.id = 'nxtk-extension-root';
       host.dataset.nxtkOwned = '1';
-      document.body.appendChild(host);
+      document.body.appendChild(prepareToolkitSurface(host));
     }
 
     if (host.querySelector('#nxtk-settings-fab')) return;
@@ -428,7 +399,6 @@ window.NexusExt = window.NexusExt || {};
     anchor.className = 'nxtk-fab-anchor';
     anchor.setAttribute('aria-hidden', 'true');
     host.append(anchor, fab);
-    applyGlassLayers(fab);
     watchFabOverlap(fab);
   }
 
@@ -1038,9 +1008,11 @@ window.NexusExt = window.NexusExt || {};
       setTimeout(() => toast.remove(), 300);
     };
     close.addEventListener('click', remove);
-    document.body.appendChild(toast);
+    document.body.appendChild(prepareToolkitSurface(toast));
     requestAnimationFrame(() => toast.classList.add('is-visible'));
-    if (ms > 0) setTimeout(remove, ms);
+    // Not while somebody is at it, reading or on the way to a button.
+    const leave = () => (toast.matches(':hover, :focus-within') ? setTimeout(leave, 1000) : remove());
+    if (ms > 0) setTimeout(leave, ms);
     return { dismiss: remove };
   }
 
@@ -1166,6 +1138,8 @@ window.NexusExt = window.NexusExt || {};
     });
 
     ticker = setInterval(() => {
+      // Somebody who is at the notice is deciding: the count waits, and the bar with it (content-styles.css).
+      if (toast.matches(':hover, :focus-within')) return;
       remaining -= 1;
       if (remaining > 0) {
         renderDetail();

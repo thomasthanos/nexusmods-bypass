@@ -165,10 +165,35 @@ function sameAddressesTests() {
   }
 }
 
+// The popup draws a button's title itself and takes the attribute away meanwhile: what it says must not go with it.
+async function tooltipTests() {
+  const f = await openPopup();
+  try {
+    f.d.getElementById('tabHelp').click();
+    const button = f.d.getElementById('sendReport');
+    const { title } = button;
+    assert.ok(title);
+    button.focus();
+    assert.equal(button.hasAttribute('title'), false, 'one tooltip, not two');
+    assert.equal(f.d.getElementById(button.getAttribute('aria-describedby'))?.textContent.trim(), title, 'and a screen reader still says it');
+    button.blur();
+    assert.equal(button.title, title);
+    assert.equal(button.hasAttribute('aria-describedby'), false);
+  } finally { f.close(); }
+}
+
 // Quiet links to the same README section, for somebody already in the settings or on the welcome page.
 function quietLinksTests() {
   for (const file of ['src/onboarding/welcome.html', 'src/content/ui-settings.js']) {
     assert.match(read(file), /#support["'`]/, `${file} links to the README's section`);
+  }
+}
+
+// U15: everybody can read the source, but the licence is no open-source licence ("source-available, NOT open source").
+function licenceTests() {
+  const pictures = fs.readdirSync('docs/assets').map((file) => `docs/assets/${file}`);
+  for (const file of ['README.md', 'src/popup/popup.html', 'src/onboarding/welcome.html', ...pictures]) {
+    assert.doesNotMatch(read(file), /open[\s-]source/i, `${file} does not call the project open source`);
   }
 }
 
@@ -177,5 +202,7 @@ await supportScreenTests();
 await reviewLinkTests();
 sameAddressesTests();
 quietLinksTests();
+await tooltipTests();
+licenceTests();
 console.log('support is offered, never asked for: OK');
 process.exit(0);

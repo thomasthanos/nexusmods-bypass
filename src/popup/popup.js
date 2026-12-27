@@ -112,6 +112,9 @@
         if (titleVal) el.dataset.tooltip = titleVal;
         el.dataset.hadTitle = 'true';
         el.removeAttribute('title');
+        // The title was also what a screen reader says after the button's name.
+        contentEl.textContent = el.dataset.tooltip || '';
+        el.setAttribute('aria-describedby', tooltipEl.id);
       }
       return el.dataset.tooltip || '';
     }
@@ -120,6 +123,7 @@
       if (!el) return;
       if (el.dataset.hadTitle === 'true') {
         delete el.dataset.hadTitle;
+        el.removeAttribute('aria-describedby');
         if (el.dataset.tooltip) {
           el.setAttribute('title', el.dataset.tooltip);
         }
@@ -251,6 +255,7 @@
 
   function applyI18n() {
     NXTK.applyI18nTo(document);
+    document.documentElement.lang = NXTK.t('uiLang', null, 'en');
     fillReviewLink();
     tooltipController?.syncTitles();
   }
@@ -264,14 +269,6 @@
     link.href = listing.reviewUrl;
     link.textContent = NXTK.t('ratingCta', [listing.name], `Rate on ${listing.name}`);
     row.hidden = !!listing.id && listing.id !== chrome.runtime.id;
-  }
-
-  function syncDocumentLanguage(forceEnglish) {
-    try {
-      const ui = forceEnglish ? 'en' : (chrome.i18n.getUILanguage?.() || '');
-      if (ui) document.documentElement.lang = ui;
-    } catch (_) {
-    }
   }
 
   function setSupportView(open) {
@@ -431,6 +428,7 @@
   }
 
   const queueRows = new Map();
+  let queueRowsDrawn = 0;
 
   function fillQueueRow(row, job) {
     row.nxtkJob = job;
@@ -465,6 +463,11 @@
     stop.type = 'button';
     stop.className = 'nxtk-btn';
     stop.textContent = NXTK.t('tipStop', null, 'Stop');
+    // Several collections can be listed: the button's name for a screen reader says which one it stops.
+    queueRowsDrawn += 1;
+    name.id = `queueName${queueRowsDrawn}`;
+    stop.id = `queueStop${queueRowsDrawn}`;
+    stop.setAttribute('aria-labelledby', `${stop.id} ${name.id}`);
     stop.addEventListener('click', async () => {
       stop.disabled = true;
       const reply = await sendRuntimeMessage({ type: 'NDC_QUEUE_STOP', payload: { jobId: row.nxtkJob?.jobId ?? job.jobId } });
@@ -509,7 +512,6 @@
     NXTK.setForceEnglish(cfg.ForceEnglish);
     tooltipController = setupTooltips();
     applyI18n();
-    syncDocumentLanguage(cfg.ForceEnglish);
 
     const tabList = document.querySelector('.popup-tabs');
     const tabIds = ['tabControls', 'tabHelp'];
@@ -541,7 +543,6 @@
       if (key === 'ForceEnglish') {
         NXTK.setForceEnglish(cfg[key]);
         applyI18n();
-        syncDocumentLanguage(cfg[key]);
       }
     };
     switches.forEach(input => {

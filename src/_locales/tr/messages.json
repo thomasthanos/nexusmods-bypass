@@ -20,6 +20,9 @@
   "appDesc": {
     "message": "Nexus Mods indirmelerini kendiliğinden başlatır, koleksiyonları Vortex'e veya tarayıcıya sıralar ve zaten olan dosyaları atlar."
   },
+  "uiLang": {
+    "message": "tr"
+  },
   "setAutoCloseTabLabel": {
     "message": "Ek Nexus sekmesini kapat"
   },
@@ -79,16 +82,16 @@
     "message": "Hızlı anahtarlar için eklenti simgesine, tüm ayarlar için herhangi bir Nexus sayfasındaki ⚙ düğmesine tıklayın."
   },
   "privacyCardTitle": {
-    "message": "🔒 Tasarımı gereği gizli"
+    "message": "Tasarımı gereği gizli"
   },
   "privacyCardText": {
-    "message": "Analitik yok, hesap yok, harici sunucu yok. Her şey tarayıcınızda kalır."
+    "message": "Reklam yok, analitik yok, hesap yok. Ayarlarınız ve indirme geçmişiniz tarayıcınızda kalır. Bir rapor ancak siz gönderirseniz veya otomatik raporları açarsanız dışarı çıkar."
   },
   "bugCardTitle": {
-    "message": "🐛 Bir şey mi bozuldu?"
+    "message": "Bir şey mi bozuldu?"
   },
   "bugCardText": {
-    "message": "Her \"Hata bildir\" düğmesi tam bir tanılama raporu kopyalar ve önceden doldurulmuş bir GitHub konusu açar."
+    "message": "Eklenti simgesine tıklayın ve \"Yardım ve hatalar\" sekmesini açın. Rapor sizin için hazırlanır; göndermeden veya GitHub'da yayımlamadan önce tamamını görürsünüz."
   },
   "openNexusBtn": {
     "message": "Nexus Mods'u aç"
@@ -301,9 +304,6 @@
   },
   "deckTitle": {
     "message": "Koleksiyon indirici"
-  },
-  "deckReadyQueue": {
-    "message": "Kuyruk hazır"
   },
   "deckSubtitle": {
     "message": "Tüm koleksiyonları kuyruğa alın, tamamlanmış indirmeleri içe aktarın ve indirme hızını tek bir panelden ayarlayın."
@@ -1196,15 +1196,6 @@
   },
   "supportBack": {
     "message": "Geri"
-  },
-  "supportValuePrivate": {
-    "message": "Gizli"
-  },
-  "supportValueAdFree": {
-    "message": "Reklamsız"
-  },
-  "supportValueFree": {
-    "message": "Her zaman ücretsiz"
   },
   "supportFreeTitle": {
     "message": "Katılım"
@@ -2265,7 +2256,7 @@
     "message": "30 saniyede kurun"
   },
   "setupSubtitle": {
-    "message": "Üç soru. Her şeyi daha sonra ayarlardan değiştirebilirsiniz."
+    "message": "Hepsini daha sonra ayarlardan değiştirebilirsiniz."
   },
   "setupQVortex": {
     "message": "Vortex kullanıyor musunuz?"

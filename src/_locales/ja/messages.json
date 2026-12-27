@@ -20,6 +20,9 @@
   "appDesc": {
     "message": "Nexus Mods のダウンロードを自動で開始し、コレクション全体を Vortex またはブラウザーでキューに入れ、手元にあるファイルはスキップします。"
   },
+  "uiLang": {
+    "message": "ja"
+  },
   "setAutoCloseTabLabel": {
     "message": "追加の Nexus タブを閉じる"
   },
@@ -43,7 +46,7 @@
     "message": "Vortex かブラウザー"
   },
   "methodCardText": {
-    "message": "リンクを Vortex に直接送るか、実ファイルをダウンロードフォルダーに保存するか、実行ごとにデッキで選べます。"
+    "message": "ファイルを Vortex に直接送るか、ダウンロードフォルダーに保存できます。コレクションでは実行のたびに選べます。"
   },
   "sourceBtn": {
     "message": "ソースと解説"
@@ -79,16 +82,16 @@
     "message": "拡張機能アイコンでクイック設定、Nexus のページ上の ⚙ ボタンで詳細設定を開けます。"
   },
   "privacyCardTitle": {
-    "message": "🔒 設計段階からプライベート"
+    "message": "設計段階からプライベート"
   },
   "privacyCardText": {
-    "message": "解析なし、アカウントなし、外部サーバーなし。すべてブラウザー内で完結します。"
+    "message": "広告も解析もアカウントもありません。設定とダウンロード履歴はブラウザー内に残ります。レポートが外に出るのは、自分で送信するか、自動レポートをオンにした場合だけです。"
   },
   "bugCardTitle": {
-    "message": "🐛 不具合がありましたか？"
+    "message": "不具合がありましたか？"
   },
   "bugCardText": {
-    "message": "「バグを報告」ボタンは診断レポート全体をコピーし、内容が入力済みの GitHub Issue を開きます。"
+    "message": "拡張機能アイコンをクリックして「ヘルプとバグ」を開いてください。レポートは自動で作成され、送信や GitHub への投稿の前に全文を確認できます。"
   },
   "openNexusBtn": {
     "message": "Nexus Mods を開く"
@@ -301,9 +304,6 @@
   },
   "deckTitle": {
     "message": "コレクションダウンローダー"
-  },
-  "deckReadyQueue": {
-    "message": "キュー準備完了"
   },
   "deckSubtitle": {
     "message": "コレクション全体のキュー登録、完了済みダウンロードの取り込み、ペース調整を 1 か所で行えます。"
@@ -1137,15 +1137,6 @@
   },
   "supportBack": {
     "message": "戻る"
-  },
-  "supportValuePrivate": {
-    "message": "プライベート"
-  },
-  "supportValueAdFree": {
-    "message": "広告なし"
-  },
-  "supportValueFree": {
-    "message": "いつでも無料"
   },
   "supportFreeTitle": {
     "message": "参加する"
@@ -2181,7 +2172,7 @@
     "message": "30 秒でセットアップ"
   },
   "setupSubtitle": {
-    "message": "質問は 3 つ。すべて後から設定で変更できます。"
+    "message": "すべて後から設定で変更できます。"
   },
   "setupQVortex": {
     "message": "Vortex を使っていますか?"

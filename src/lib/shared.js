@@ -1807,7 +1807,7 @@
         void chrome.runtime.lastError;
         setForceEnglish((result?.[SETTINGS_KEY] || DEFAULTS).ForceEnglish);
         applyI18nTo(doc);
-        doc.documentElement.lang = uiLocale();
+        doc.documentElement.lang = t('uiLang', null, 'en');
         resolve();
       };
       try {

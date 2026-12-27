@@ -4,37 +4,39 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title data-i18n="welcomeTitle">NexusMods Bypass is ready!</title>
+  <link rel="stylesheet" href="../popup/nxtk-shared.css">
   <link rel="stylesheet" href="welcome.css">
 </head>
 <body>
-  <div class="aura" aria-hidden="true"></div>
-
   <main class="wrap">
     <header class="hero">
-      <span class="hero-tile">
-        <img src="../icons/icon128.png" alt="" width="64" height="64">
-      </span>
+      <!-- The extension's icon as a thick key, seen from a little above. -->
+      <svg class="nx-mark" viewBox="0 0 152 140" aria-hidden="true">
+      <defs>
+      <linearGradient id="nx-side" gradientUnits="userSpaceOnUse" x1="13.3" x2="138.7"><stop stop-color="#3d4358"/><stop offset=".13" stop-color="#6b7291"/><stop offset=".3" stop-color="#2c3043"/><stop offset="1" stop-color="#171a26"/></linearGradient>
+      <linearGradient id="nx-top" x2="1" y2="1"><stop stop-color="#41465d"/><stop offset="1" stop-color="#1d2030"/></linearGradient>
+      <linearGradient id="nx-rim" x2="1" y2="1"><stop stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity=".12"/><stop offset="1" stop-color="#fff" stop-opacity=".25"/></linearGradient>
+      <linearGradient id="nx-edge"><stop stop-color="#a5661f"/><stop offset=".2" stop-color="#d9943f"/><stop offset=".5" stop-color="#94591a"/><stop offset="1" stop-color="#643c10"/></linearGradient>
+      <radialGradient id="nx-coin" cx=".36" cy=".26" r=".85"><stop stop-color="#ffc771"/><stop offset=".55" stop-color="#ee9d38"/><stop offset="1" stop-color="#cf7f22"/></radialGradient>
+      <radialGradient id="nx-shade"><stop offset=".4" stop-opacity=".6"/><stop offset="1" stop-opacity="0"/></radialGradient>
+      <path id="nx-arrow" d="M46 18a4 4 0 0 1 8 0v24h12.4L50 62 33.6 42H46z"/><path id="nx-tray" d="M30.6 61v6.2l6.1 6.1h26.6l6.1-6.1V61c0-1.9 1-2.7 2.8-2.6 5.8.6 10.3 4.6 11.1 9.4.2 3-1.2 4.9-3.3 5-1.7 0-2.7-1-3.3-2.8L66.4 80.5H33.6L23.3 70c-.6 1.8-1.6 2.8-3.3 2.8-2.1-.1-3.5-2-3.3-5 .8-4.8 5.3-8.8 11.1-9.4 1.8-.1 2.8.7 2.8 2.6z"/>
+      </defs>
+      <ellipse cx="78" cy="107.3" rx="74" ry="30" fill="url(#nx-shade)"/>
+      <path d="M13.3 53.8v17.3A30 21.6 0 0 0 14.2 76.4L27.2 114.1A30 21.6 0 0 0 63.6 129.9L116 120.5A30 21.6 0 0 0 138.7 99.5v-17.3Z" fill="url(#nx-side)"/>
+      <path d="M14.2 59.1A30 21.6 0 0 1 36 32.9L88.4 23.5A30 21.6 0 0 1 124.8 39.2L137.8 76.9A30 21.6 0 0 1 116 103.1L63.6 112.5A30 21.6 0 0 1 27.2 96.8Z" fill="url(#nx-top)" stroke="url(#nx-rim)" stroke-width="1.2"/>
+      <ellipse cx="76" cy="68" rx="46.5" ry="33.7" fill="#0c0e16" fill-opacity=".6"/>
+      <path d="M32.5 62.4v5.6a43.5 31.3 0 0 0 87 0v-5.6Z" fill="url(#nx-edge)"/>
+      <ellipse cx="76" cy="62.4" rx="43.5" ry="31.3" fill="url(#nx-coin)" stroke="#ffe3b8" stroke-opacity=".7"/>
+      <g fill="#c9a77a"><use href="#nx-tray" transform="matrix(0.97 -0.174 0.242 0.699 15.4 36.1)"/><use href="#nx-tray" transform="matrix(0.97 -0.174 0.242 0.699 15.4 35.1)"/><use href="#nx-tray" transform="matrix(0.97 -0.174 0.242 0.699 15.4 34.1)"/><use href="#nx-tray" transform="matrix(0.97 -0.174 0.242 0.699 15.4 33.1)"/></g><use href="#nx-tray" transform="matrix(0.97 -0.174 0.242 0.699 15.4 32.1)" fill="#fffaf2"/>
+      <use href="#nx-arrow" transform="matrix(0.97 -0.174 0.242 0.699 17.4 39.2)" fill="#6d3f0c" fill-opacity=".45"/>
+      <g class="nx-mark-arrow"><g fill="#c9a77a"><use href="#nx-arrow" transform="matrix(0.97 -0.174 0.242 0.699 15.4 26.3)"/><use href="#nx-arrow" transform="matrix(0.97 -0.174 0.242 0.699 15.4 25.3)"/><use href="#nx-arrow" transform="matrix(0.97 -0.174 0.242 0.699 15.4 24.3)"/><use href="#nx-arrow" transform="matrix(0.97 -0.174 0.242 0.699 15.4 23.3)"/></g><use href="#nx-arrow" transform="matrix(0.97 -0.174 0.242 0.699 15.4 22.3)" fill="#fff"/></g>
+      </svg>
 
       <h1 data-i18n="welcomeTitle">NexusMods Bypass is ready!</h1>
       <p class="hero-sub" data-i18n="welcomeSubtitle">Download Nexus Mods files and whole collections with less clicking — queued, paced and resumable.</p>
 
-      <ul class="badges">
-        <li class="badge">
-          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.4 8.3 8 9 4.6-.7 8-4 8-9V6l-8-3Z"/></svg>
-          <span data-i18n="supportValuePrivate">Private</span>
-        </li>
-        <li class="badge">
-          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4z"/><path d="M9 20h6"/><path d="m8 9 8 3-8 3"/></svg>
-          <span data-i18n="supportValueAdFree">Ad-free</span>
-        </li>
-        <li class="badge">
-          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6 2 12l6 6"/><path d="m16 6 6 6-6 6"/></svg>
-          <span data-i18n="supportValueFree">Always free</span>
-        </li>
-      </ul>
-
       <div class="cta">
-        <a class="btn btn-primary" href="https://www.nexusmods.com" target="_blank" rel="noopener noreferrer">
+        <a class="nxtk-btn nxtk-btn-primary" href="https://www.nexusmods.com" target="_blank" rel="noopener noreferrer">
           <span data-i18n="openNexusBtn">Open Nexus Mods</span>
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13"/><path d="m12 5 7 7-7 7"/></svg>
         </a>
@@ -45,9 +47,9 @@
       </div>
     </header>
 
-    <section class="setup card" id="setup" aria-labelledby="setupTitle">
+    <section class="card setup" id="setup" aria-labelledby="setupTitle">
       <h2 id="setupTitle" data-i18n="setupTitle">Set it up in 30 seconds</h2>
-      <p class="setup-sub" data-i18n="setupSubtitle">Three questions. You can change everything later in settings.</p>
+      <p class="setup-sub" data-i18n="setupSubtitle">You can change all of this later in the settings.</p>
       <form id="setupForm" class="setup-form">
         <fieldset class="setup-q">
           <legend data-i18n="setupQVortex">Do you use Vortex?</legend>
@@ -64,7 +66,7 @@
           <span data-i18n="setFileNamesLabel">Nexus file names (Firefox)</span>
           <small data-i18n="noticeFileNamesDetail">Firefox can save Nexus files under the name Nexus gives them, as mod managers and collections expect. Allow it once, and your next downloads keep that name.</small>
           <span class="setup-actions">
-            <button type="button" class="btn btn-secondary" id="setupFileNamesAllow" data-i18n="setFileNamesAllow">Allow</button>
+            <button type="button" class="nxtk-btn" id="setupFileNamesAllow" data-i18n="setFileNamesAllow">Allow</button>
             <small class="setup-note" id="setupFileNamesStatus" role="status" aria-live="polite"></small>
           </span>
         </div>
@@ -73,19 +75,14 @@
           <span data-i18n="setupQCloseTab">Close the extra Nexus tab after a file is sent to Vortex</span>
         </label>
         <div class="setup-actions">
-          <button type="submit" class="btn btn-primary" id="setupSave" data-i18n="setupSave">Save</button>
-          <button type="button" class="btn btn-secondary" id="setupTestVortex" data-i18n="setupTestVortex">Test Vortex</button>
+          <button type="submit" class="nxtk-btn nxtk-btn-primary" id="setupSave" data-i18n="setupSave">Save</button>
+          <button type="button" class="nxtk-btn" id="setupTestVortex" data-i18n="setupTestVortex">Test Vortex</button>
           <span class="setup-status" id="setupStatus" role="status" aria-live="polite"></span>
-        </div>
-        <div class="setup-ask" id="setupAsk" hidden>
-          <span data-i18n="setupAskOpened">Did Vortex open?</span>
-          <button type="button" class="btn btn-secondary" id="setupAskYes" data-i18n="dlgVortexOpenedYesShort">Yes</button>
-          <button type="button" class="btn btn-secondary" id="setupAskNo" data-i18n="dlgVortexOpenedNoShort">No</button>
         </div>
       </form>
     </section>
 
-    <section class="path" aria-labelledby="pathTitle">
+    <section class="card path" aria-labelledby="pathTitle">
       <h2 id="pathTitle" data-i18n="quickStartTitle">Quick start</h2>
       <ol class="path-steps">
         <li>
@@ -96,44 +93,38 @@
         <li>
           <span class="step-num">2</span>
           <strong data-i18n="step2Title">Try a collection</strong>
-          <p data-i18n="step2Text">Open any collection page and use the Collection Downloader deck to fetch every mod with one click.</p>
+          <p data-i18n="step2Text">Open any collection page and get every mod with one click from the Collection Downloader panel.</p>
         </li>
         <li>
           <span class="step-num">3</span>
           <strong data-i18n="step3Title">Tune it your way</strong>
-          <p data-i18n="step3Text">Click the extension icon for quick toggles, or the settings button on any Nexus page for full settings.</p>
+          <p data-i18n="step3Text">Click the extension icon for quick toggles, or the ⚙ button on any Nexus page for full settings.</p>
         </li>
       </ol>
     </section>
 
     <section class="facts">
       <article class="card">
-        <span class="card-icon" aria-hidden="true">
-          <svg class="ico" viewBox="0 0 24 24"><rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>
-        </span>
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg>
         <h3 data-i18n="privacyCardTitle">Private by design</h3>
-        <p data-i18n="privacyCardText">No analytics, no accounts, no external servers. Everything stays in your browser.</p>
+        <p data-i18n="privacyCardText">No ads, no analytics, no account. Your settings and download history stay in your browser. A report leaves it only if you send one or turn on automatic reports.</p>
       </article>
       <article class="card">
-        <span class="card-icon" aria-hidden="true">
-          <svg class="ico" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
-        </span>
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
         <h3 data-i18n="methodCardTitle">Vortex or your browser</h3>
-        <p data-i18n="methodCardText">Send links straight to Vortex, or download real files into your Downloads folder — pick per run in the collection deck.</p>
+        <p data-i18n="methodCardText">Send files straight to Vortex, or save them in your Downloads folder. In a collection you can choose before each run.</p>
       </article>
       <article class="card">
-        <span class="card-icon" aria-hidden="true">
-          <svg class="ico" viewBox="0 0 24 24"><rect x="8" y="7" width="8" height="12" rx="4"/><path d="M4 11h4M16 11h4M4.8 16.5 8 15M19.2 16.5 16 15M5.5 6.5 8.6 8.4M18.5 6.5 15.4 8.4M12 7V4"/></svg>
-        </span>
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="7" width="8" height="12" rx="4"/><path d="M4 11h4M16 11h4M4.8 16.5 8 15M19.2 16.5 16 15M5.5 6.5 8.6 8.4M18.5 6.5 15.4 8.4M12 7V4"/></svg>
         <h3 data-i18n="bugCardTitle">Something broke?</h3>
-        <p data-i18n="bugCardText">Every "Report a bug" button copies a full diagnostic report and opens a prefilled GitHub issue.</p>
+        <p data-i18n="bugCardText">Click the extension icon and open "Help &amp; Bugs". The report is written for you, and you see all of it before you send it or post it on GitHub.</p>
       </article>
     </section>
 
     <footer class="foot">
       <p class="disclaimer" data-i18n="disclaimer">Not affiliated with Nexus Mods. You need your own Nexus Mods account; premium-only content stays premium-only.</p>
       <a class="foot-support" href="https://github.com/thomasthanos/nexusmods-bypass#support" target="_blank" rel="noopener noreferrer" data-i18n="supportEntryTitle">Support and take part</a>
-      <span class="version" id="welcomeVersion"></span>
+      <span id="welcomeVersion"></span>
     </footer>
   </main>
 

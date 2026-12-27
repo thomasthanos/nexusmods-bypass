@@ -216,7 +216,7 @@
       root = document.createElement('div');
       root.id = 'nxtk-dropdown-portal';
       root.dataset.nxtkOwned = '1';
-      document.body.appendChild(root);
+      document.body.appendChild(prepareToolkitSurface(root));
     }
     return root;
   }
@@ -734,7 +734,7 @@
 
   // End-of-run card: sent / skipped (with reasons) / failed, the account the links were for, a note about
   // the whole run (summary.note), and Retry failed, Copy list, Open failed pages.
-  const MAX_PAGES_OPENED = 10;
+  const PAGES_AT_ONCE = 10;
   function showRunSummary(summary, { onRetryFailed = null, onAddCollection = null } = {}) {
     const { method = 'vortex', sent = [], skipped = [], failed = [], offNexus = [], account = '', note: runNote = '' } = summary || {};
     const downloaded = method === 'browser';
@@ -812,8 +812,10 @@
           copyButton.textContent = NXTK.t('summaryCopyFailed', null, 'Copy failed');
         }
       });
-      modal.querySelector('[data-summary-open]')?.addEventListener('click', () => {
-        for (const url of failedPages.slice(0, MAX_PAGES_OPENED)) window.open(url, '_blank', 'noopener');
+      modal.querySelector('[data-summary-open]')?.addEventListener('click', ({ currentTarget: open }) => {
+        // The next click opens the next ones.
+        for (const url of failedPages.splice(0, PAGES_AT_ONCE)) window.open(url, '_blank', 'noopener');
+        open.disabled = !failedPages.length;
       });
       modal.querySelector('[data-summary-collection]')?.addEventListener('click', () => onAddCollection());
       modal.querySelector('[data-summary-retry]')?.addEventListener('click', () => {
@@ -856,7 +858,7 @@
         <div class="nxtk-history-text nxtk-history-view-help">${L('historyViewHelp', 'The browser cannot see whether Vortex got the files it was sent. Sending them again is safe: Vortex skips the ones it has.')}</div>
         <div class="nxtk-modal-footer">
           <button type="button" class="nxtk-btn nxtk-btn-secondary" data-history-clear></button>
-          <button type="button" class="nxtk-btn nxtk-btn-secondary" data-history-resend-unsent title="${L('historyViewResendUnsentHint', 'Skips files already sent to Vortex. Use it when Vortex got them.')}"></button>
+          <button type="button" class="nxtk-btn nxtk-btn-secondary" data-history-resend-unsent title="${L('historyViewResendUnsentHint', 'Leaves out files already sent to Vortex. Use it when Vortex received them.')}"></button>
           <button type="button" class="nxtk-btn nxtk-btn-primary" data-history-resend></button>
         </div>`
       });
@@ -1052,9 +1054,6 @@
     const deckHeading = ndc.external
       ? escapeHtml(String(ndc.displayName || modlistLabel).slice(0, 80))
       : L('deckTitle', 'Collection Downloader');
-    const deckBadge = ndc.external
-      ? escapeHtml(modlistLabel)
-      : L('deckReadyQueue', 'Ready Queue');
     const deckSubtitle = ndc.external
       ? L('dlgWabbajackLead', 'Queue every Nexus file a modlist needs.')
       : L('deckSubtitle', 'Queue full collections, import finished downloads, and tune download pacing from one control surface.');
@@ -1075,14 +1074,14 @@
           <div class="nxtk-deck-kicker">NexusMods Bypass</div>
           <div class="nxtk-deck-title">
             <span class="nxtk-deck-title-main">${svgIcon('download')} ${deckHeading} <span class="nxtk-badge nxtk-badge-accent" id="nxtk-total-mods"></span></span>
-            <span class="nxtk-badge nxtk-badge-outline">${deckBadge}</span>
+            ${ndc.external ? `<span class="nxtk-badge nxtk-badge-outline">${escapeHtml(modlistLabel)}</span>` : ''}
           </div>
           <div class="nxtk-deck-subtitle">${deckSubtitle}</div>
         </div>
       </div>
 
       <div class="nxtk-deck-panels">
-        <div class="nxtk-panel nxtk-panel-compact" id="nxtk-download-method-panel">
+        <div class="nxtk-panel" id="nxtk-download-method-panel">
           <div class="nxtk-panel-label">${L('deckDownloadMethod', 'Download Method')}</div>
           <div class="nxtk-radio-group">${vortexMethodRow}
             <label class="nxtk-radio-label">
@@ -1693,9 +1692,11 @@
       className: 'nxtk-modal',
       html: `
       <div class="nxtk-modal-header">
-        <div class="nxtk-modal-title">${L('dlgSelectTitle', 'Select Mods')}</div>
-        <div class="nxtk-modal-header-actions">
+        <div class="nxtk-modal-heading">
+          <div class="nxtk-modal-title">${L('dlgSelectTitle', 'Select Mods')}</div>
           <span class="nxtk-badge nxtk-badge-accent" id="nxtk-sel-count"></span>
+        </div>
+        <div class="nxtk-modal-header-actions">
           <div class="nxtk-dropdown">
             <button type="button" class="nxtk-btn nxtk-btn-secondary nxtk-btn-icon" id="nxtk-sel-opts-toggle" aria-label="${L('ariaSelectionOptions', 'Selection options')}">${svgIcon('dots')}</button>
             <div class="nxtk-dropdown-menu" id="nxtk-sel-opts-menu">
@@ -2224,7 +2225,7 @@
       const newSel = $('#nxtk-rev-new');
       revisions.forEach(rev => {
         const size = (rev.totalSize / (1024 * 1024)).toFixed(2);
-        const date = new Date(rev.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+        const date = new Date(rev.createdAt).toLocaleDateString(NXTK.uiLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
         const text = NXTK.t('dlgUpdateRevisionLabel', [String(rev.revisionNumber), size, date],
           `Revision ${rev.revisionNumber} — ${size} MB — ${date}`);
         currentSel.appendChild(new Option(text, rev.revisionNumber));

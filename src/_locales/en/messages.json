@@ -20,6 +20,10 @@
   "appDesc": {
     "message": "Auto-start Nexus Mods downloads, queue whole collections to Vortex or your browser, and skip files you already have."
   },
+  "uiLang": {
+    "message": "en",
+    "description": "The language of this file, as an HTML lang value (en, pt-BR). Not a text: a screen reader takes its voice from it."
+  },
   "setAutoCloseTabLabel": {
     "message": "Close the extra Nexus tab"
   },
@@ -45,7 +49,7 @@
     "description": "Onboarding card title."
   },
   "methodCardText": {
-    "message": "Send links straight to Vortex, or download real files into your Downloads folder — pick per run in the collection deck.",
+    "message": "Send files straight to Vortex, or save them in your Downloads folder. In a collection you can choose before each run.",
     "description": "Onboarding card body."
   },
   "sourceBtn": {
@@ -75,7 +79,7 @@
     "message": "Try a collection"
   },
   "step2Text": {
-    "message": "Open any collection page and use the Collection Downloader deck to fetch every mod with one click."
+    "message": "Open any collection page and get every mod with one click from the Collection Downloader panel."
   },
   "step3Title": {
     "message": "Tune it your way"
@@ -84,16 +88,16 @@
     "message": "Click the extension icon for quick toggles, or the ⚙ button on any Nexus page for full settings."
   },
   "privacyCardTitle": {
-    "message": "🔒 Private by design"
+    "message": "Private by design"
   },
   "privacyCardText": {
-    "message": "No analytics, no accounts, no external servers. Everything stays in your browser."
+    "message": "No ads, no analytics, no account. Your settings and download history stay in your browser. A report leaves it only if you send one or turn on automatic reports."
   },
   "bugCardTitle": {
-    "message": "🐛 Something broke?"
+    "message": "Something broke?"
   },
   "bugCardText": {
-    "message": "Every \"Report a bug\" button copies a full diagnostic report and opens a prefilled GitHub issue."
+    "message": "Click the extension icon and open \"Help & Bugs\". The report is written for you, and you see all of it before you send it or post it on GitHub."
   },
   "openNexusBtn": {
     "message": "Open Nexus Mods"
@@ -396,10 +400,6 @@
   "deckTitle": {
     "message": "Collection Downloader",
     "description": "Deck heading."
-  },
-  "deckReadyQueue": {
-    "message": "Ready Queue",
-    "description": "Badge next to the deck title."
   },
   "deckSubtitle": {
     "message": "Queue full collections, import finished downloads, and tune download pacing from one control surface.",
@@ -1496,15 +1496,6 @@
   },
   "supportBack": {
     "message": "Back"
-  },
-  "supportValuePrivate": {
-    "message": "Private"
-  },
-  "supportValueAdFree": {
-    "message": "Ad-free"
-  },
-  "supportValueFree": {
-    "message": "Always free"
   },
   "supportFreeTitle": {
     "message": "Take part"
@@ -2673,7 +2664,7 @@
     "message": "Set it up in 30 seconds"
   },
   "setupSubtitle": {
-    "message": "Three questions. You can change everything later in settings."
+    "message": "You can change all of this later in the settings."
   },
   "setupQVortex": {
     "message": "Do you use Vortex?"

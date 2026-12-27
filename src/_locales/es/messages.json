@@ -20,6 +20,9 @@
   "appDesc": {
     "message": "Inicia solo las descargas de Nexus Mods, pone en cola colecciones enteras en Vortex o el navegador y omite lo que ya tienes."
   },
+  "uiLang": {
+    "message": "es"
+  },
   "setAutoCloseTabLabel": {
     "message": "Cerrar la pestaña adicional de Nexus"
   },
@@ -79,16 +82,16 @@
     "message": "Pulsa el icono de la extensión para ajustes rápidos, o el botón ⚙ en cualquier página de Nexus para todos los ajustes."
   },
   "privacyCardTitle": {
-    "message": "🔒 Privado por diseño"
+    "message": "Privado por diseño"
   },
   "privacyCardText": {
-    "message": "Sin analíticas, sin cuentas, sin servidores externos. Todo se queda en tu navegador."
+    "message": "Sin anuncios, sin analíticas, sin cuenta. Los ajustes y el historial de descargas se quedan en tu navegador. Un informe solo sale de él si lo envías o si activas los informes automáticos."
   },
   "bugCardTitle": {
-    "message": "🐛 ¿Algo falló?"
+    "message": "¿Algo falló?"
   },
   "bugCardText": {
-    "message": "Cada botón «Reportar un error» copia un informe completo y abre una issue de GitHub prellenada."
+    "message": "Pulsa el icono de la extensión y abre «Ayuda y errores». El informe ya está escrito y lo ves entero antes de enviarlo o publicarlo en GitHub."
   },
   "openNexusBtn": {
     "message": "Abrir Nexus Mods"
@@ -301,9 +304,6 @@
   },
   "deckTitle": {
     "message": "Descargador de colecciones"
-  },
-  "deckReadyQueue": {
-    "message": "Cola lista"
   },
   "deckSubtitle": {
     "message": "Pon colecciones completas en cola, importa descargas terminadas y ajusta el ritmo desde un único panel."
@@ -1196,15 +1196,6 @@
   },
   "supportBack": {
     "message": "Volver"
-  },
-  "supportValuePrivate": {
-    "message": "Privado"
-  },
-  "supportValueAdFree": {
-    "message": "Sin anuncios"
-  },
-  "supportValueFree": {
-    "message": "Siempre gratis"
   },
   "supportFreeTitle": {
     "message": "Participar"
@@ -2265,7 +2256,7 @@
     "message": "Listo en 30 segundos"
   },
   "setupSubtitle": {
-    "message": "Tres preguntas. Puedes cambiarlo todo después en los ajustes."
+    "message": "Puedes cambiarlo todo después en los ajustes."
   },
   "setupQVortex": {
     "message": "¿Usas Vortex?"

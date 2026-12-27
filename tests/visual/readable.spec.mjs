@@ -135,26 +135,31 @@ async function unmarkedStops(page, { max = 90, within = 'body' } = {}) {
       const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
       return {
         name, color: cs.outlineColor, wraps: mark.getClientRects().length > 1,
-        points: [[x, box.top - off], [x, box.bottom + off], [box.left - off, y], [box.right + off, y]]
+        points: [[x, box.top - off], [x, box.bottom + off], [box.left - off, y], [box.right + off, y]],
+        view: [window.innerWidth, window.innerHeight]
       };
     }, within);
     if (at === 'around') break;
     if (at !== 'seen' && !at.points) bad.push(`${at.name}: no mark`);
     if (!at.points || at.wraps) continue;
-    const picture = (await page.screenshot()).toString('base64');
-    const seen = await page.evaluate(async ({ picture: png, points, color }) => {
+    // Only the piece around the ring: pictures of the whole page took most of this test's time.
+    const [left, top] = [Math.max(0, Math.floor(at.points[2][0]) - 3), Math.max(0, Math.floor(at.points[0][1]) - 3)];
+    const [right, bottom] = [Math.min(at.view[0], Math.ceil(at.points[3][0]) + 3), Math.min(at.view[1], Math.ceil(at.points[1][1]) + 3)];
+    const picture = (await page.screenshot({ clip: { x: left, y: top, width: right - left, height: bottom - top } })).toString('base64');
+    const points = at.points.map(([x, y]) => [x - left, y - top]);
+    const seen = await page.evaluate(async ({ picture: png, points: spots, color }) => {
       const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: 'image/png' }));
       const g = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d', { willReadFrequently: true });
       g.drawImage(bitmap, 0, 0);
       const want = color.match(/[\d.]+/g).map(Number);
-      return points.map(([x, y]) => {
+      return spots.map(([x, y]) => {
         const { data } = g.getImageData(Math.floor(x) - 1, Math.floor(y) - 1, 3, 3);
         for (let i = 0; i < data.length; i += 4) {
           if (Math.abs(data[i] - want[0]) + Math.abs(data[i + 1] - want[1]) + Math.abs(data[i + 2] - want[2]) < 60) return true;
         }
         return false;
       });
-    }, { picture, ...at });
+    }, { picture, points, color: at.color });
     if (seen.includes(false)) bad.push(`${at.name}: cut off (top, bottom, left, right: ${seen})`);
   }
   expect(stops, 'Tab reaches the controls').toBeGreaterThan(1);
@@ -242,6 +247,7 @@ test('dialogs of the collection panel: every text stands out, and the keyboard s
   await fromMenu('#nxtk-select-mods');
   const picker = page.locator('#nxtk-select-modal');
   await expect(picker.locator('.nxtk-mod-item').first()).toBeVisible();
+  await expect(picker.locator('#nxtk-sel-count'), 'no empty badge while nothing is chosen').toBeHidden();
   await picker.locator('.nxtk-mod-item').nth(1).click();
   expect.soft(await hardToRead(page, '#nxtk-select-modal')).toEqual([]);
   expect.soft(await unmarkedStops(page)).toEqual([]);
@@ -257,5 +263,117 @@ test('dialogs of the collection panel: every text stands out, and the keyboard s
     expect.soft(await unmarkedStops(page), dialog).toEqual([]);
     await page.keyboard.press('Escape');
     await expect(page.locator(dialog)).toHaveCount(0);
+  }
+});
+
+// What still moves in the extension's own UI. Fading in place is no movement, and a one-off change in a hundredth of a
+// millisecond is none either; the same change over and over is a flicker.
+const moving = (page, scope) => page.evaluate((selector) => {
+  const found = new Set();
+  for (const root of document.querySelectorAll(selector)) {
+    for (const el of [root, ...root.querySelectorAll('*')]) {
+      for (const part of [null, '::before', '::after']) {
+        const cs = getComputedStyle(el, part);
+        if (part && cs.content === 'none') continue;
+        const name = `${el.id || el.getAttribute('class') || el.tagName}${part || ''}`;
+        const long = (times) => times.split(', ').some((time) => parseFloat(time) > 0.02);
+        if (!['none', 'nxtk-pulse'].includes(cs.animationName) && (long(cs.animationDuration) || cs.animationIterationCount === 'infinite')) found.add(`${name}: ${cs.animationName} ${cs.animationDuration} ${cs.animationIterationCount}`);
+        if (cs.transitionProperty !== 'none' && long(cs.transitionDuration)) found.add(`${name}: ${cs.transitionProperty} ${cs.transitionDuration}`);
+      }
+    }
+  }
+  return [...found];
+}, scope);
+
+test('reduced motion: nothing moves, and nothing is sped up instead', async () => {
+  const popup = await openPage('popup/popup.html', { width: 380, height: 640 });
+  expect.soft(await moving(popup, 'body')).toEqual([]);
+  const welcome = await openPage('onboarding/welcome.html');
+  await welcome.locator('#setupTestVortex').click();
+  expect.soft(await moving(welcome, 'body')).toEqual([]);
+  const page = await collectionPage();
+  await page.locator('#nxtk-progress-area').evaluate((el) => { el.classList.add('nxtk-active'); el.dataset.runState = 'running'; });
+  await page.locator('#nxtk-menu-toggle').click();
+  expect.soft(await moving(page, '#nxtk-control-deck, #nxtk-dl-menu, #nxtk-settings-fab')).toEqual([]);
+  await page.keyboard.press('Escape');
+  await page.locator('#nxtk-settings-fab').click();
+  await expect(page.locator('#nxtk-settings-modal')).toBeVisible();
+  expect.soft(await moving(page, '#nxtk-settings-modal')).toEqual([]);
+});
+
+test('forced colours: on and off, chosen and not chosen still look different', async () => {
+  // The same control before and after a click, with the pointer elsewhere: how many pixels are clearly another colour.
+  const looksDifferent = async (page, control, target = control) => {
+    const look = async () => {
+      await page.mouse.move(1, 1);
+      await page.evaluate(() => document.activeElement?.blur());
+      await settle(page);
+      return (await control.screenshot()).toString('base64');
+    };
+    const before = await look();
+    await target.click();
+    const changed = await page.evaluate(async (pictures) => {
+      const [one, two] = await Promise.all(pictures.map(async (png) => {
+        const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+        const g = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+        g.drawImage(bitmap, 0, 0);
+        return g.getImageData(0, 0, bitmap.width, bitmap.height).data;
+      }));
+      let count = 0;
+      for (let i = 0; i < one.length; i += 4) count += [0, 1, 2].some((at) => Math.abs(one[i + at] - two[i + at]) > 60);
+      return count;
+    }, [before, await look()]);
+    expect.soft(changed, `${control} shows its state`).toBeGreaterThan(30);
+  };
+  const popup = await openPage('popup/popup.html', { width: 380, height: 640 });
+  await popup.emulateMedia({ forcedColors: 'active' });
+  await looksDifferent(popup, popup.locator('.nxtk-toggle').first());
+  await looksDifferent(popup, popup.locator('#tabHelp'));
+  const welcome = await openPage('onboarding/welcome.html');
+  await welcome.emulateMedia({ forcedColors: 'active' });
+  await looksDifferent(welcome, welcome.locator('.setup-check'));
+  await looksDifferent(welcome, welcome.locator('.setup-choice').nth(1));
+  const page = await collectionPage({ width: 1280, height: 900 });
+  await page.emulateMedia({ forcedColors: 'active' });
+  await looksDifferent(page, page.locator('.nxtk-radio-label').nth(1));
+  await page.locator('#nxtk-menu-toggle').click();
+  await page.locator('#nxtk-select-mods').click();
+  await looksDifferent(page, page.locator('.nxtk-mod-item').nth(1), page.locator('.nxtk-mod-item').nth(1).locator('.nxtk-ml-size'));
+  await page.keyboard.press('Escape');
+  await page.locator('#nxtk-settings-fab').click();
+  await looksDifferent(page, page.locator('#nxtk-settings-modal .nxtk-toggle').first());
+  await looksDifferent(page, page.locator('#nxtk-settings-modal .nxtk-preset').nth(1));
+  await looksDifferent(page, page.locator('[data-settings-tab="downloads"]'));
+});
+
+// A title can hold a file's name. The close button used to wrap under it, to the left.
+test('dialogs: the close button stays at the top right, beside a title of any length', async () => {
+  for (const width of [320, 360, 560, 1280]) {
+    const page = await collectionPage({ width, height: 800 });
+    for (const [buttons, dialog] of [
+      [['#nxtk-menu-toggle', '#nxtk-history-view'], '#nxtk-history-view-modal'],
+      [['#nxtk-menu-toggle', '#nxtk-select-mods'], '#nxtk-select-modal'],
+      [['#nxtk-menu-toggle', '#nxtk-update-collection'], '#nxtk-update-modal'],
+      [['#nxtk-settings-fab', '#nxtk-settings-modal [data-reset]'], '#nxtk-confirm-modal']
+    ]) {
+      for (const button of buttons) await page.locator(button).click();
+      const title = page.locator(`${dialog} .nxtk-modal-title`);
+      await expect(title).toBeVisible();
+      await title.evaluate((el) => { el.textContent = 'Particle_Patch_for_ENB_with_a_really_long_file_name_that_never_ends-1.4.12-2026.7z did not finish'; });
+      await settle(page);
+      const at = await page.locator(dialog).evaluate((el) => {
+        const box = (selector) => { const { left, right, top } = el.querySelector(selector).getBoundingClientRect(); return { left, right, top }; };
+        return { title: box('.nxtk-modal-title'), close: box('.nxtk-modal-close'), modal: box('.nxtk-modal'), over: el.querySelector('.nxtk-modal').scrollWidth - el.querySelector('.nxtk-modal').clientWidth };
+      });
+      const where = `${dialog} at ${width}px`;
+      expect.soft(at.close.top, `${where}: beside the first line of the title`).toBeLessThanOrEqual(at.title.top + 6);
+      expect.soft(at.close.left, `${where}: right of the title`).toBeGreaterThanOrEqual(at.title.right - 1);
+      expect.soft(at.modal.right - at.close.right, `${where}: at the right edge`).toBeLessThan(34);
+      expect.soft(at.title.right - at.title.left, `${where}: the title keeps room to read`).toBeGreaterThan(110);
+      expect.soft(at.over, `${where}: nothing sticks out`).toBeLessThanOrEqual(0);
+      await page.keyboard.press('Escape');
+      await expect(page.locator(dialog)).toHaveCount(0);
+    }
+    await page.close();
   }
 });
