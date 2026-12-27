@@ -963,6 +963,17 @@ window.NexusExt = window.NexusExt || {};
       : { ...error, technicalMessage };
   }
 
+  // For the debug log, also of a collection's Vortex run (ndc.js): what came back from a request, and why a file
+  // failed, with no more of an address than its path.
+  function answerText(response) {
+    const code = response?.error?.code;
+    return `${response?.status ? `HTTP ${response.status}` : 'no answer'}${code ? ` (${code})` : ''}`;
+  }
+
+  function failureText(error) {
+    return [error?.code, error?.technicalMessage || error?.context].filter(Boolean).join(': ').replace(/(https?:\/\/[^\s?#]+)[?#]\S*/g, '$1');
+  }
+
   // Only the final outcome is an error. A failed route answered by a fallback must not trigger
   // a user error report (or consume the automatic reporting allowance).
   async function getDownloadUrl(options = {}) {
@@ -990,6 +1001,8 @@ window.NexusExt = window.NexusExt || {};
     // The caller may permit native route navigation for a click or a guarded single-file automatic
     // start. A collection never grants it, since navigation would leave its queue behind.
     canOpenRoute = false,
+    // Told of each request and what came back, for the debug log.
+    onStep = null,
     trail = []
   } = {}) {
     fileId = toFileId(fileId);
@@ -1041,6 +1054,13 @@ window.NexusExt = window.NexusExt || {};
       signal,
       record: false
     });
+    const ask = async (stage, url, init, context) => {
+      const startedAt = Date.now();
+      const response = await Errors.request(url, init, requestOptions(context));
+      nexusAnswered ||= response.ok;
+      onStep?.(stage, answerText(response), Date.now() - startedAt);
+      return response;
+    };
     // A terminal answer is stronger evidence than another request succeeding. Do not navigate the
     // route or replace its denial/missing-file result with an apparent successful Vortex hand-off.
     const isTerminalVortexError = (error) => !!error && (Errors.isBlocking(error)
@@ -1074,7 +1094,7 @@ window.NexusExt = window.NexusExt || {};
       return response;
     };
 
-    const fetchText = async (url, { ajax = true, context = 'Loading Nexus download page' } = {}) => {
+    const fetchText = async (url, { ajax = true, context = 'Loading Nexus download page', stage = 'page' } = {}) => {
       if (signal?.aborted) return { ok: false, error: Errors.create('aborted', { record: false }) };
       const absoluteUrl = new URL(url, location.href).href;
       const reused = takePrefetch(absoluteUrl);
@@ -1083,12 +1103,10 @@ window.NexusExt = window.NexusExt || {};
         nexusAnswered ||= reused.ok;
         return reused;
       }
-      const response = await Errors.request(absoluteUrl, {
+      return ask(stage, absoluteUrl, {
         credentials: 'include',
         headers: ajax ? { 'X-Requested-With': 'XMLHttpRequest' } : {}
-      }, requestOptions(context));
-      nexusAnswered ||= response.ok;
-      return response;
+      }, context);
     };
 
     const NO_GAME_NUMBER = 'generator not asked: no game number';
@@ -1106,13 +1124,12 @@ window.NexusExt = window.NexusExt || {};
       }
 
       const body = `fid=${encodeURIComponent(fileId)}&game_id=${encodeURIComponent(resolvedGameId)}`;
-      const response = await Errors.request(endpoint, {
+      const response = await ask('link', endpoint, {
         method: 'POST',
         credentials: 'include',
         headers,
         body
-      }, requestOptions('Generating download link'));
-      nexusAnswered ||= response.ok;
+      }, 'Generating download link');
 
       if (!response.ok) {
         Logger.warn('GenerateDownloadUrl failed:', response.error);
@@ -1148,7 +1165,7 @@ window.NexusExt = window.NexusExt || {};
 
       // Loaded as a click loads it: the route redirects to the file page, and a redirect keeps the
       // X-Requested-With header, which makes Nexus answer with the tab fragment and no link.
-      const response = await fetchText(apiUrl, { ajax: false, context: 'Resolving Nexus API download link' });
+      const response = await fetchText(apiUrl, { ajax: false, context: 'Resolving Nexus API download link', stage: 'route' });
       if (!response.ok) {
         noteFailure('API route', response);
         // Issue #30: no answer at all, while Nexus answers the generator and the page. A click on the
@@ -1934,11 +1951,19 @@ window.NexusExt = window.NexusExt || {};
       fallbackActive: isNativeFallbackActive()
     });
 
-    const loginError = Auth?.getDocumentLoginError?.(document, 'Starting download');
-    if (loginError) {
-      handleError(button, loginError, { onRetry: () => runDownload(options) });
+    // The attempt's stages in the debug log: one line for each that ends, with the time since the click.
+    const clickedAt = Date.now();
+    const step = (stage, text, more = {}) => NXTK.noteStep?.({ stage, ms: Date.now() - clickedAt, dest: isNMM ? 'vortex' : 'browser',
+      text: `file ${fileId || '?'}${text}`, ...more });
+    const fail = (cause, { retry = true } = {}) => {
+      const failure = Errors.normalize(cause);
+      step('failed', ` failed: ${failureText(failure)}`, { level: 'error' });
+      handleError(button, failure, retry ? { onRetry: () => runDownload(options) } : {});
       return false;
-    }
+    };
+
+    const loginError = Auth?.getDocumentLoginError?.(document, 'Starting download');
+    if (loginError) return fail(loginError);
 
     // Feedback on the click itself: the hand-off needs one request before Vortex can be asked.
     if (button) setButtonState(button, 'waiting', isNMM ? NXTK.t('btnStateSendingVortex', null, 'Sending to Vortex…') : '');
@@ -1958,21 +1983,27 @@ window.NexusExt = window.NexusExt || {};
       Logger.info(`Vortex hand-off: showing "Sending to Vortex…" (${[button ? 'button' : '', statusToast ? 'toast' : ''].filter(Boolean).join(' + ') || 'nothing to show it on'})`);
     }
 
+    // The page this file was asked for on is gone: the attempt ends here, with nothing said on the next page.
+    const pageLeft = () => {
+      if (isCurrentPage()) return false;
+      step('left', ': the page was left, nothing was started', { level: 'warn' });
+      statusToast?.dismiss();
+      restoreButtonState(button);
+      return true;
+    };
+
     let result;
     try {
       // Automatic starts may try the native route once per file in this tab. The durable marker is
       // written before navigating, so a route returning here cannot start another automatic loop.
       const autoRoute = automaticRoute ? nativeVortexAttempt(fileId) : null;
       result = await getDownloadUrl({ fileId, gameId: getGameId(), isNMM, href,
+        onStep: (stage, text, ms) => step(stage, `: ${text}`, { ms }),
         canOpenRoute: isNMM && (!!button || (autoRoute?.available && !autoRoute.attempted)) });
     } catch (cause) {
       result = { url: null, error: Errors.fromException(cause, { context: 'Resolving download link' }) };
     }
-    if (!isCurrentPage()) {
-      statusToast?.dismiss();
-      restoreButtonState(button);
-      return false;
-    }
+    if (pageLeft()) return false;
     let error = result?.error || (!result?.url ? Errors.create(isNMM ? 'no_nmm_link' : 'no_download_url') : null);
     if (error) {
       error = Errors.normalize(error);
@@ -1989,17 +2020,16 @@ window.NexusExt = window.NexusExt || {};
         && !!getModPagePath(href);
       if (shouldOpenFilePage) {
         if (!NXTK.isSafeNexusPageUrl(new URL(href, location.href).href)) {
-          handleError(button, Errors.create('unsafe_download_url', {
+          return fail(Errors.create('unsafe_download_url', {
             context: 'Opening file page',
             technicalMessage: 'rejected: not a Nexus Mods page URL'
-          }));
-          return false;
+          }), { retry: false });
         }
         if (button) setButtonState(button, 'waiting', NXTK.t('btnStateOpeningPage', null, 'Opening file page...'));
         location.assign(href);
         return false;
       }
-      handleError(button, error, { onRetry: () => runDownload(options) });
+      fail(error);
       releaseToNativeControl(button, fileId, error, isNMM);
       return false;
     }
@@ -2014,20 +2044,12 @@ window.NexusExt = window.NexusExt || {};
     try {
       finalUrl = result.viaRoute ? fileRouteFor(result.url, fileId) : await normalizeDownloadUrl(result.url, isNMM);
     } catch (cause) {
-      if (!isCurrentPage()) return false;
-      handleError(button, Errors.fromException(cause, { context: 'Validating download link' }), {
-        onRetry: () => runDownload(options)
-      });
-      return false;
+      return pageLeft() ? false : fail(Errors.fromException(cause, { context: 'Validating download link' }));
     }
-    if (!isCurrentPage()) {
-      statusToast?.dismiss();
-      restoreButtonState(button);
-      return false;
-    }
+    if (pageLeft()) return false;
     if (!finalUrl) {
       const missing = Errors.create(isNMM ? 'no_nmm_link' : 'no_download_url');
-      handleError(button, missing, { onRetry: () => runDownload(options) });
+      fail(missing);
       releaseToNativeControl(button, fileId, missing, isNMM);
       return false;
     }
@@ -2039,7 +2061,7 @@ window.NexusExt = window.NexusExt || {};
         context: 'Validating download target',
         technicalMessage: `rejected: ${verdict.detail} | method=${isNMM ? 'vortex' : 'browser'}`
       });
-      handleError(button, unsafe);
+      fail(unsafe, { retry: false });
       releaseToNativeControl(button, fileId, unsafe, isNMM);
       return false;
     }
@@ -2051,7 +2073,7 @@ window.NexusExt = window.NexusExt || {};
         technicalMessage: 'the nxm link names another file',
         fileIdentity: { expectedId: toFileId(fileId), receivedId: DownloadParser.nxmFileId(finalUrl) }
       });
-      handleError(button, wrongFile, { onRetry: () => runDownload(options) });
+      fail(wrongFile);
       releaseToNativeControl(button, fileId, wrongFile, isNMM);
       return false;
     }
@@ -2067,11 +2089,9 @@ window.NexusExt = window.NexusExt || {};
         promptGate?.sent();
         location.assign(finalUrl);
       } catch (cause) {
-        handleError(button, Errors.fromException(cause, { context: 'Sending link to Vortex' }), {
-          onRetry: () => runDownload(options)
-        });
-        return false;
+        return fail(Errors.fromException(cause, { context: 'Sending link to Vortex' }));
       }
+      step('hand-off', result.viaRoute ? ': Nexus\'s download route opened' : ': link sent to Vortex');
       statusToast?.update(NXTK.t('toastSentToVortex', null, 'Sent to Vortex'), SENT_STATE_MS);
       Logger.info('Vortex hand-off: link sent, showing "Sent to Vortex"');
       handoffVerdict = watchSingleHandoff(promptGate);
@@ -2080,14 +2100,14 @@ window.NexusExt = window.NexusExt || {};
     } else {
       const managed = await startManagedFileDownload(finalUrl, fileId, isCurrentPage);
       if (!managed.started) {
-        if (!isCurrentPage()) return false;
+        if (pageLeft()) return false;
         const jdFailure = ['jdownloader_unreachable', 'jdownloader_permission'].includes(managed.reason);
-        handleError(button, Errors.create(jdFailure ? managed.reason : 'request_failed', {
+        return fail(Errors.create(jdFailure ? managed.reason : 'request_failed', {
           context: jdFailure ? 'Sending link to JDownloader' : 'Starting browser download',
           technicalMessage: jdFailure ? '' : `chrome.downloads did not start the resolved file | worker: ${managed.reason}`
-        }), { onRetry: () => runDownload(options) });
-        return false;
+        }));
       }
+      step('start', managed.jdownloader ? ': given to JDownloader' : ': given to the browser', managed.jdownloader ? { dest: 'jdownloader' } : {});
       if (managed.jdownloader) {
         restoreButtonState(button);
         if (isCurrentPage()) NexusExt.UI?.showStatusToast?.(NXTK.t('toastSentToJDownloader', null, 'Sent to JDownloader'));
@@ -4100,6 +4120,8 @@ div.nxtk-nexus-panel{position:relative;isolation:isolate;box-sizing:border-box;w
     onNavigate,
     updateConfig,
     getDownloadUrl,
+    answerText,
+    failureText,
     fileStanding,
     isActionablePage,
     getGameId,

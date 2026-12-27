@@ -2,7 +2,7 @@
 // buttons, boxes and windows afterwards. The real scripts run in jsdom (helpers/nexus-page.mjs).
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { openPage, until, wait, fixture, generatorAnswer, MOD_PAGE } from './helpers/nexus-page.mjs';
+import { openCollection, vortexPage, openPage, until, wait, fixture, generatorAnswer, MOD_PAGE } from './helpers/nexus-page.mjs';
 
 const uid = (game, file) => game * 2 ** 32 + file;
 
@@ -456,6 +456,75 @@ for (const name of ['Preparing for Winter', 'Reconnecting Whiterun', 'Download c
   list.off();
   assert.equal(list.files.outerHTML, list.before, 'and the line back with its own style');
   list.close();
+}
+
+// --- What a single download leaves in the debug log --------------------------------------------------------------
+// One line for each stage that ends, with how long it took and where the file goes, all under the attempt's id.
+{
+  const press = async (query, answer, last, meanwhile = () => {}) => {
+    const page = openPage({ settings: { DebugLogs: true }, answer });
+    page.w.NXTK.waitForProtocolHandoff = async () => true;
+    await page.w.NexusExt.NNW.init();
+    page.click(page.add(`<a href="${MOD_PAGE}?tab=files&amp;file_id=101${query}">Download</a>`));
+    await until(() => page.requests.length, 'Nexus is asked');
+    meanwhile(page);
+    await until(() => page.steps().some(([stage]) => stage === last), `the click ends in "${last}"`);
+    await wait(20);
+    const steps = page.steps();
+    const lines = page.log.filter((line) => line.stage);
+    assert.equal(new Set(lines.map((line) => line.run)).size, 1, 'one attempt');
+    assert.ok(lines[0].run && lines.every((line) => Number.isFinite(line.ms)), 'each with its id and time');
+    assert.ok(lines.every((line) => !/[?&]|key=/.test(line.text)), 'and nothing of an address behind its path');
+    page.close();
+    return steps;
+  };
+  assert.deepEqual(await press('', generatorAnswer, 'start'),
+    [['link', 'browser', 'file 101: HTTP 200'], ['start', 'browser', 'file 101: given to the browser']]);
+  assert.deepEqual(await press('&amp;nmm=1', () => ({ body: vortexPage(101) }), 'hand-off'),
+    [['page', 'vortex', 'file 101: HTTP 200'], ['hand-off', 'vortex', 'file 101: link sent to Vortex']]);
+  const failed = await press('&amp;nmm=1', () => ({ status: 404 }), 'failed');
+  assert.deepEqual(failed[0], ['page', 'vortex', 'file 101: HTTP 404 (file_not_found)']);
+  assert.match(failed[1].join(' '), /^failed vortex file 101 failed: file_not_found: HTTP 404 .*\/skyrimspecialedition\/mods\/12604$/, 'a failure says why');
+  assert.equal(failed.length, 2);
+  // Left while Nexus was asked: the click had no end at all in the log.
+  const slowly = async (url) => { await wait(60); return generatorAnswer(url); };
+  assert.deepEqual(await press('', slowly, 'left', (page) => page.go('/skyrimspecialedition/mods/999')),
+    [['link', 'browser', 'file 101: HTTP 200'], ['left', 'browser', 'file 101: the page was left, nothing was started']]);
+}
+
+// --- And a collection sent to Vortex --------------------------------------------------------------------------------
+// One line for a file that went through or was passed over, and every step of one that failed.
+{
+  const page = openCollection({ files: 3, speed: 200, settings: { DebugLogs: true }, answer: (url) => {
+    const [, modId, fileId] = /mods\/(\d+)\?.*file_id=(\d+)/.exec(url) || [];
+    return fileId === '101' ? { body: vortexPage(fileId, modId) } : { status: fileId === '102' ? 404 : 500 };
+  } });
+  page.w.NXTK.setDebugLogging(true);
+  await page.run();
+  const steps = page.steps();
+  assert.ok(page.log.filter((line) => line.stage).every((line) => line.dest === 'vortex' && line.run === page.log[0].run));
+  assert.deepEqual(steps.map(([stage, , text]) => [stage, text.replace(/ \| .*/, '')]), [
+    ['run', 'run started: 3 files (all)'],
+    ['done', 'file 101 sent to Vortex, 1 of 3'],
+    ['skipped', 'file 102 skipped (file_not_found), 2 of 3'],
+    ['page', 'file 103: HTTP 500 (server_error)'],
+    ['page', 'file 103: HTTP 500 (server_error)'],
+    ['failed', 'file 103 failed: server_error: HTTP 500'],
+    ['run', 'run ended: partial; 1 of 3 sent, 1 failed, 1 skipped']
+  ]);
+  page.close();
+
+  const held = openCollection({ files: 1, speed: 2000, settings: { DebugLogs: true },
+    answer: (_url, _init, count) => (count === 1 ? { status: 429, headers: { 'Retry-After': '240' } } : { body: vortexPage(101, 201) }) });
+  held.w.NXTK.setDebugLogging(true);
+  await held.run();
+  assert.deepEqual(held.steps().map(([stage, , text]) => [stage, text]), [
+    ['run', 'run started: 1 files (all)'],
+    ['wait', 'Nexus asked to slow down, going on in 240 s'],
+    ['done', 'file 101 sent to Vortex, 1 of 1'],
+    ['run', 'run ended: finished; 1 of 1 sent, 0 failed, 0 skipped']
+  ]);
+  held.close();
 }
 
 console.log('Nexus page behavior OK');
