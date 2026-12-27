@@ -459,6 +459,9 @@ async function nexusAnswersAreClassified() {
       ['a 429 with Retry-After', { status: 429, headers: { 'Retry-After': '120' } }, null, { ok: false, code: 'rate_limited', status: 429, retryAfter: '120' }],
       ['a generator 429', { body: signedIn }, { status: 429, headers: { 'Retry-After': '30' } }, { ok: false, code: 'rate_limited', status: 429, retryAfter: '30' }],
       ['a generator sign-in error', { body: signedIn }, { status: 403, body: '{"code":"unauthenticated"}' }, { ok: false, code: 'requires_login' }],
+      // A 401 ended as this one file's failure, so a run signed out half-way tried every file it had left.
+      ['a 401 page', { status: 401, body: '<html>Unauthorized</html>' }, null, { ok: false, code: 'requires_login', status: 401 }],
+      ['a generator 401', { body: signedIn }, { status: 401 }, { ok: false, code: 'requires_login', status: 401 }],
       ['a 404 page', { status: 404 }, null, { ok: false, code: 'mod_unavailable' }],
       ['a generator 410', { body: signedIn }, { status: 410 }, { ok: false, code: 'file_not_found' }],
       ['a generator 503', { body: signedIn }, { status: 503 }, { ok: false, code: 'server_error', status: 503 }],
@@ -622,6 +625,7 @@ async function queuedBrowserRoutesResolveToFiles() {
       { name: 'an external route is not requested', page: markup(route.replace('www.nexusmods.com', 'evil.example')), calls: 2, expected: { ok: false, code: 'no_download_url' } },
       { name: 'route throttling retains its Retry-After', status: 429, retryAfter: '123', expected: { ok: false, code: 'rate_limited', status: 429, retryAfter: '123' } },
       { name: 'the route requires a login', finalUrl: 'https://users.nexusmods.com/auth/sign_in', body: '<html>Sign in</html>', contentType: 'text/html', expected: { ok: false, code: 'requires_login' } },
+      { name: 'the route refuses the session', status: 401, expected: { ok: false, code: 'requires_login', status: 401 } },
       { name: 'the route requires a browser check', status: 403, body: '<title>Just a moment...</title>', contentType: 'text/html', expected: { ok: false, code: 'cloudflare' } },
       { name: 'the route names a removed file', status: 404, expected: { ok: false, code: 'file_not_found', status: 404 } },
       { name: 'a redirected file page is never the archive', finalUrl: `${item.pageUrl}?file_id=42`, body: signedIn + '<html>No file</html>', contentType: 'text/html', expected: { ok: false, code: 'no_download_url' } },
@@ -687,6 +691,10 @@ async function queuedGeneratorNexusLinkIsFollowed() {
       { name: 'one that sends the request on to a sign-in asks for it',
         answer: { finalUrl: 'https://users.nexusmods.com/auth/sign_in', contentType: 'text/html', body: '<html>Sign in</html>' },
         expected: { ok: false, code: 'requires_login' } },
+      { name: 'one that refuses the session asks for a sign-in',
+        answer: { status: 401, contentType: 'text/html', body: '' }, expected: { ok: false, code: 'requires_login', status: 401 } },
+      { name: 'but without cookies a 401 says nothing about the visitor: the browser gets the link\'s own answer', calls: 4,
+        answer: { refusedWithCookies: true, status: 401, contentType: 'text/html', body: '' }, expected: { ok: false, code: 'no_download_url' } },
       { name: 'one that is throttled makes the run wait, with Nexus\'s Retry-After',
         answer: { status: 429, retryAfter: '90', contentType: 'text/html', body: '' }, expected: { ok: false, code: 'rate_limited', retryAfter: '90' } },
       // 4.1.4 reports (diagnostics #7): refused at once with cookies, and no answer at all without them. Nexus

@@ -1718,6 +1718,76 @@ async function aClosedTabGivesItsCollectionBack() {
   await NDC_QUEUE_HANDLERS.NDC_RUN_RELEASE({ gameId: 'g', collectionId: 'c-other' }, { tab: { id: 72 } });
 }
 
+// A hidden tab renews its claim once a minute (Chrome 88), while the claim ran out after 45 seconds: a second tab
+// could start the collection that was still running in the first.
+async function aHiddenTabKeepsItsCollection() {
+  const claims = 'nxtk_ndc_run_claims';
+  const claim = (id) => NDC_QUEUE_HANDLERS.NDC_RUN_CLAIM({ gameId: 'g', collectionId: 'c-hidden', method: 'vortex' }, { tab: { id } });
+  const renewed = (ago) => storageSetLocal(claims, { 'g/c-hidden': { tabId: 91, at: Date.now() - ago, method: 'vortex' } });
+  try {
+    for (const ago of [60000, 120000]) {
+      await renewed(ago);
+      assert.equal((await claim(92)).granted, false, `renewed ${ago / 1000} s ago, the run still has its collection`);
+    }
+    await renewed(151000);
+    assert.equal((await claim(92)).granted, true, 'a run that is gone gives it back in two and a half minutes');
+  } finally {
+    await storageSetLocal(claims, {});
+  }
+}
+
+// A finished file whose history could not be written (the store full, the list at its limit) ended the whole run
+// as an error, with the files after it never asked for.
+async function aFailedHistoryWriteDoesNotEndTheRun() {
+  const S = context.__STORAGE_HANDLERS;
+  const saved = { add: S.NDC_HISTORY_ADD, complete: S.NDC_HISTORY_COMPLETE, count: S.TOTAL_DOWNLOADS_INCREMENT };
+  const savedDownloads = global.chrome.downloads;
+  const savedFetch = context.fetch;
+  const savedSend = global.chrome.tabs.sendMessage;
+  const events = [];
+  const items = [801, 802].map((fileId) => ({ fileId, historyId: String(fileId), gameId: '1704', name: `File ${fileId}.7z`,
+    pageUrl: `https://www.nexusmods.com/skyrimspecialedition/mods/${fileId}`, sizeKb: 1 }));
+  const refuse = async () => { throw new Error('QUOTA_BYTES quota exceeded'); };
+  try {
+    await storageSetLocal(NXTK.ERROR_LOG_KEY, []);
+    await storageSetLocal(NXTK.SETTINGS_KEY, { ...NXTK.DEFAULTS, BrowserQueuePauseSeconds: 0 });
+    await storageSetLocal('nxtk_ndc_rate_limit', { until: 0 });
+    Object.assign(S, { NDC_HISTORY_ADD: refuse, NDC_HISTORY_COMPLETE: refuse, TOTAL_DOWNLOADS_INCREMENT: refuse });
+    let nextId = 8800;
+    const records = new Map();
+    global.chrome.downloads = { ...savedDownloads,
+      download: (options, cb) => {
+        nextId += 1;
+        records.set(nextId, { id: nextId, state: 'complete', url: options.url, filename: `/d/${nextId}.7z`, bytesReceived: 1024, totalBytes: 1024, fileSize: 1024, exists: true });
+        cb(nextId);
+      },
+      search: (query, cb) => cb(records.has(query.id) ? [records.get(query.id)] : []) };
+    global.chrome.tabs.sendMessage = (_tab, message, callback) => { events.push(message); callback?.(); };
+    context.fetch = async (url) => ({ ok: true, status: 200, url: String(url), headers: { get: () => '' },
+      text: async () => String(url).includes('GenerateDownloadUrl')
+        ? JSON.stringify({ url: 'https://cf-files.nexus-cdn.com/1704/1/Archive.7z?md5=a' }) : '<a href="/auth/sign_out">Log out</a>' });
+    const { jobId } = await NDC_QUEUE_HANDLERS.NDC_QUEUE_START({ gameId: '1704', collectionId: 'nowrite', type: 'all', items, runTotal: 2 }, { tab: { id: 7 } });
+    for (const id of [8801, 8802]) {
+      const next = await handleNdcDownloadTerminal(id, 'complete', null);
+      if (next) await context.processNdcJob(next);
+    }
+    const job = await readNdcJob(jobId);
+    assert.deepEqual([job.status, job.completed, job.lastError], ['finished', 2, undefined], 'both files were fetched and the run ended well');
+    assert.equal(events.filter((event) => event.itemState === 'complete').length, 2);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    const log = await storageGetLocal(NXTK.ERROR_LOG_KEY, []);
+    assert.equal(log.some((entry) => entry.context === 'collection history' && /quota/.test(entry.technicalMessage)), true, 'what went wrong is still recorded');
+  } finally {
+    Object.assign(S, { NDC_HISTORY_ADD: saved.add, NDC_HISTORY_COMPLETE: saved.complete, TOTAL_DOWNLOADS_INCREMENT: saved.count });
+    global.chrome.downloads = savedDownloads;
+    global.chrome.tabs.sendMessage = savedSend;
+    context.fetch = savedFetch;
+    await storageSetLocal(NDC_JOBS_KEY, {});
+    await storageSetLocal(NXTK.ERROR_LOG_KEY, []);
+    await storageSetLocal(NXTK.SETTINGS_KEY, { ...NXTK.DEFAULTS });
+  }
+}
+
 // Closing the browser ends the runs in its tabs too, and can leave their claims behind. Started again right
 // after, the collection was "already downloading in another tab", with no such tab.
 async function aClosedBrowserGivesItsCollectionsBack() {
@@ -1894,6 +1964,8 @@ Promise.resolve()
   .then(aCompleteRunIsRemembered)
   .then(aClosedTabGivesItsCollectionBack)
   .then(aClosedBrowserGivesItsCollectionsBack)
+  .then(aHiddenTabKeepsItsCollection)
+  .then(aFailedHistoryWriteDoesNotEndTheRun)
   .then(largeHistoryFitsTheQuota)
   .then(concurrentResumesStartOneDownload)
   .then(controlStormEndsStopped)

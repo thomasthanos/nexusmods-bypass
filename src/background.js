@@ -1612,6 +1612,13 @@ function ndcResolveFailure(code, response) {
   };
 }
 
+// An answer that settles it: a sign-in page, a browser check, a file or mod that is gone. A 401 asks for a
+// sign-in whatever page comes with it, and the whole run stops for that instead of trying every file.
+function ndcAnswerFailure(response) {
+  const code = classifyNexusResponse(response, response.text)?.code || (response.status === 401 ? 'requires_login' : '');
+  return code ? ndcResolveFailure(code, response) : null;
+}
+
 function ndcOutageFailure(response, step) {
   if (!NEXUS_OUTAGE_STATUSES.has(response.status)) return null;
   return { ...ndcResolveFailure('server_error', response), detail: `${step} HTTP ${response.status}` };
@@ -1639,8 +1646,8 @@ async function resolveNdcBrowserUrl(item, timeoutMs, { sendsCookies = true } = {
   // No answer at all from the file's page means Nexus cannot be reached, not that this file is bad:
   // advanceNdcJob waits for the connection on this same file instead of failing it.
   if (page.status === 0) return { ...ndcResolveFailure(connectionFailureCode(page), page), detail: connectionFailureDetail('page', page) };
-  const pageIssue = classifyNexusResponse(page, page.text);
-  if (pageIssue) return ndcResolveFailure(pageIssue.code, page);
+  const pageIssue = ndcAnswerFailure(page);
+  if (pageIssue) return pageIssue;
   if (page.status === 404 || page.status === 410) return ndcResolveFailure('mod_unavailable', page);
   // The mod page itself failing with a gateway error is Nexus being down, which is waited out like a
   // lost connection rather than failing every file in turn.
@@ -1661,8 +1668,8 @@ async function resolveNdcBrowserUrl(item, timeoutMs, { sendsCookies = true } = {
     },
     timeoutMs
   );
-  const generatedIssue = classifyNexusResponse(generated, generated.text);
-  if (generatedIssue) return ndcResolveFailure(generatedIssue.code, generated);
+  const generatedIssue = ndcAnswerFailure(generated);
+  if (generatedIssue) return generatedIssue;
   const generatorOutage = ndcOutageFailure(generated, 'generator');
   if (generatorOutage) return generatorOutage;
   if (generated.status === 404 || generated.status === 410) return ndcResolveFailure('file_not_found', generated);
@@ -1718,8 +1725,8 @@ async function resolveNdcBrowserUrl(item, timeoutMs, { sendsCookies = true } = {
         if (handed) return { ok: true, url: handed };
       }
     } else {
-      const issue = classifyNexusResponse(response, response.text);
-      if (issue) return ndcResolveFailure(issue.code, response);
+      const issue = ndcAnswerFailure(response);
+      if (issue) return issue;
       const linkOutage = ndcOutageFailure(response, 'generator link');
       if (linkOutage) return linkOutage;
       // Throttled here is throttled for the route too: the run waits, as it does for the route's 429.
@@ -1746,8 +1753,8 @@ async function resolveNdcBrowserUrl(item, timeoutMs, { sendsCookies = true } = {
       break;
     }
     routeDetails.push(`route HTTP ${response.status}: ${DOWNLOAD_PARSER.explainMissingLink(response.text, { ...options, contentType: response.contentType })}`);
-    const issue = classifyNexusResponse(response, response.text);
-    if (issue) return ndcResolveFailure(issue.code, response);
+    const issue = ndcAnswerFailure(response);
+    if (issue) return issue;
     const routeOutage = ndcOutageFailure(response, 'route');
     if (routeOutage) return routeOutage;
     if (response.status === 404 || response.status === 410) return ndcResolveFailure('file_not_found', response);
@@ -1905,6 +1912,16 @@ async function adoptStartedNdcDownload(job, item, startIndex) {
   return found.state === 'complete' ? { downloadId: found.id, state: 'complete', error: null } : null;
 }
 
+// The files of a run are on the disk whatever becomes of the lists that remember them. A write that fails (a full
+// store, a list at its limit) ended the whole run as an error; it is recorded instead, and the run goes on.
+async function keepNdcHistory(write) {
+  try {
+    await write();
+  } catch (cause) {
+    recordBackgroundError('collection history', cause);
+  }
+}
+
 async function finishNdcJob(job) {
   const eligibility = await mutateNdcJobIf(
     job.id,
@@ -1921,13 +1938,13 @@ async function finishNdcJob(job) {
   // run can add history, instead of letting this late clear erase the new run's entries.
   // A run of only some of the files (Retry failed, Resend missing) leaves the list of the ones already here.
   if (job.jd !== true && job.type && job.partial !== true && !jobFailureCount(job) && !jobSkipCount(job)) {
-    await STORAGE_HANDLERS.NDC_HISTORY_COMPLETE({
+    await keepNdcHistory(() => STORAGE_HANDLERS.NDC_HISTORY_COMPLETE({
       gameId: job.gameId,
       collectionId: job.collectionId,
       type: job.type,
       method: 'browser',
       count: job.runTotal
-    });
+    }));
   }
 
   const transition = await mutateNdcJobIf(
@@ -3361,14 +3378,14 @@ async function applyNdcDownloadTerminal(job, downloadId, state, error) {
 
   if (outcome === 'complete') {
     for (const historyType of historyTypesFor(job, item)) {
-      await STORAGE_HANDLERS.NDC_HISTORY_ADD({
+      await keepNdcHistory(() => STORAGE_HANDLERS.NDC_HISTORY_ADD({
         gameId: job.gameId,
         collectionId: job.collectionId,
         type: historyType,
         fileId: item.historyId ?? item.fileId
-      });
+      }));
     }
-    await STORAGE_HANDLERS.TOTAL_DOWNLOADS_INCREMENT();
+    await keepNdcHistory(() => STORAGE_HANDLERS.TOTAL_DOWNLOADS_INCREMENT());
     notifyNdcJob(job, 'NXT_NDC_PROGRESS', {
       itemName: item.name,
       itemState: 'complete',
@@ -3454,7 +3471,10 @@ if (chrome.tabs?.onRemoved) {
 }
 
 const NDC_CLAIM_KEY = 'nxtk_ndc_run_claims';
-const NDC_CLAIM_TTL_MS = 45000;
+// The tab renews its claim every 15 s, but a browser lets the timers of a hidden tab run only once a minute
+// (Chrome 88, after five minutes). At 45 s the claim of a run left in the background had lapsed for part of
+// every minute, and a second tab could start the same collection.
+const NDC_CLAIM_TTL_MS = 150000;
 
 async function readNdcClaims(options) {
   return cleanNdcClaims(await storageGetLocal(NDC_CLAIM_KEY, null, options), await browserSession());
