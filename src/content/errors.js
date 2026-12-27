@@ -326,7 +326,7 @@ window.NexusExt = window.NexusExt || {};
     if (contentError) return contentError;
     const detail = (reason) => ({ status, context, record, technicalMessage: [reason, extra].filter(Boolean).join(' | ') });
     if (status === 401) return create('requires_login', detail('HTTP 401'));
-    if (status === 404) return create('file_not_found', detail('HTTP 404'));
+    if (status === 404 || status === 410) return create('file_not_found', detail(`HTTP ${status}`));
     // A file under review is known by Nexus's own notice, which classifyContent reads. The word alone is in the
     // footer of every page ("Moderation policy"), and made a collection skip each file it was refused.
     if (status === 403) return create('access_denied', detail('HTTP 403'));

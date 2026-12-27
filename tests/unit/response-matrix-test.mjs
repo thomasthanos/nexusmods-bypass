@@ -71,7 +71,10 @@ const ANSWERS = [
   // [the answer, for a browser download, for Vortex, for a collection to Vortex, what the person reads]
   ['401', () => ({ status: 401 }), ['link', TOLD], ['page', TOLD], ['page', 'stopped: requires_login'], /not signed in/],
   ['403', () => ({ status: 403, body: 'Forbidden' }), ['link page link', TOLD], ['page', TOLD], ['page page', 'failed, next file'], /denied access/],
+  ['403 with a word of moderation in its footer', () => ({ status: 403, body: '<html><body><h1>Forbidden</h1><a href="/moderation">Moderation policy</a></body></html>' }),
+    ['link page link', TOLD], ['page', TOLD], ['page page', 'failed, next file'], /denied access/],
   ['404', () => ({ status: 404 }), ['link page', TOLD], ['page', TOLD], ['page', 'skipped, next file'], /not found/],
+  ['410', () => ({ status: 410 }), ['link page', TOLD], ['page', TOLD], ['page', 'skipped, next file'], /not found/],
   ['429', () => ({ status: 429 }), ['link', TOLD], ['page', TOLD], ['page x13', 'paused'], /limiting downloads/, /keeps asking to slow down/],
   ['429 with Retry-After', () => ({ status: 429, headers: { 'Retry-After': '240' } }), ['link', TOLD], ['page', TOLD], ['page x13', 'paused'], /limiting downloads/, /keeps asking to slow down/],
   ['500', () => ({ status: 500 }), ['link page link', TOLD], ['page', TOLD], ['page page', 'failed, next file'], /having problems/],
