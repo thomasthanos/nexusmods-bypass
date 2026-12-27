@@ -17,6 +17,7 @@ commits remain grouped by date with links to the corresponding changes. Pre-spli
 
 <p align="center">
   <a href="https://github.com/thomasthanos/nexusmods-bypass/releases/latest"><kbd> Latest release ↗ </kbd></a>&ensp;·&ensp;
+  <a href="#release-4-1-9"><kbd> 4.1.9 </kbd></a>&ensp;·&ensp;
   <a href="#release-4-1-8"><kbd> 4.1.8 </kbd></a>&ensp;·&ensp;
   <a href="#release-4-1-7"><kbd> 4.1.7 </kbd></a>&ensp;·&ensp;
   <a href="#release-4-1-6"><kbd> 4.1.6 </kbd></a>&ensp;·&ensp;
@@ -44,6 +45,10 @@ commits remain grouped by date with links to the corresponding changes. Pre-spli
 <a id="unreleased"></a>
 
 ## Unreleased
+
+<a id="release-4-1-9"></a>
+
+## 4.1.9 — 2026-12-27
 
 - **Nothing asks for support any more.** The popup and the collection panel asked for a review, a star or a donation after some downloads. Those questions are gone. One row at the bottom of the popup opens a screen with who makes the extension, how to take part and six ways to give. All of it is optional, and nothing opens until you click it.
 - **A download that stops half-way is told on its page.** A lost connection, a link that ran out, a full disk or a file the browser blocked only showed in the browser's own list. The page you started it from now names the file, says why it stopped and has a **Retry** button, which asks Nexus for a new link.
