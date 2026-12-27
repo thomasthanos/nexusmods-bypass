@@ -153,7 +153,7 @@ both say the same thing; a change to them deploys both Workers.
 ## Delivery and failure handling
 
 The release workflow deploys the relay from `main`, after the diagnostics service. Wrangler bundles
-`worker.js` with `discord.js`, the dispatcher it shares with the GitHub workflows.
+`worker.js` with `limits.js` and `discord.js`, the dispatcher it shares with the GitHub workflows.
 
 - **Discord rate limits:** a 429 is waited out inside the request when Discord asks for a short pause
   (`retry_after` from the body, else `Retry-After`, plus jitter); 502/503/504 and network failures get

@@ -17,25 +17,16 @@
 // the Worker log (`wrangler tail`, or Workers Logs) and to e-mail when that is configured.
 
 import { COLORS, clip, quiet, fitEmbed, postWebhook } from './discord.js';
+import { DASHBOARD_WAIT_MS, DEDUPE_WINDOW_MS, DELIVERY_OPTIONS, DIAGNOSTICS_TIMEOUT_MS, GLOBAL_LIMIT_PER_HOUR,
+  LIMIT_PER_HOUR, MAX_BODY_BYTES, NETWORK_WINDOW_MS } from './limits.js';
 import { problemMessage } from '../diagnostics/src/services/issue-message.ts';
 import { plainIssue } from '../diagnostics/src/services/plain.ts';
 import { classifyReport } from '../diagnostics/src/services/classify.ts';
 
 export { fitEmbed };
-export const MAX_BODY_BYTES = 64 * 1024;
-export const LIMIT_PER_HOUR = 10;
-// All clients together. Each report can ping the owner, so one IP per hour is not enough to stop a spam run.
-export const GLOBAL_LIMIT_PER_HOUR = 500;
 const HOUR_MS = 60 * 60 * 1000;
-// The extension stops waiting for the relay after 15 s (automatic) or 20 s (manual), so Discord
-// retries have to fit well inside that.
-export const DELIVERY_OPTIONS = Object.freeze({ maxAttempts: 3, budgetMs: 9000, timeoutMs: 5000 });
-export const DIAGNOSTICS_TIMEOUT_MS = 10000;
 const DIAGNOSTICS_ROUTES = Object.freeze({ '/v1/diagnostics': '/api/ingest', '/v1/heartbeat': '/api/heartbeat' });
 const DASHBOARD_COPY_PATH = '/api/ingest/automatic';
-// An automatic report waits this long for the dashboard to show it in Discord before the relay posts it
-// itself, which has to fit in the same 15 s.
-export const DASHBOARD_WAIT_MS = 5000;
 const DIAGNOSTICS_ORIGIN = 'https://diagnostics.thomast.uk';
 const DIAGNOSTICS_RESPONSE_BYTES = 4096;
 const DIAGNOSTICS_EXTENSION_ORIGIN = /^(?:chrome-extension:\/\/[a-p]{32}|moz-extension:\/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
@@ -246,9 +237,6 @@ function automaticAttachment(p, relayVersion) {
   return out;
 }
 
-// Old and new clients share these limits.
-export const DEDUPE_WINDOW_MS = 60 * 60 * 1000;
-export const NETWORK_WINDOW_MS = 6 * DEDUPE_WINDOW_MS;
 function reportWindow(p) {
   return ['network_error', 'timeout'].includes(p.error?.causeCode || p.error?.code) ? NETWORK_WINDOW_MS : DEDUPE_WINDOW_MS;
 }

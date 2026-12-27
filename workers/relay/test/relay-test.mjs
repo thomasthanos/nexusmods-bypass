@@ -1,7 +1,8 @@
 // Offline tests for relay/worker.js: validation, size limit, rate limit, Discord formatting.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import worker, { automaticMessage, dashboardReport, validateReport, discordMessage, LIMIT_PER_HOUR, GLOBAL_LIMIT_PER_HOUR, fingerprintOf, incidentLogger, DEDUPE_WINDOW_MS, NETWORK_WINDOW_MS } from '../worker.js';
+import worker, { automaticMessage, dashboardReport, validateReport, discordMessage, fingerprintOf, incidentLogger } from '../worker.js';
+import { LIMIT_PER_HOUR, GLOBAL_LIMIT_PER_HOUR, DEDUPE_WINDOW_MS, NETWORK_WINDOW_MS } from '../limits.js';
 import { reports, schemaErrors } from '../../../tests/unit/helpers/report-contract.mjs';
 
 // The shared contract reports (tests/fixtures/relay-reports.json): the relay accepts each one, and its

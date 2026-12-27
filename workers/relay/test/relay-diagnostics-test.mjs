@@ -4,7 +4,8 @@
 import assert from 'node:assert/strict';
 import { mock } from 'node:test';
 import fs from 'node:fs';
-import worker, { MAX_BODY_BYTES, DASHBOARD_WAIT_MS, DELIVERY_OPTIONS, DIAGNOSTICS_TIMEOUT_MS, dashboardReport } from '../worker.js';
+import worker, { dashboardReport } from '../worker.js';
+import { MAX_BODY_BYTES, DASHBOARD_WAIT_MS, DELIVERY_OPTIONS, DIAGNOSTICS_TIMEOUT_MS } from '../limits.js';
 import { reports } from '../../../tests/unit/helpers/report-contract.mjs';
 
 // The opt-in diagnostics transport uses the existing relay origin and a fixed service binding.
