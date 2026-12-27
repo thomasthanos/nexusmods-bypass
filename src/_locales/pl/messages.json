@@ -2556,7 +2556,7 @@
     "message": "Pomóż szybciej naprawiać błędy"
   },
   "autoPromptBody": {
-    "message": "Gdy w rozszerzeniu wystąpi błąd, może ono wysłać krótkie zgłoszenie techniczne na prywatny kanał Discord twórcy. Treść stron, historia pobierania i ustawienia nie są wysyłane. Zgłoszenia pozostają wyłączone, dopóki ich nie włączysz; możesz je wyłączyć w sekcji „Pomoc i błędy”."
+    "message": "Gdy w rozszerzeniu wystąpi błąd, może ono wysłać krótkie zgłoszenie techniczne do prywatnego panelu twórcy, z krótką informacją na prywatnym kanale Discord. Treść stron, historia pobierania i ustawienia nie są wysyłane. Zgłoszenia pozostają wyłączone, dopóki ich nie włączysz; możesz je wyłączyć w sekcji „Pomoc i błędy”."
   },
   "autoEnable": {
     "message": "Włącz automatyczne zgłoszenia"
@@ -2577,7 +2577,7 @@
     "message": "Automatycznie dołączaj dodatkową diagnostykę"
   },
   "rpAutoDetailsDesc": {
-    "message": "Osobna opcja, domyślnie wyłączona. Wysyła też publiczne identyfikatory plików i do 20 wierszy dziennika z ukrytymi danymi wrażliwymi, z tego samego typu strony z dwóch minut przed błędem, jeśli zostały zapisane. Bez treści stron, danych konta i podpisanych linków. Trafiają na ten sam prywatny kanał Discord. Wyłączenie usuwa oczekujące raporty."
+    "message": "Osobna opcja, domyślnie wyłączona. Wysyła też publiczne identyfikatory plików i do 20 wierszy dziennika z ukrytymi danymi wrażliwymi, z tego samego typu strony z dwóch minut przed błędem, jeśli zostały zapisane. Bez treści stron, danych konta i podpisanych linków. Trafiają do prywatnego panelu twórcy i nie są publikowane na Discordzie. Wyłączenie usuwa oczekujące raporty."
   },
   "errorReportOpenFailed": {
     "message": "Nie udało się otworzyć strony zgłoszenia. Spróbuj ponownie."

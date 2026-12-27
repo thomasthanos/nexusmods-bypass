@@ -71,7 +71,8 @@ async function run() {
     const f = fixture(undefined, undefined, 'el'); script(f.w, 'src/content/ui.js');
     await f.w.NexusExt.UI.showAutoReportInvitation();
     const root = f.w.document.querySelector('.nxtk-report-invitation');
-    assert.match(root.textContent, /ιδιωτικό Discord/);
+    // Where a report goes: the developer's dashboard, and a short message on Discord.
+    assert.match(root.textContent, /ιδιωτικό πίνακα του δημιουργού.*κανάλι Discord/);
     assert.equal(root.getAttribute('role'), 'region');
     assert.ok(f.w.document.getElementById(root.getAttribute('aria-labelledby')));
     assert.ok(f.w.document.getElementById(root.getAttribute('aria-describedby')));
@@ -79,7 +80,7 @@ async function run() {
     f.failSave(true); enable.click(); await tick();
     assert.notEqual(f.store.nxtk_settings?.AutoErrorReports, true, 'a failed write leaves reporting off');
     assert.ok(!root.classList.contains('is-leaving'), 'a failed save keeps the invitation available');
-    assert.match(root.querySelector('[role="alert"]').textContent, /Δοκίμασε ξανά/);
+    assert.match(root.querySelector('[role="alert"]').textContent, /Δοκιμάστε ξανά/);
     f.failSave(false); enable.click(); await tick();
     assert.equal(f.store.nxtk_settings.AutoErrorReports, true, 'one in-page click enables reports without another permission');
     assert.equal(f.sent.filter(m => m.type === 'SETTINGS_PATCH').length, 2);

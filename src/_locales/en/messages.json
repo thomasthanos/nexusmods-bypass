@@ -2793,7 +2793,7 @@
     "message": "Help fix errors faster"
   },
   "autoPromptBody": {
-    "message": "If the extension fails, it can send a small technical report to the developer's private Discord channel. No page content, download history or settings is sent. Reports stay off unless you enable them; you can turn them off in Help & Bugs."
+    "message": "If the extension fails, it can send a small technical report to the developer's private dashboard, with a short notice on a private Discord channel. No page content, download history or settings is sent. Reports stay off unless you enable them; you can turn them off in Help & Bugs."
   },
   "autoEnable": {
     "message": "Enable automatic reports"
@@ -2814,7 +2814,7 @@
     "message": "Include extra diagnostics automatically"
   },
   "rpAutoDetailsDesc": {
-    "message": "Separate choice, off by default. Also sends public file IDs and up to 20 redacted debug lines from the same page type in the two minutes before an error, if logs were recorded. No page content, account details or signed links. Sent to the same private Discord channel. Turning this off clears pending reports."
+    "message": "Separate choice, off by default. Also sends public file IDs and up to 20 redacted debug lines from the same page type in the two minutes before an error, if logs were recorded. No page content, account details or signed links. Kept in the developer's private dashboard, not posted to Discord. Turning this off clears pending reports."
   },
   "errorReportOpenFailed": {
     "message": "Could not open the report page. Try again."

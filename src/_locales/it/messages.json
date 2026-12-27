@@ -2388,7 +2388,7 @@
     "message": "Aiuta a correggere gli errori più in fretta"
   },
   "autoPromptBody": {
-    "message": "Se nell’estensione si verifica un errore, può inviare una breve segnalazione tecnica al canale Discord privato dello sviluppatore. Non vengono inviati contenuti delle pagine, cronologia dei download o impostazioni. Le segnalazioni restano disattivate finché non le attivi; puoi disattivarle in «Aiuto ed errori»."
+    "message": "Se nell’estensione si verifica un errore, può inviare una breve segnalazione tecnica al pannello privato dello sviluppatore, con un breve avviso in un canale Discord privato. Non vengono inviati contenuti delle pagine, cronologia dei download o impostazioni. Le segnalazioni restano disattivate finché non le attivi; puoi disattivarle in «Aiuto ed errori»."
   },
   "autoEnable": {
     "message": "Attiva le segnalazioni automatiche"
@@ -2409,7 +2409,7 @@
     "message": "Includi automaticamente altri dati diagnostici"
   },
   "rpAutoDetailsDesc": {
-    "message": "Scelta separata, disattivata per impostazione predefinita. Invia anche gli ID pubblici dei file e fino a 20 righe di debug con i dati sensibili rimossi, dello stesso tipo di pagina nei due minuti prima dell’errore, se registrate. Nessun contenuto della pagina, dato dell’account o link firmato. Destinazione: lo stesso canale Discord privato. Disattivando l’opzione si eliminano i report in attesa."
+    "message": "Scelta separata, disattivata per impostazione predefinita. Invia anche gli ID pubblici dei file e fino a 20 righe di debug con i dati sensibili rimossi, dello stesso tipo di pagina nei due minuti prima dell’errore, se registrate. Nessun contenuto della pagina, dato dell’account o link firmato. Restano nel pannello privato dello sviluppatore e non vengono pubblicati su Discord. Disattivando l’opzione si eliminano i report in attesa."
   },
   "errorReportOpenFailed": {
     "message": "Impossibile aprire la pagina della segnalazione. Riprova."

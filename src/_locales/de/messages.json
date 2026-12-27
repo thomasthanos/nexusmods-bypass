@@ -2388,7 +2388,7 @@
     "message": "Hilf mit, Fehler schneller zu beheben"
   },
   "autoPromptBody": {
-    "message": "Tritt in der Erweiterung ein Fehler auf, kann sie einen kurzen technischen Bericht an den privaten Discord-Kanal des Entwicklers senden. Seiteninhalte, Downloadverlauf und Einstellungen werden nicht gesendet. Berichte bleiben aus, bis du sie einschaltest; unter „Hilfe & Fehler“ kannst du sie wieder ausschalten."
+    "message": "Tritt in der Erweiterung ein Fehler auf, kann sie einen kurzen technischen Bericht an das private Dashboard des Entwicklers senden, mit einem kurzen Hinweis in einem privaten Discord-Kanal. Seiteninhalte, Downloadverlauf und Einstellungen werden nicht gesendet. Berichte bleiben aus, bis du sie einschaltest; unter „Hilfe & Fehler“ kannst du sie wieder ausschalten."
   },
   "autoEnable": {
     "message": "Automatische Berichte einschalten"
@@ -2409,7 +2409,7 @@
     "message": "Zusätzliche Diagnosedaten automatisch senden"
   },
   "rpAutoDetailsDesc": {
-    "message": "Separate Auswahl, standardmäßig aus. Sendet zusätzlich öffentliche Datei-IDs und bis zu 20 bereinigte Debug-Zeilen desselben Seitentyps aus den zwei Minuten vor einem Fehler, sofern Protokolle aufgezeichnet wurden. Keine Seiteninhalte, Kontodaten oder signierten Links. Ziel ist derselbe private Discord-Kanal. Ausschalten löscht ausstehende Berichte."
+    "message": "Separate Auswahl, standardmäßig aus. Sendet zusätzlich öffentliche Datei-IDs und bis zu 20 bereinigte Debug-Zeilen desselben Seitentyps aus den zwei Minuten vor einem Fehler, sofern Protokolle aufgezeichnet wurden. Keine Seiteninhalte, Kontodaten oder signierten Links. Sie bleiben im privaten Dashboard des Entwicklers und erscheinen nicht auf Discord. Ausschalten löscht ausstehende Berichte."
   },
   "errorReportOpenFailed": {
     "message": "Die Berichtsseite konnte nicht geöffnet werden. Versuche es erneut."

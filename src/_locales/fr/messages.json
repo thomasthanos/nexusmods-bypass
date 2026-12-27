@@ -2388,7 +2388,7 @@
     "message": "Aider à corriger les erreurs plus vite"
   },
   "autoPromptBody": {
-    "message": "En cas d’erreur, l’extension peut envoyer un court rapport technique au salon Discord privé du développeur. Aucun contenu de page, historique de téléchargement ou réglage n’est envoyé. Les rapports restent désactivés tant que vous ne les activez pas ; vous pouvez les désactiver dans « Aide et bogues »."
+    "message": "En cas d’erreur, l’extension peut envoyer un court rapport technique au tableau de bord privé du développeur, avec un bref message dans un salon Discord privé. Aucun contenu de page, historique de téléchargement ou réglage n’est envoyé. Les rapports restent désactivés tant que vous ne les activez pas ; vous pouvez les désactiver dans « Aide et bogues »."
   },
   "autoEnable": {
     "message": "Activer les rapports automatiques"
@@ -2409,7 +2409,7 @@
     "message": "Inclure automatiquement des diagnostics supplémentaires"
   },
   "rpAutoDetailsDesc": {
-    "message": "Choix distinct, désactivé par défaut. Envoie aussi les identifiants publics des fichiers et jusqu’à 20 lignes de débogage expurgées, du même type de page durant les deux minutes précédant l’erreur, si elles ont été enregistrées. Aucun contenu de page, renseignement de compte ou lien signé. Envoi au même canal Discord privé. La désactivation efface les rapports en attente."
+    "message": "Choix distinct, désactivé par défaut. Envoie aussi les identifiants publics des fichiers et jusqu’à 20 lignes de débogage expurgées, du même type de page durant les deux minutes précédant l’erreur, si elles ont été enregistrées. Aucun contenu de page, renseignement de compte ou lien signé. Elles restent dans le tableau de bord privé du développeur et ne sont pas publiées sur Discord. La désactivation efface les rapports en attente."
   },
   "errorReportOpenFailed": {
     "message": "Impossible d’ouvrir la page du rapport. Réessayez."

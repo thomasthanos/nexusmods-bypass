@@ -136,7 +136,7 @@ window.NexusExt = window.NexusExt || {};
       const notice = showNotice({
         id: 'auto-reports-invitation', ms: 0,
         title: NXTK.t('autoPromptTitle', null, 'Help fix errors faster'),
-        detail: NXTK.t('autoPromptBody', null, "If the extension fails, it can send a small technical report to the developer's private Discord channel. No page content, download history or settings is sent. Reports stay off unless you enable them; you can turn them off in Help & Bugs."),
+        detail: NXTK.t('autoPromptBody', null, "If the extension fails, it can send a small technical report to the developer's private dashboard, with a short notice on a private Discord channel. No page content, download history or settings is sent. Reports stay off unless you enable them; you can turn them off in Help & Bugs."),
         actions: [{
           label: NXTK.t('autoEnable', null, 'Enable automatic reports'),
           onClick: () => {

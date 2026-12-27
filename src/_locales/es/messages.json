@@ -2388,7 +2388,7 @@
     "message": "Ayuda a corregir los errores más rápido"
   },
   "autoPromptBody": {
-    "message": "Si la extensión falla, puede enviar un pequeño informe técnico al canal privado de Discord del desarrollador. No se envía contenido de páginas, historial de descargas ni ajustes. Los informes siguen desactivados hasta que los actives; puedes desactivarlos en «Ayuda y errores»."
+    "message": "Si la extensión falla, puede enviar un pequeño informe técnico al panel privado del desarrollador, con un aviso breve en un canal privado de Discord. No se envía contenido de páginas, historial de descargas ni ajustes. Los informes siguen desactivados hasta que los actives; puedes desactivarlos en «Ayuda y errores»."
   },
   "autoEnable": {
     "message": "Activar informes automáticos"
@@ -2409,7 +2409,7 @@
     "message": "Incluir diagnósticos adicionales automáticamente"
   },
   "rpAutoDetailsDesc": {
-    "message": "Opción independiente, desactivada por defecto. Envía también ID públicos de archivos y hasta 20 líneas de depuración con datos sensibles ocultos, del mismo tipo de página durante los dos minutos anteriores al error, si se registraron. No envía contenido de páginas, datos de cuentas ni enlaces firmados. Se envían al mismo canal privado de Discord. Al desactivarla se eliminan los informes pendientes."
+    "message": "Opción independiente, desactivada por defecto. Envía también ID públicos de archivos y hasta 20 líneas de depuración con datos sensibles ocultos, del mismo tipo de página durante los dos minutos anteriores al error, si se registraron. No envía contenido de páginas, datos de cuentas ni enlaces firmados. Se guardan en el panel privado del desarrollador y no se publican en Discord. Al desactivarla se eliminan los informes pendientes."
   },
   "errorReportOpenFailed": {
     "message": "No se pudo abrir la página del informe. Inténtalo de nuevo."
