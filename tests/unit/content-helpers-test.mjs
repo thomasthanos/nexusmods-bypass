@@ -1285,22 +1285,10 @@ function failureTextTests() {
   const errors = fs.readFileSync('src/content/errors.js', 'utf8');
   const ndc = fs.readFileSync('src/content/ndc.js', 'utf8');
 
-  const definitions = extractConstExpression(errors, 'DEFINITIONS');
-  const render = new Function('raw', `
-    const DEFINITIONS = ${definitions};
-    ${extractFunction(errors, 'buildError')}
-    ${extractFunction(errors, 'normalize')}
-    ${extractFunction(errors, 'messageKeyFor')}
-    const globalThis = {};
-    ${extractFunction(errors, 'displayText')}
-    ${extractFunction(errors, 'toLogMessage')}
-    const Errors = { normalize, displayText, toLogMessage };
-    const code = String(raw || '').split(' ')[0].trim();
-    const known = code && Errors.normalize({ code }).code === code;
-    return known
-      ? Errors.toLogMessage({ code })
-      : (raw || Errors.displayText({ code: 'request_failed' }).message);
-  `);
+  const runtime = vm.createContext({ console, URL, AbortController, setTimeout, clearTimeout, window: { NexusExt: {} },
+    document: { querySelector: () => null }, navigator: { onLine: true }, chrome: { runtime: {} } });
+  for (const file of ['src/lib/shared.js', 'src/lib/response-classifier.js', 'src/content/errors.js']) vm.runInContext(fs.readFileSync(file, 'utf8'), runtime, { filename: file });
+  const render = vm.runInContext(`const { Errors } = window.NexusExt; ${extractFunction(ndc, 'queueErrorText')} queueErrorText;`, runtime);
 
   // The exact string from the reported screenshot.
   const reported = 'short_file (got 16103 of 166716 declared, Nexus listed 166912, application/x-7z-compressed)';
@@ -1322,11 +1310,14 @@ function failureTextTests() {
     assert.match(render(`${code} (detail here)`), expected, `${code} has a sentence of its own`);
   }
 
-  // A code with no sentence keeps its raw text rather than being flattened to something generic.
-  assert.equal(render('queue-items-missing'), 'queue-items-missing',
-    'an unregistered code is left as it came, so nothing is lost');
-  assert.equal(render('interrupted'), 'interrupted', 'including the browser\'s own wording');
-  assert.ok(render('').length > 0, 'and an empty reason still says something');
+  // The worker's own words for a request Nexus refused, and the browser's for a transfer it gave up on.
+  assert.match(render('page_request_failed', 502), /^Nexus Mods is having problems right now\./, 'what the status says');
+  assert.match(render('generate_failed', 403), /^Nexus Mods denied access/);
+  assert.match(render('NETWORK_FAILED [transient]'), /^The download stopped before the whole file arrived\./);
+  assert.match(render('interrupted'), /^The download stopped before the whole file arrived\./);
+  // What has no sentence of its own follows the general one: in the reader's language, and nothing is lost.
+  assert.equal(render('queue-items-missing'), 'The download request failed. (queue-items-missing)');
+  assert.equal(render(''), 'The download request failed.', 'and an empty reason still says something');
 
   // Every code the worker can send for a failed file must be spelled the way the
   // definitions are, or the sentence lookup silently misses.
@@ -1338,15 +1329,6 @@ function failureTextTests() {
   }
   assert.doesNotMatch(bg, /short-file|empty-file|not-a-file|download-not-started/,
     'no hyphenated spelling is left behind to miss the lookup');
-  assert.match(ndc, /Errors\.normalize\(\{ code \}\)\.code === code/, 'the deck checks before translating');
-  assert.match(ndc, /Errors\.toLogMessage\(\{ code \}\)/,
-    'a known queue failure includes its translated recovery advice');
-  // The copy of the logic above proves the wording; this pins the real call site, so changing
-  // it cannot pass unnoticed.
-  assert.match(ndc, /:\s*\(raw \|\| Errors\.displayText\(\{ code: 'request_failed' \}\)\.message\)/,
-    'an unregistered code keeps its own text rather than being flattened to something generic');
-  assert.match(ndc, /const code = raw\.split\(' '\)\[0\]\.trim\(\);/,
-    'and the code is taken from the front of what the worker sent');
 }
 
 // A report that contradicts itself costs whoever reads it time. The settings block said the

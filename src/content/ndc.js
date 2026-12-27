@@ -78,17 +78,22 @@ window.NexusExt = window.NexusExt || {};
   const isQueueConnectionFailure = (error) => NXTK.isConnectionFailure(error?.code)
     || (error?.code === 'server_error' && NXTK.NEXUS_OUTAGE_STATUSES.has(Number(error.status)));
 
-  // The worker reports a failure as a code with its measurements attached. A code that has a
-  // sentence of its own is shown as that sentence; anything else is left as it came, so nothing
-  // is lost. Either way the numbers are in the report.
-  function queueErrorText(value) {
+  // The worker reports a failure as a code with its measurements attached, and with the status of a request that
+  // Nexus refused. It is told as a sentence, in the log and in the summary; the numbers are in the report. What has
+  // no sentence of its own (a message channel that broke) follows the general one, so nothing is lost.
+  function queueErrorText(value, status = 0) {
     const raw = String(value || '');
-    const code = raw.split(' ')[0].trim();
-    const known = code && Errors.normalize({ code }).code === code;
-    return known
-      ? Errors.toLogMessage({ code })
-      : (raw || Errors.displayText({ code: 'request_failed' }).message);
+    const known = Errors.textOfCode(raw, status);
+    if (known) return `${known.message} ${known.recovery}`.trim();
+    const failed = Errors.displayText({ code: 'request_failed' }).message;
+    return raw ? `${failed} (${raw})` : failed;
   }
+
+  // A file of the summary's Failed list.
+  const failedEntry = (entry, value, status = 0) => {
+    const code = String(value || 'unknown').split(' ')[0];
+    return { ...entry, code, reason: Errors.textOfCode(value, status)?.message || code };
+  };
 
   // GraphQL answers a query that names a field it no longer has with a validation error, not a
   // missing field. That is Nexus changing its API, and it is named as such so a report points at it.
@@ -904,7 +909,7 @@ window.NexusExt = window.NexusExt || {};
         method: 'vortex',
         sent: sentMods.map((mod) => ({ name: mod.file.name, pageUrl: this.fileLinkFor(mod) })),
         skipped: skipped.map(({ name, pageUrl, reason }) => ({ name, pageUrl, reason })),
-        failed: failedDownload.map(({ mod, error }) => ({ name: mod.file.name, pageUrl: this.fileLinkFor(mod), code: error?.code || 'unknown', mod })),
+        failed: failedDownload.map(({ mod, error }) => failedEntry({ name: mod.file.name, pageUrl: this.fileLinkFor(mod), mod }, error?.code, error?.status)),
         offNexus: this.offNexusFor(type),
         account: this.vortexAccountNoted || ''
       };
@@ -1057,6 +1062,7 @@ window.NexusExt = window.NexusExt || {};
           gameId: this.gameId,
           collectionId: this.collectionId,
           startId,
+          run: NXTK.attemptId?.(),
           label: this.displayName || this.collectionId,
           type,
           restart,
@@ -1306,12 +1312,12 @@ window.NexusExt = window.NexusExt || {};
               }
             } else if (message.itemState === 'failed') {
               eta?.spoil();
-              const reason = queueErrorText(message.error);
+              const reason = queueErrorText(message.error, message.errorStatus);
               const mod = item && runLog.mods.find((entry) => (
                 String(entry.fileId || entry.file?.fileId) === String(item.fileId)
                 && String(entry.file?.mod?.game?.id) === String(item.gameId)
               ));
-              runLog.failed.push({ name, pageUrl: item?.pageUrl || '', code: String(message.error || 'unknown').split(' ')[0], mod: mod || null });
+              runLog.failed.push(failedEntry({ name, pageUrl: item?.pageUrl || '', mod: mod || null }, message.error, message.errorStatus));
               this.ui.logText(TS('logFailedItem', [name, reason], `Failed: ${name} (${reason})`), 'error');
             }
             return;
@@ -1463,7 +1469,7 @@ window.NexusExt = window.NexusExt || {};
           runLog: {
             jdownloader: snapshot.jdownloader === true,
             sent: (Array.isArray(snapshot.sent) ? snapshot.sent : []).map(label),
-            failed: (Array.isArray(snapshot.failed) ? snapshot.failed : []).map((entry) => ({ ...label(entry), code: String(entry?.code || 'unknown'), mod: null })),
+            failed: (Array.isArray(snapshot.failed) ? snapshot.failed : []).map((entry) => failedEntry({ ...label(entry), mod: null }, entry?.code)),
             alreadyHad: [],
             pending: [],
             mods: [],

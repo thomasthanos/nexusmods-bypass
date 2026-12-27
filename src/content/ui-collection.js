@@ -788,7 +788,7 @@
         </div>
         <div class="nxtk-summary-body">
           ${runNote ? `<div class="nxtk-summary-next"><span>${escapeHtml(runNote)}</span></div>` : ''}
-          ${section('nxtk-summary-failed', NXTK.t('summaryFailed', null, 'Failed'), failed, (e) => e.code)}
+          ${section('nxtk-summary-failed', NXTK.t('summaryFailed', null, 'Failed'), failed, (e) => e.reason || e.code)}
           ${section('nxtk-summary-skipped', NXTK.t('summarySkipped', null, 'Skipped'), skipped, (e) => e.reason)}
           ${offNexusSection}
           ${section('nxtk-summary-sent', downloaded ? NXTK.t('summaryDownloaded', null, 'Downloaded') : NXTK.t('summarySent', null, 'Sent'), sent, () => '')}

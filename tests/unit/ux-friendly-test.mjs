@@ -203,6 +203,8 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
   assert.match(text, /Sent \(1\)\n- A/);
   assert.match(text, /- B \(already downloaded\)/);
   assert.match(text, /- C \(no_nmm_link\) https:\/\/www\.nexusmods\.com/);
+  assert.match(S.formatRunSummaryText({ failed: [{ name: 'C', code: 'timeout', reason: 'Nexus Mods took too long to answer.' }] }),
+    /- C \(Nexus Mods took too long to answer\. \[timeout\]\)$/, 'in words, with the code for whoever is asked for help');
   assert.match(text, /Nexus account: #42$/);
   assert.equal(S.formatRunSummaryText({}), '');
   // A browser run downloaded its files: "Sent" is what a Vortex run did with them.

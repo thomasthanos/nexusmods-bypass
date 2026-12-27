@@ -537,7 +537,7 @@
     };
     section(method === 'browser' ? t('summaryDownloaded', 'Downloaded') : t('summarySent', 'Sent'), sent, (i) => i.name);
     section(t('summarySkipped', 'Skipped'), skipped, (i) => `${i.name} (${i.reason})${i.pageUrl ? ` ${i.pageUrl}` : ''}`);
-    section(t('summaryFailed', 'Failed'), failed, (i) => `${i.name} (${i.code})${i.pageUrl ? ` ${i.pageUrl}` : ''}`);
+    section(t('summaryFailed', 'Failed'), failed, (i) => `${i.name} (${i.reason ? `${i.reason} [${i.code}]` : i.code})${i.pageUrl ? ` ${i.pageUrl}` : ''}`);
     section(t('summaryOffNexus', 'Not on Nexus'), offNexus, (i) => (i.kind === 'bundled'
       ? `${i.name} (${t('summaryBundledNote', 'inside the collection itself: Vortex adds it when it installs the collection')})`
       : `${i.name} (${t('summaryOffsiteNote', 'download it from its own site')})${i.url ? ` ${i.url}` : ''}`));
@@ -865,12 +865,12 @@
     return { kind: 'unknown', retries: DOWNLOAD_RETRY_LIMITS.unknown };
   }
 
-  // The error (errors.js) that says it to the person: "NETWORK_FAILED [transient]" is the browser's word for it.
-  // '' for anything that is not one of the browser's reasons.
+  // The error (errors.js) that says it to the person: "NETWORK_FAILED [transient]" is the browser's word for it,
+  // "interrupted" ours when it gave none. '' for anything else.
   const INTERRUPT_ERRORS = Object.freeze({ transient: 'short_file', link: 'short_file', unknown: 'short_file',
     disk: 'save_failed', blocked: 'file_blocked', user: 'canceled_in_browser' });
   function interruptErrorCode(reason, options) {
-    const name = /^[A-Z]+(?:_[A-Z]+)*(?=$|\s|\[)/.exec(String(reason || ''))?.[0];
+    const name = /^(?:interrupted|[A-Z]+(?:_[A-Z]+)*)(?=$|\s|\[)/.exec(String(reason || ''))?.[0];
     return name ? INTERRUPT_ERRORS[classifyDownloadInterrupt(name, options).kind] || '' : '';
   }
 

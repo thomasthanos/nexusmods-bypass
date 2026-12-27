@@ -47,6 +47,7 @@ global.NexusExt = {
     isBlocking: (error) => BLOCKING_CODES.has(error?.code),
     toLogMessage: (error) => `${error?.code || ''} — full advice`,
     displayText: (error) => ({ message: String(error?.code || ''), recovery: 'advice' }),
+    textOfCode: (value, status) => ({ message: `about ${String(value).split(' ')[0]}${status ? ` (${status})` : ''}`, recovery: 'advice' }),
     create: (code, extra = {}) => ({ code, ...extra }),
     fromException: (cause) => { console.error('RUN THREW', cause); return { code: 'unknown' }; },
     classifyContent: () => null
@@ -1393,29 +1394,41 @@ function createHarness(choice) {
       const savedChrome = global.chrome; const savedDoc = global.document;
       global.document = { addEventListener: () => {}, removeEventListener: () => {}, visibilityState: 'visible' };
       global.chrome = { runtime: { onMessage: { addListener: (fn) => { listener = fn; }, removeListener: () => {} } } };
-      NexusExt.Storage.sendDownloadCommand = async (command) => (command === 'NDC_QUEUE_START'
-        ? { ok: true, value: { jobId: 'job-b' } }
-        : { ok: true, value: { status: 'running', index: 0 } });
+      let asked = null;
+      NexusExt.Storage.sendDownloadCommand = async (command, payload) => {
+        if (command !== 'NDC_QUEUE_START') return { ok: true, value: { status: 'running', index: 0 } };
+        asked = payload;
+        return { ok: true, value: { jobId: 'job-b' } };
+      };
+      NXTK.attemptId = () => 'A-7KQ2';
+      const logged = [];
+      ndc.ui.logText = (text) => logged.push(text);
       let card = null; let retried = null;
       NexusExt.UI.showRunSummary = (summary, options) => { card = { summary, options }; };
       ndc.ui.endDownload = () => {};
-      const mods = [vortexMod(1, 'A.7z', 1), vortexMod(2, 'B.7z', 2), vortexMod(3, 'C.7z', 3)];
+      const mods = [vortexMod(1, 'A.7z', 1), vortexMod(2, 'B.7z', 2), vortexMod(3, 'C.7z', 3), vortexMod(4, 'D.7z', 4)];
       const run = ndc.downloadBrowserQueue(mods, 'all', {});
       for (let i = 0; i < 50 && !(listener && ndc.backgroundJobId); i += 1) await new Promise((r) => setTimeout(r, 10));
       assert.ok(listener, 'the run listens for worker events');
       const emit = (message) => listener({ jobId: 'job-b', ...message });
       emit({ type: 'NXT_NDC_PROGRESS', itemState: 'complete', itemName: 'A.7z', index: 1, total: 3 });
       emit({ type: 'NXT_NDC_PROGRESS', itemState: 'failed', itemName: 'B.7z', error: 'download_not_started', index: 2, total: 3 });
+      emit({ type: 'NXT_NDC_PROGRESS', itemState: 'failed', itemName: 'D.7z', error: 'page_request_failed', errorStatus: 502, index: 4, total: 4 });
       emit({ type: 'NXT_NDC_DONE', outcome: 'partial', skipped: [{ name: 'C.7z', pageUrl: '', reason: 'mod_unavailable' }] });
       await run;
       global.chrome = savedChrome; global.document = savedDoc;
+      assert.equal(asked.run, 'A-7KQ2', 'the worker writes its steps under the id of the attempt this page began');
       assert.ok(card, 'a browser run shows the summary card');
       assert.deepEqual(card.summary.sent.map((e) => e.name), ['A.7z']);
-      assert.deepEqual(card.summary.failed.map((e) => [e.name, e.code]), [['B.7z', 'download_not_started']]);
+      // The worker's own word for a request Nexus refused stood here and in the log as it came.
+      assert.deepEqual(card.summary.failed.map((e) => [e.name, e.code, e.reason]), [
+        ['B.7z', 'download_not_started', 'about download_not_started'],
+        ['D.7z', 'page_request_failed', 'about page_request_failed (502)']], 'each in words (Errors.textOfCode)');
+      assert.ok(logged.some((line) => /D\.7z/.test(line) && /about page_request_failed \(502\) advice/.test(line)), 'and in the log, with what to do');
       assert.deepEqual(card.summary.skipped.map((e) => e.name), ['C.7z']);
       ndc.downloadMods = async (list, type) => { retried = [list.map((m) => m.file.name), type]; };
       await card.options.onRetryFailed();
-      assert.deepEqual(retried, [['B.7z'], 'all'], 'Retry failed queues only the failed files');
+      assert.deepEqual(retried, [['B.7z', 'D.7z'], 'all'], 'Retry failed queues only the failed files');
     }
 
     // Diagnostics #27: a download manager's extension takes every file of a collection from the browser. The
