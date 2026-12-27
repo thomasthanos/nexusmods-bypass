@@ -296,6 +296,9 @@
   "dlgDownloadIssue": {
     "message": "Проблема загрузки"
   },
+  "dlgDownloadStopped": {
+    "message": "Файл $1 скачан не полностью"
+  },
   "dlgSignInRequired": {
     "message": "Требуется вход"
   },

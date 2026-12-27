@@ -296,6 +296,9 @@
   "dlgDownloadIssue": {
     "message": "Problem z pobieraniem"
   },
+  "dlgDownloadStopped": {
+    "message": "Pobieranie pliku $1 nie zostało ukończone"
+  },
   "dlgSignInRequired": {
     "message": "Wymagane logowanie"
   },

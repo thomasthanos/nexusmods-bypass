@@ -296,6 +296,9 @@
   "dlgDownloadIssue": {
     "message": "Πρόβλημα λήψης"
   },
+  "dlgDownloadStopped": {
+    "message": "Η λήψη του $1 δεν ολοκληρώθηκε"
+  },
   "dlgSignInRequired": {
     "message": "Απαιτείται σύνδεση"
   },

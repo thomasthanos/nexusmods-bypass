@@ -296,6 +296,9 @@
   "dlgDownloadIssue": {
     "message": "下载问题"
   },
+  "dlgDownloadStopped": {
+    "message": "$1 未能下载完成"
+  },
   "dlgSignInRequired": {
     "message": "需要登录"
   },

@@ -458,6 +458,65 @@ for (const name of ['Preparing for Winter', 'Reconnecting Whiterun', 'Download c
   list.close();
 }
 
+// --- A file the browser stopped before its end --------------------------------------------------------------------
+// The worker tells the page it was started from (background.js singleDownloadEnded), which names the file, says why
+// and starts it again. It only showed in the browser's own list of downloads.
+{
+  const stopped = (fileId, code = 'short_file') => ({ type: 'NXT_DOWNLOAD_STOPPED', fileId, code, name: `File-${fileId}.7z`,
+    pageUrl: `${MOD_PAGE}?tab=files&file_id=${fileId}` });
+  const start = async (fileId, settings = {}) => {
+    const page = openPage({ answer: generatorAnswer, settings });
+    await page.w.NexusExt.NNW.init();
+    page.click(page.add(`<a href="${MOD_PAGE}?tab=files&amp;file_id=${fileId}">Download</a>`));
+    await until(() => page.sent('DOWNLOAD_START').length === 1, 'the file is started');
+    await wait(20);
+    return page;
+  };
+  const dialogs = (page) => page.shown.filter((entry) => entry.kind === 'dialog');
+
+  const page = await start('101');
+  const asked = page.requests.length;
+  page.tell(stopped('101'));
+  await until(() => dialogs(page).length, 'the person is told');
+  const [{ text, options }] = dialogs(page);
+  assert.equal(text, 'short_file');
+  assert.match(options.title, /File-101\.7z/, 'which file it was');
+  assert.equal(options.filePageUrl, `${MOD_PAGE}?tab=files&file_id=101`);
+  assert.deepEqual(page.recorded, [], 'the worker has already written it down');
+  // At once, inside the time in which a second click on the same file counts as a double click.
+  options.onRetry();
+  await until(() => page.sent('DOWNLOAD_START').length === 2, 'Retry starts the file again');
+  assert.ok(page.requests.length > asked, 'with a new link');
+  page.tell({ type: 'SOMETHING_ELSE', fileId: '101', code: 'short_file' });
+  // A lost connection stops several files: one message after the other, none in place of another.
+  const closed = [];
+  page.w.NexusExt.UI.showError = (error, given) => { page.shown.push({ kind: 'dialog', text: error.code, options: given }); return new Promise((done) => closed.push(done)); };
+  page.tell(stopped('101'));
+  page.tell(stopped('102', 'save_failed'));
+  await wait(20);
+  assert.equal(dialogs(page).length, 2);
+  closed.shift()();
+  await until(() => dialogs(page).length === 3, 'the second file is told once the first message is closed');
+  assert.equal(dialogs(page)[2].text, 'save_failed');
+  assert.equal(dialogs(page)[2].options.onRetry, null, 'a file this page did not start has its page to go to');
+  page.close();
+
+  // On another mod's page by then: that page's game and mod must not be used for the file.
+  const moved = await start('103');
+  await moved.go('/skyrimspecialedition/mods/999');
+  moved.tell(stopped('103'));
+  await until(() => dialogs(moved).length, 'the person is told there too');
+  assert.equal(dialogs(moved)[0].options.onRetry, null);
+  assert.equal(dialogs(moved)[0].options.filePageUrl, `${MOD_PAGE}?tab=files&file_id=103`);
+  moved.close();
+
+  const quiet = await start('104', { ShowAlertsOnError: false });
+  quiet.tell(stopped('104'));
+  await until(() => quiet.shown.some((entry) => entry.kind === 'toast' && /File-104\.7z/.test(entry.text)), 'a line at the edge of the page');
+  assert.deepEqual(dialogs(quiet), [], 'and no dialog for whoever turned them off');
+  quiet.close();
+}
+
 // --- What a single download leaves in the debug log --------------------------------------------------------------
 // One line for each stage that ends, with how long it took and where the file goes, all under the attempt's id.
 {
@@ -518,7 +577,8 @@ for (const name of ['Preparing for Winter', 'Reconnecting Whiterun', 'Download c
     answer: (_url, _init, count) => (count === 1 ? { status: 429, headers: { 'Retry-After': '240' } } : { body: vortexPage(101, 201) }) });
   held.w.NXTK.setDebugLogging(true);
   await held.run();
-  assert.deepEqual(held.steps().map(([stage, , text]) => [stage, text]), [
+  // The clock runs 2000 times faster here, so a few seconds of the wait can be gone by the time it is written.
+  assert.deepEqual(held.steps().map(([stage, , text]) => [stage, text.replace(/in 2[23]\d s/, 'in 240 s')]), [
     ['run', 'run started: 1 files (all)'],
     ['wait', 'Nexus asked to slow down, going on in 240 s'],
     ['done', 'file 101 sent to Vortex, 1 of 1'],

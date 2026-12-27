@@ -384,6 +384,10 @@
     "message": "Download issue",
     "description": "Default title of the error dialog."
   },
+  "dlgDownloadStopped": {
+    "message": "$1 did not finish downloading",
+    "description": "Title of the message about a file the browser stopped downloading before its end. $1 is the file's name."
+  },
   "dlgSignInRequired": {
     "message": "Sign in required",
     "description": "Error dialog title when the user is signed out."

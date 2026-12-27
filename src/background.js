@@ -2838,7 +2838,10 @@ async function rememberSingleDownload(downloadId, payload, sender) {
   const tabId = Number(sender?.tab?.id);
   const fileId = String(payload?.fileId ?? '');
   if (!Number.isInteger(tabId) || tabId < 0 || !/^\d{1,12}$/.test(fileId)) return;
-  await sessionSet(`${SINGLE_DOWNLOAD_PREFIX}${downloadId}`, { tabId, fileId });
+  // The file's own page, for a tab that shows something else when it stops.
+  const modPage = NXTK.checkPageUrl(sender.url);
+  await sessionSet(`${SINGLE_DOWNLOAD_PREFIX}${downloadId}`, { tabId, fileId, at: Date.now(), run: String(payload?.run || ''),
+    pageUrl: /\/mods\/\d+$/.test(modPage) ? `${modPage}?tab=files&file_id=${fileId}` : '' });
 }
 
 const endingSingleDownloads = new Set();
@@ -2860,20 +2863,26 @@ async function singleDownloadEnded(downloadId, state, reason) {
       record = settled.record;
     }
     await sessionRemove(key);
-    if (state === 'complete') return;
+    // The last line of its attempt in the debug log, which the page began (nnw.js).
+    const say = (stage, text, level = 'info') => writeNdcLog([{ at: Date.now(), level, page: 'mod', run: entry.run, stage,
+      ms: Date.now() - entry.at, dest: 'browser', text: `file ${entry.fileId} ${text}` }]).catch((cause) => recordBackgroundError('debug log', cause));
+    if (state === 'complete') return void await say('done', 'downloaded');
     const why = String(record?.error || reason || 'interrupted');
     const code = NXTK.interruptErrorCode(why) || 'short_file';
     // Canceled by the person, or by a download manager that takes the file itself.
-    if (code === 'canceled_in_browser') return;
-    const got = Number(record?.bytesReceived) || 0;
+    if (code === 'canceled_in_browser') return void await say('skipped', `skipped (${code})`, 'warn');
+    const got = `${Number(record?.bytesReceived) || 0}${Number(record?.totalBytes) > 0 ? ` of ${record.totalBytes}` : ''} bytes`;
+    // Before the entry in the error log: an automatic report takes its lines the moment that is there.
+    await say('failed', `failed: ${why}, ${got}`, 'error');
     await appendErrorLogEntry(NXTK.buildErrorEntry({
       code: 'download_stopped',
       causeCode: why,
       context: `Downloading file ${entry.fileId} from its page (${why})`,
       userMessage: 'A file started from its page did not finish downloading.',
-      technicalMessage: `${why} | got ${got}${Number(record?.totalBytes) > 0 ? ` of ${record.totalBytes}` : ''} bytes | file ${entry.fileId}`
+      technicalMessage: `${why} | got ${got} | file ${entry.fileId}`
     }));
-    chrome.tabs.sendMessage(entry.tabId, { type: 'NXT_DOWNLOAD_STOPPED', fileId: entry.fileId, code }, () => void getRuntimeError());
+    const name = String(record?.filename || '').split(/[\\/]/).pop();
+    chrome.tabs.sendMessage(entry.tabId, { type: 'NXT_DOWNLOAD_STOPPED', fileId: entry.fileId, code, name, pageUrl: entry.pageUrl }, () => void getRuntimeError());
   } finally {
     endingSingleDownloads.delete(downloadId);
   }

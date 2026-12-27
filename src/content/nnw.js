@@ -1559,7 +1559,7 @@ window.NexusExt = window.NexusExt || {};
   const IS_FIREFOX = typeof navigator !== 'undefined' && /\bFirefox\//.test(String(navigator.userAgent || ''));
   const CLOSED_CHANNEL = /message channel closed|message port closed|receiving end does not exist|could not establish connection/i;
 
-  async function startManagedFileDownload(url, fileId, isCurrentPage = () => true) {
+  async function startManagedFileDownload(url, fileId, isCurrentPage = () => true, run = '') {
     try {
       const settings = await NexusExt.Storage.getSettings();
       if (!isCurrentPage()) return { started: false, reason: 'page changed' };
@@ -1591,6 +1591,8 @@ window.NexusExt = window.NexusExt || {};
         // The worker de-duplicates by game+file across every tab and content-script copy.
         fileId: String(fileId || ''),
         gameId: String(getGameId() || ''),
+        // The attempt, for the worker's line about how the transfer ended.
+        run,
         // Labels for the Mod Organizer 2 .meta (WriteMo2Meta); the worker takes game and mod from this page.
         modName: currentModName(),
         version,
@@ -1894,6 +1896,37 @@ window.NexusExt = window.NexusExt || {};
   const SENT_STATE_MS = 2500;
   const ERROR_STATE_MS = 10000;
 
+  // Files this page gave to the browser, to start one again when the browser stops it (showStoppedDownload).
+  const startedFiles = new Map();
+  let stoppedDialog = Promise.resolve();
+
+  // The worker says when a file started from this tab stops before its end (singleDownloadEnded). The tab can show
+  // another mod by then, whose game and mod are not the file's: it is started again only from its own mod's page.
+  function showStoppedDownload({ fileId, code, name = '', pageUrl = '' }) {
+    const started = startedFiles.get(String(fileId));
+    startedFiles.delete(String(fileId));
+    started?.claim?.release?.();
+    const error = Errors.create(code, { record: false });
+    const title = name ? NXTK.t('dlgDownloadStopped', [name], `${name} did not finish downloading`) : '';
+    if (!cfg.ShowAlertsOnError) {
+      NexusExt.UI?.showStatusToast?.([title, Errors.displayText(error).message].filter(Boolean).join('. '));
+      return;
+    }
+    const onRetry = started && started.modPage === getModPagePath() ? () => runDownload(started.options) : null;
+    // A lost connection stops several files: the next one is told when this one's dialog is closed.
+    stoppedDialog = stoppedDialog.then(() => NexusExt.UI?.showError?.(error, { title, onRetry, filePageUrl: pageUrl, method: 'browser' })).catch(() => undefined);
+  }
+
+  function watchStoppedDownloads() {
+    try {
+      chrome.runtime.onMessage.addListener((message) => {
+        if (message?.type === 'NXT_DOWNLOAD_STOPPED') showStoppedDownload(message);
+        return false;
+      });
+    } catch (_) {
+    }
+  }
+
   async function runDownload(given) {
     // Every start goes by the file id: a uid from the modal or the API route is the same file, and was
     // compared with the nxm link's file id as though it were another one.
@@ -1906,6 +1939,7 @@ window.NexusExt = window.NexusExt || {};
     let started = false;
     try {
       started = await runDownloadOnce({ ...options, claim });
+      if (started && !options.isNMM) startedFiles.set(String(options.fileId), { options, claim, modPage: getModPagePath() });
       return started;
     } finally {
       // claimDownload answers a bare `true` for a start with no file id, which has nothing to settle.
@@ -1951,9 +1985,11 @@ window.NexusExt = window.NexusExt || {};
       fallbackActive: isNativeFallbackActive()
     });
 
-    // The attempt's stages in the debug log: one line for each that ends, with the time since the click.
+    // The attempt's stages in the debug log: one line for each that ends, with the time since the click. Its own id:
+    // another file can be asked for before this one is done.
     const clickedAt = Date.now();
-    const step = (stage, text, more = {}) => NXTK.noteStep?.({ stage, ms: Date.now() - clickedAt, dest: isNMM ? 'vortex' : 'browser',
+    const run = NXTK.attemptId?.();
+    const step = (stage, text, more = {}) => NXTK.noteStep?.({ run, stage, ms: Date.now() - clickedAt, dest: isNMM ? 'vortex' : 'browser',
       text: `file ${fileId || '?'}${text}`, ...more });
     const fail = (cause, { retry = true } = {}) => {
       const failure = Errors.normalize(cause);
@@ -2098,7 +2134,7 @@ window.NexusExt = window.NexusExt || {};
       handoffVerdict.then((opened) => { if (!opened) options.claim?.release?.(); }, () => undefined);
       if (button) setButtonState(button, 'sent');
     } else {
-      const managed = await startManagedFileDownload(finalUrl, fileId, isCurrentPage);
+      const managed = await startManagedFileDownload(finalUrl, fileId, isCurrentPage, run);
       if (!managed.started) {
         if (pageLeft()) return false;
         const jdFailure = ['jdownloader_unreachable', 'jdownloader_permission'].includes(managed.reason);
@@ -4037,6 +4073,7 @@ div.nxtk-nexus-panel{position:relative;isolation:isolate;box-sizing:border-box;w
       attachClickInterceptor();
       interceptRequirementsTab();
       watchStoredSettings();
+      watchStoppedDownloads();
       attachSaveNameEvents();
       // A download window opens on a click, in a root that may not have been there before.
       window.addEventListener('click', () => {

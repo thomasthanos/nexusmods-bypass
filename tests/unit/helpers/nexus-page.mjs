@@ -54,9 +54,9 @@ export function openPage({ html = fixture('file-page-signed-in.html'), url = `${
     w.setInterval = (run, ms = 0, ...rest) => setTicker(run, ms / speed, ...rest);
     w.Date.now = () => opened + Math.round((now() - opened) * speed);
   }
-  const page = { w, d: w.document, requests: [], commands: [], shown: [], recorded: [], log: [] };
+  const page = { w, d: w.document, requests: [], commands: [], shown: [], recorded: [], log: [], listeners: [] };
   w.chrome = {
-    runtime: { id: 'test', getURL: (path) => `chrome-extension://test/${path}`, onMessage: { addListener() {} },
+    runtime: { id: 'test', getURL: (path) => `chrome-extension://test/${path}`, onMessage: { addListener: (listener) => page.listeners.push(listener), removeListener() {} },
       sendMessage: (message) => {
         if (message?.type === 'ERROR_LOG_APPEND') page.recorded.push(message.payload.entry);
         if (message?.type === 'DEBUG_LOG_APPEND') page.log.push(...message.payload.entries);
@@ -114,6 +114,8 @@ export function openPage({ html = fixture('file-page-signed-in.html'), url = `${
     return node;
   };
   page.sent = (type) => page.commands.filter((command) => command.type === type);
+  // A message from the worker.
+  page.tell = (message) => page.listeners.forEach((listener) => listener(message, { id: 'test' }, () => {}));
   // The steps of the attempts in the debug log (DebugLogs on), as [stage, where the file goes, text].
   page.steps = () => {
     w.NXTK.flushDebugLog();

@@ -2353,7 +2353,7 @@ async function aStoppedSingleDownloadTellsItsPage() {
   global.chrome.tabs.sendMessage = (tabId, message, cb) => { told.push({ tabId, ...message }); cb?.(); };
   const start = async (fileId, sender = { url: 'https://www.nexusmods.com/skyrimspecialedition/mods/12604', tab: { id: 3 } }) => {
     context.__recentDownloadStarts.clear();
-    return (await H.DOWNLOAD_START({ url: `https://cf-files.nexus-cdn.com/1704/12604/File-${fileId}.7z?md5=a`, folder: '', fileId, gameId: '1704' }, sender)).downloadId;
+    return (await H.DOWNLOAD_START({ url: `https://cf-files.nexus-cdn.com/1704/12604/File-${fileId}.7z?md5=a`, folder: '', fileId, gameId: '1704', run: 'A-7KQ2' }, sender)).downloadId;
   };
   const stop = async (id, record) => {
     records.set(id, { ...records.get(id), state: 'interrupted', ...record });
@@ -2362,10 +2362,13 @@ async function aStoppedSingleDownloadTellsItsPage() {
   const log = () => storageGetLocal(N.ERROR_LOG_KEY, []);
   try {
     await storageSetLocal(N.ERROR_LOG_KEY, []);
-    await storageSetLocal(N.SETTINGS_KEY, { ...N.DEFAULTS });
+    await storageSetLocal(N.SETTINGS_KEY, { ...N.DEFAULTS, DebugLogs: true });
+    await storageSetLocal(N.DEBUG_LOG_KEY, []);
     const dropped = await start('41001');
-    await stop(dropped, { error: 'NETWORK_FAILED', bytesReceived: 100, totalBytes: 900 });
-    assert.deepEqual(told, [{ tabId: 3, type: 'NXT_DOWNLOAD_STOPPED', fileId: '41001', code: 'short_file' }]);
+    await stop(dropped, { error: 'NETWORK_FAILED', bytesReceived: 100, totalBytes: 900, filename: 'C:\\Users\\Jane\\Downloads\\File-41001.7z' });
+    // The name for the person who reads it, without the folder; the page is the file's own.
+    assert.deepEqual(told, [{ tabId: 3, type: 'NXT_DOWNLOAD_STOPPED', fileId: '41001', code: 'short_file', name: 'File-41001.7z',
+      pageUrl: 'https://www.nexusmods.com/skyrimspecialedition/mods/12604?tab=files&file_id=41001' }]);
     let [entry] = await log();
     assert.deepEqual([entry.code, entry.causeCode], ['download_stopped', 'NETWORK_FAILED'], 'and it is in the error log with the browser\'s reason');
     assert.match(entry.technicalMessage, /got 100 of 900 bytes/);
@@ -2393,6 +2396,18 @@ async function aStoppedSingleDownloadTellsItsPage() {
     await stop(await start('41008', {}), { error: 'NETWORK_FAILED' });
     await context.singleDownloadEnded(12345, 'interrupted', 'NETWORK_FAILED');
     assert.equal(told.length, count + 1);
+    // How each ended is the last line of its attempt in the debug log, under the id its page gave it.
+    const steps = (await storageGetLocal(N.DEBUG_LOG_KEY, [])).filter((line) => line.run === 'A-7KQ2');
+    assert.ok(steps.every((line) => line.dest === 'browser' && Number.isFinite(line.ms)));
+    assert.deepEqual(steps.map(({ stage, level, text }) => [stage, level, text]), [
+      ['failed', 'error', 'file 41001 failed: NETWORK_FAILED, 100 of 900 bytes'],
+      ['failed', 'error', 'file 41002 failed: SERVER_FORBIDDEN, 0 bytes'],
+      ['failed', 'error', 'file 41003 failed: FILE_NO_SPACE, 0 bytes'],
+      ['failed', 'error', 'file 41004 failed: FILE_VIRUS_INFECTED, 0 bytes'],
+      ['skipped', 'warn', 'file 41005 skipped (canceled_in_browser)'],
+      ['failed', 'error', 'file 41006 failed: NETWORK_TIMEOUT, 0 bytes'],
+      ['done', 'info', 'file 41007 downloaded']
+    ]);
     assert.deepEqual(Object.keys(session), []);
     assert.equal((await log()).length, told.length);
   } finally {

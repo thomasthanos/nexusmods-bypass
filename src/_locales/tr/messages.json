@@ -296,6 +296,9 @@
   "dlgDownloadIssue": {
     "message": "İndirme sorunu"
   },
+  "dlgDownloadStopped": {
+    "message": "$1 indirmesi tamamlanmadı"
+  },
   "dlgSignInRequired": {
     "message": "Oturum açmanız gerekiyor"
   },

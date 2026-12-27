@@ -296,6 +296,9 @@
   "dlgDownloadIssue": {
     "message": "다운로드 문제"
   },
+  "dlgDownloadStopped": {
+    "message": "$1 다운로드가 완료되지 않았습니다"
+  },
   "dlgSignInRequired": {
     "message": "로그인 필요"
   },

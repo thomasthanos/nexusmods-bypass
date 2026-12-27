@@ -296,6 +296,9 @@
   "dlgDownloadIssue": {
     "message": "Problème de téléchargement"
   },
+  "dlgDownloadStopped": {
+    "message": "Le téléchargement de $1 n’est pas allé jusqu’au bout"
+  },
   "dlgSignInRequired": {
     "message": "Connexion requise"
   },
