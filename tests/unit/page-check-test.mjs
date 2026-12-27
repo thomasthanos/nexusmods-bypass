@@ -28,6 +28,7 @@ const context = vm.createContext({
 context.window = context;
 context.globalThis = context;
 context.window.NexusExt = { NNW: { Logger: { warn: (text) => warned.push(text), info: () => {} } } };
+vm.runInContext(fs.readFileSync('src/lib/response-classifier.js', 'utf8'), context, { filename: 'src/lib/response-classifier.js' });
 vm.runInContext(fs.readFileSync('src/content/page-check.js', 'utf8'), context, { filename: 'src/content/page-check.js' });
 const PageCheck = context.window.NexusExt.PageCheck;
 
@@ -75,6 +76,7 @@ async function scheduledShellTests() {
       NexusExt: { Auth: unreadable, NNW: nnwWith('1704') }
     });
     isolated.window = isolated;
+    vm.runInContext(fs.readFileSync('src/lib/response-classifier.js', 'utf8'), isolated);
     vm.runInContext(fs.readFileSync('src/content/page-check.js', 'utf8'), isolated);
     const flush = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
     const advance = async (until) => {

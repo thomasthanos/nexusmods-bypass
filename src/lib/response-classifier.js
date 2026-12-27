@@ -9,10 +9,6 @@
   const MARKERS = Object.freeze({
     signedIn: /\/auth\/sign_out|data-testid=["']profile-image["']|id=["']profile-menu["']|"(?:is)?_?logged_?in"\s*:\s*true/i,
     fileOffer: /data-download-url\s*=|id=["']dl_link["']|(?:[?&]|&amp;)nmm=1/i,
-    // Only a challenge's own orchestrate path counts: Cloudflare also adds
-    // /cdn-cgi/challenge-platform/scripts/jsd/main.js to ordinary pages as a passive bot check.
-    cloudflareStrong: /cf-chl-interstitial|id=["']challenge-form["']|cf-mitigated|cf-browser-verification|challenge-platform\/h\/[\w-]+\/orchestrate\/|cf_chl_|attention required[^<]{0,80}cloudflare/i,
-    cloudflareWeak: /just a moment/i,
     apiUnauthenticated: /"code"\s*:\s*"unauthenticated"/i,
     loginButton: /<button\b[^>]*>\s*(?:<[^>]+>\s*)*(?:log|sign)\s*in\b/i,
     loginLink: /<a\b[^>]*>\s*(?:<[^>]+>\s*)*(?:log|sign)\s*in\b/i,
@@ -28,6 +24,38 @@
     rateLimitedStrong: /too many requests from (?:your|this) account/i,
     rateLimited: /too many requests/i
   });
+
+  // A Cloudflare check, by what Cloudflare itself puts in the page: the script that runs it (.../orchestrate/...),
+  // the settings that script reads (_cf_chl_opt), or an id of its older pages. Its words follow the reader's
+  // language, and the English ones ("Just a moment") also name mods. Not a check: the passive
+  // .../scripts/jsd/main.js on ordinary pages (#10), and the __cf_chl_tk in the address of a page opened after one.
+  const CHALLENGE = Object.freeze({
+    script: /\/cdn-cgi\/challenge-platform\/h\/[\w-]+\/orchestrate\//i,
+    settings: /\b_cf_chl_opt\s*=/,
+    element: /<[a-z]+\b[^>]*\s(?:id=["'](?:challenge-form|cf-browser-verification)["']|class=["'][^"']*\bcf-chl-interstitial\b)/i,
+    // The whole title, for a page with nothing else left in it: a mod's title goes on with " at … Nexus".
+    title: /^\s*(?:just a moment\s*(?:\.{3}|…)|attention required!?\s*\|\s*cloudflare)\s*$/i
+  });
+  const PAGE_TITLE = /<title\b[^>]*>([^<]*)<\/title>/i;
+
+  function isChallengeText(rawContent) {
+    if (MOD_PAGE_SECTION.test(rawContent.slice(0, MAX_NOTICE_SCAN_CHARS))) return false;
+    const content = rawContent.slice(0, MAX_CLASSIFY_CHARS);
+    return CHALLENGE.script.test(content) || CHALLENGE.settings.test(content) || CHALLENGE.element.test(content)
+      || CHALLENGE.title.test(PAGE_TITLE.exec(content)?.[1] || '');
+  }
+
+  // The same for the page on screen (nnw.js, page-check.js). One with Nexus's own parts in it is no check.
+  function isChallengeDocument(doc) {
+    try {
+      if (doc.querySelector('#section, #mainContent, mod-file-download')) return false;
+      return CHALLENGE.title.test(doc.title || '')
+        || !!doc.querySelector('script[src*="/cdn-cgi/challenge-platform/h/"][src*="/orchestrate/"], #challenge-form, #cf-browser-verification, .cf-chl-interstitial')
+        || Array.from(doc.scripts || []).some((script) => CHALLENGE.settings.test(script.text));
+    } catch (_) {
+      return false;
+    }
+  }
 
   function redirectedToLogin(finalUrl) {
     try {
@@ -200,6 +228,7 @@
 
   function classify({
     text = '',
+    status = 0,
     finalUrl = '',
     cfMitigated = '',
     contentType = '',
@@ -226,7 +255,7 @@
     const jsonResponse = parseJsonResponse(rawContent, contentType);
     if (jsonResponse) return jsonErrorVerdict(jsonResponse.parsed);
 
-    if (MARKERS.cloudflareStrong.test(content)) {
+    if (isChallengeText(rawContent)) {
       return { code: 'cloudflare', reason: 'cloudflare challenge markup' };
     }
 
@@ -261,7 +290,9 @@
       return { code: 'rate_limited', reason: 'account-scoped rate-limit notice' };
     }
 
-    if (!sessionIsKnown) {
+    // An error page carries the site's header with its "Log in" button, for everyone: its status says what it is.
+    const statusSaysWhy = status === 404 || status === 410 || status === 429 || status >= 500;
+    if (!sessionIsKnown && !statusSaysWhy) {
       const loginForm = MARKERS.loginForm.test(content)
         || (MARKERS.newUserForm.test(content)
           && MARKERS.loginField.test(content)
@@ -283,9 +314,6 @@
       return { code: 'mod_unavailable', reason: `hidden/removed mod page markup: ${unavailable}` };
     }
 
-    if (MARKERS.cloudflareWeak.test(content) && !looksLikeNexusPage) {
-      return { code: 'cloudflare', reason: '"just a moment" with no Nexus page around it' };
-    }
     if (MARKERS.accountSuspended.test(content) && !looksLikeNexusPage) {
       return { code: 'account_suspended', reason: '"temporarily suspended" text' };
     }
@@ -295,5 +323,5 @@
     return null;
   }
 
-  globalThis.NXTKResponseClassifier = Object.freeze({ classify, unavailableNotice, MAX_CLASSIFY_CHARS });
+  globalThis.NXTKResponseClassifier = Object.freeze({ classify, isChallengeDocument, unavailableNotice, MAX_CLASSIFY_CHARS });
 })();

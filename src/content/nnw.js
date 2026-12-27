@@ -618,15 +618,7 @@ window.NexusExt = window.NexusExt || {};
   }
 
   function isCloudflareChallengeDocument() {
-    try {
-      if (/just a moment|attention required|checking your browser|security verification/i.test(document.title || '')) {
-        return true;
-      }
-      if (document.documentElement?.classList?.contains('cf-chl-interstitial')) return true;
-      return !!document.querySelector('#challenge-form');
-    } catch (_) {
-      return false;
-    }
+    return globalThis.NXTKResponseClassifier?.isChallengeDocument(document) === true;
   }
 
   // A mod Nexus will not show (removed, hidden, unpublished, missing) is served as a notice where the mod

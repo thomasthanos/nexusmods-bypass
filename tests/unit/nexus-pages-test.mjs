@@ -1,7 +1,7 @@
 // What the content scripts do on Nexus's own pages: which clicks are theirs, and what is left of the page's own
 // buttons, boxes and windows afterwards. The real scripts run in jsdom (helpers/nexus-page.mjs).
 import assert from 'node:assert/strict';
-import { openPage, until, wait, generatorAnswer, MOD_PAGE } from './helpers/nexus-page.mjs';
+import { openPage, until, wait, fixture, generatorAnswer, MOD_PAGE } from './helpers/nexus-page.mjs';
 
 const uid = (game, file) => game * 2 ** 32 + file;
 
@@ -132,6 +132,37 @@ const uid = (game, file) => game * 2 ** 32 + file;
   assert.equal(await started(...automatic), 1, 'an automatic start downloads its file');
   assert.equal(await started(...automatic, description), 0, 'and is only for the page it began on');
   assert.equal(await started(...automatic, description, filePage), 0, 'also when that page is opened again meanwhile');
+}
+
+// --- A Cloudflare check is known by Cloudflare's own marks, whatever the language ------------------------------
+// Its page follows the browser's language and only English titles were known. On a German one an automatic start
+// asked Nexus once more and put an error in front of the check. A mod called "Just a moment" was taken for one.
+{
+  const filePage = `${MOD_PAGE}?tab=files&file_id=734848`;
+  const open = async (html, url = filePage) => {
+    const page = openPage({ html, url, settings: { AutoStartDownload: true, NDC_downloadMethod: 1 }, answer: generatorAnswer });
+    await page.w.NexusExt.NNW.init();
+    await wait(400);
+    const result = [page.requests.length, page.sent('DOWNLOAD_START').length, page.shown.length,
+      page.w.NexusExt.PageCheck.runChecks({ isCollectionRoute: () => false }).skipped || ''];
+    page.close();
+    return result;
+  };
+  const german = fixture('cloudflare-check-german.html');
+  const waits = [0, 0, 0, 'Cloudflare check on screen'];
+  assert.deepEqual(await open(german), waits, 'a German check: nothing is asked, started or shown over it');
+  assert.deepEqual(await open(german.replace(/<script src[^>]*><\/script>/, '')), waits, 'known by its settings before its script has loaded');
+  assert.deepEqual(await open('<!doctype html><title>Just a moment...</title><body></body>'), waits, 'and an English one by its whole title');
+
+  const file = fixture('file-page-signed-in.html');
+  const downloads = [1, 1, 0, ''];
+  assert.deepEqual(await open(file), downloads, 'an ordinary file page starts its download');
+  for (const title of ['Just a moment... at Skyrim Special Edition Nexus - Mods and Community', 'Security verification - Attention required at Skyrim Nexus']) {
+    assert.deepEqual(await open(file.replace(/<title>[^<]*/, `<title>${title}`)), downloads, `a mod called "${title.slice(0, 21)}" as well`);
+  }
+  assert.deepEqual(await open(file.replace('</body>', '<script src="/cdn-cgi/challenge-platform/h/g/scripts/jsd/main.js"></script></body>')), downloads,
+    'and a page with the bot check Cloudflare adds to ordinary pages');
+  assert.deepEqual(await open(file, `${filePage}&__cf_chl_tk=x`), downloads, 'and one opened after a check');
 }
 
 console.log('Nexus page behavior OK');
