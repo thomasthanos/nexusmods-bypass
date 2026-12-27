@@ -225,6 +225,7 @@
   border-radius: var(--nxtk-radius-pill);
   white-space: nowrap;
 }
+.nxtk-badge:empty { display: none; }
 .nxtk-badge-accent { color: var(--nxtk-on-accent); background: var(--nxtk-accent-hover); }
 .nxtk-badge-outline { color: var(--nxtk-text); background: rgba(255,255,255,.06); border: 1px solid var(--nxtk-border); }
 
@@ -1574,7 +1575,7 @@ a.nxtk-settings-report { text-decoration: none; }
     grid-template-areas:
       "idx name type"
       "idx file size";
-    gap: 4px 10px;
+    gap: 4px 8px;
     padding: 9px 10px;
   }
   .nxtk-mod-item > .nxtk-ml-idx { grid-area: idx; align-self: start; }

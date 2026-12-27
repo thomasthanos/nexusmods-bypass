@@ -247,6 +247,7 @@ test('dialogs of the collection panel: every text stands out, and the keyboard s
   await fromMenu('#nxtk-select-mods');
   const picker = page.locator('#nxtk-select-modal');
   await expect(picker.locator('.nxtk-mod-item').first()).toBeVisible();
+  await expect(picker.locator('#nxtk-sel-count'), 'no empty badge while nothing is chosen').toBeHidden();
   await picker.locator('.nxtk-mod-item').nth(1).click();
   expect.soft(await hardToRead(page, '#nxtk-select-modal')).toEqual([]);
   expect.soft(await unmarkedStops(page)).toEqual([]);
