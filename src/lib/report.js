@@ -588,7 +588,7 @@
           at: new Date(Number(entry.at) || 0).toISOString(),
           level: ['debug', 'info', 'warn', 'error'].includes(entry.level) ? entry.level : 'info',
           page: clean(entry.page, 20),
-          text: clean(entry.text, 400)
+          text: clean(NXTK.debugLineText(entry), 400)
         })),
         report: ''
       };

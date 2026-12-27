@@ -37,7 +37,8 @@ function loadShared({
         id: extensionId,
         lastError: null,
         getManifest: () => ({ name: 'NexusMods Bypass', version: '2.6.0', ...manifestExtra }),
-        sendMessage: () => undefined
+        // Answers at once, as a worker does: each report waits up to 1.5 s for one that does not.
+        sendMessage: (_message, callback) => callback?.()
       },
       i18n: { getMessage: () => '', getUILanguage: () => 'en-GB' },
       storage: {
@@ -246,6 +247,14 @@ async function reportPayloadTests() {
   const { validateReport } = await import('../../workers/relay/worker.js');
   assert.equal(validateReport(JSON.parse(JSON.stringify(payload))), '', 'the relay accepts the report page payload');
   assert.equal(validateReport(JSON.parse(JSON.stringify(detailed))), '', 'with every optional field filled in');
+  // A step of an attempt: the attempt, its stage and how long it took go inside the line, as the log line of a
+  // report has no other fields. An error of that attempt names it, and the relay takes both.
+  store[NXTK.DEBUG_LOG_KEY] = [{ at: Date.now(), level: 'error', page: 'collection', text: 'file 42 failed: timeout', run: 'A-7K2F', stage: 'failed', ms: 90, dest: 'browser' }];
+  const stepped = await NXTK.buildReportPayload(loggedError({ run: 'A-7K2F' }), {});
+  assert.equal(stepped.logs[0].text, '[A-7K2F failed 90ms browser] file 42 failed: timeout');
+  assert.deepEqual(fields(stepped.logs[0]), fields(reports.manual.logs[0]));
+  assert.equal(stepped.currentError.run, 'A-7K2F');
+  assert.equal(validateReport(JSON.parse(JSON.stringify(stepped))), '');
   const issue = new URL(NXTK.buildPayloadIssueUrl(detailed).url);
   assert.equal(issue.searchParams.get('title'), '[Bug] [vortex] Cannot start Vortex');
   assert.equal(issue.searchParams.get('labels'), 'bug,area: vortex', 'issue is labelled by area');
@@ -454,6 +463,9 @@ async function fileNameLineTests() {
   assert.match(await answering({ needed: true, granted: false, askedAt: 0 }), /permission not allowed, not asked yet/);
   assert.doesNotMatch(await answering({ needed: false, granted: false, askedAt: 0 }), /^File names:/m,
     'Chromium names files itself and says nothing');
+  const silent = loadShared({});
+  silent.context.chrome.runtime.sendMessage = () => undefined;
+  assert.match(await silent.NXTK.buildBugReport(), /Bug Report|Version/i, 'a worker that does not answer does not hold the report back');
 }
 
 async function emptyLogTests() {

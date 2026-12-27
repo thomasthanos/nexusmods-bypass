@@ -1788,6 +1788,85 @@ async function aFailedHistoryWriteDoesNotEndTheRun() {
   }
 }
 
+// The worker fetches a collection on its own, and left nothing in the debug log: a report about a failed file had
+// only its last error. One line for a file that went through, every step of one that did not.
+async function aRunLeavesItsStepsInTheDebugLog() {
+  const savedDownloads = global.chrome.downloads;
+  const savedFetch = context.fetch;
+  const savedSession = global.chrome.storage.session;
+  const items = [901, 902, 903].map((fileId) => ({ fileId, historyId: String(fileId), gameId: '1704', name: `A private name ${fileId}.7z`,
+    pageUrl: `https://www.nexusmods.com/skyrimspecialedition/mods/${fileId}`, sizeKb: 1 }));
+  const run = async (DebugLogs, collectionId) => {
+    await storageSetLocal(NXTK.DEBUG_LOG_KEY, []);
+    await storageSetLocal(NXTK.ERROR_LOG_KEY, []);
+    await storageSetLocal(NDC_JOBS_KEY, {});
+    await storageSetLocal(NXTK.SETTINGS_KEY, { ...NXTK.DEFAULTS, BrowserQueuePauseSeconds: 0, DebugLogs });
+    const { jobId } = await NDC_QUEUE_HANDLERS.NDC_QUEUE_START({ gameId: '1704', collectionId, type: 'all', items, run: 'A-7K2F' }, { tab: { id: 7 } });
+    for (let step = 0; step < 6; step += 1) {
+      const job = await readNdcJob(jobId);
+      if (job.status !== 'running' || job.activeDownloadId === null) break;
+      const record = records.get(job.activeDownloadId);
+      const next = await handleNdcDownloadTerminal(record.id, record.state, record.error || null);
+      if (next) await context.processNdcJob(next);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    return { job: await readNdcJob(jobId), log: await storageGetLocal(NXTK.DEBUG_LOG_KEY, []), errors: await storageGetLocal(NXTK.ERROR_LOG_KEY, []) };
+  };
+  const records = new Map();
+  let nextId = 8900;
+  try {
+    await storageSetLocal('nxtk_ndc_rate_limit', { until: 0 });
+    global.chrome.downloads = { ...savedDownloads,
+      download: (options, cb) => {
+        nextId += 1;
+        const failing = options.url.includes('File-902');
+        records.set(nextId, { id: nextId, url: options.url, filename: `/d/${nextId}.7z`, bytesReceived: 1024, totalBytes: 1024, fileSize: 1024,
+          ...(failing ? { state: 'interrupted', error: 'SERVER_FORBIDDEN', exists: false } : { state: 'complete', exists: true }) });
+        cb(nextId);
+      },
+      cancel: (_id, cb) => cb?.(), erase: (_query, cb) => cb?.([]), removeFile: (_id, cb) => cb?.(),
+      search: (query, cb) => cb(records.has(query.id) ? [records.get(query.id)] : []) };
+    let asked = '';
+    context.fetch = async (url, options) => {
+      const generator = String(url).includes('GenerateDownloadUrl');
+      if (generator) asked = new URLSearchParams(options.body).get('fid');
+      if (String(url).endsWith('/mods/903')) return { ok: false, status: 404, url: String(url), headers: { get: () => '' }, text: async () => '' };
+      return { ok: true, status: 200, url: String(url), headers: { get: () => '' }, text: async () => (generator
+        ? JSON.stringify({ url: `https://cf-files.nexus-cdn.com/1704/1/File-${asked}.7z?md5=secretvalue&expires=1` }) : '<a href="/auth/sign_out">Log out</a>') };
+    };
+    const { job, log, errors } = await run(true, 'logged');
+    assert.deepEqual([job.status, job.completed], ['partial', 1]);
+    assert.ok(log.every((line) => line.run === 'A-7K2F' && line.page === 'collection' && line.dest === 'browser'), 'every line belongs to the attempt its page started');
+    const of = (id) => log.filter((line) => line.text.startsWith(`file ${id}`)).map((line) => line.stage);
+    assert.deepEqual(of(901), ['done'], 'one line for a file that went through');
+    assert.deepEqual(of(902), ['page', 'link', 'start', 'transfer', 'page', 'link', 'start', 'failed'], 'every step of one that did not');
+    assert.deepEqual(of(903), ['skipped']);
+    const text = (stage) => log.filter((line) => line.stage === stage).map((line) => line.text);
+    assert.deepEqual(text('run'), ['run started: 3 files (all)', 'run ended: partial; 1 of 3 downloaded, 1 failed, 1 skipped']);
+    assert.match(text('failed')[0], /^file 902 failed: SERVER_FORBIDDEN \[link\]/);
+    assert.equal(text('skipped')[0], 'file 903 skipped (mod_unavailable), 3 of 3');
+    assert.equal(log.find((line) => line.stage === 'failed').level, 'error');
+    assert.doesNotMatch(JSON.stringify(log), /secretvalue|private name|nexus-cdn/, 'no link and no name');
+    // The report about the file takes the steps with it, though the entry comes from the worker and not from a page.
+    const entry = errors.find((item) => item.code === 'queue_item_failed');
+    assert.equal(entry.run, 'A-7K2F');
+    const reported = NXTK.autoReportDiagnostics(entry, log, Date.now()).logs.map((line) => line.text);
+    assert.equal(reported.some((line) => /^\[A-7K2F failed \d+ms browser\] file 902 failed/.test(line)), true);
+
+    const quiet = await run(false, 'quiet');
+    assert.equal(quiet.job.completed, 1);
+    assert.deepEqual(quiet.log, [], 'nothing is written while debug logs are off');
+  } finally {
+    global.chrome.downloads = savedDownloads;
+    global.chrome.storage.session = savedSession;
+    context.fetch = savedFetch;
+    await storageSetLocal(NDC_JOBS_KEY, {});
+    await storageSetLocal(NXTK.DEBUG_LOG_KEY, []);
+    await storageSetLocal(NXTK.ERROR_LOG_KEY, []);
+    await storageSetLocal(NXTK.SETTINGS_KEY, { ...NXTK.DEFAULTS });
+  }
+}
+
 // Closing the browser ends the runs in its tabs too, and can leave their claims behind. Started again right
 // after, the collection was "already downloading in another tab", with no such tab.
 async function aClosedBrowserGivesItsCollectionsBack() {
@@ -1966,6 +2045,7 @@ Promise.resolve()
   .then(aClosedBrowserGivesItsCollectionsBack)
   .then(aHiddenTabKeepsItsCollection)
   .then(aFailedHistoryWriteDoesNotEndTheRun)
+  .then(aRunLeavesItsStepsInTheDebugLog)
   .then(largeHistoryFitsTheQuota)
   .then(concurrentResumesStartOneDownload)
   .then(controlStormEndsStopped)

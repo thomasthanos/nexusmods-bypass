@@ -1355,9 +1355,11 @@
     const incidentAt = Number.isFinite(entry.at) && entry.at > 0 ? Math.min(entry.at, now) : now;
     const page = reportPageType(entry.url);
     const file = reportFileIdentity(entry.fileIdentity);
+    // The lines of its own attempt belong to it wherever they were written: a collection's come from the worker.
+    const ownAttempt = (line) => ATTEMPT_ID.test(String(entry.run || '')) && line.run === entry.run;
     const logs = (Array.isArray(log) ? log : []).slice(-500)
       .filter((line) => Number.isFinite(line?.at) && line.at >= incidentAt - 120000 && line.at <= incidentAt
-        && String(line.page || '').replace(/^mod-file$/, 'mod') === page)
+        && (ownAttempt(line) || String(line.page || '').replace(/^mod-file$/, 'mod') === page))
       .slice(-20).map((line) => ({
         at: new Date(line.at).toISOString(),
         level: ['debug', 'info', 'warn', 'error'].includes(line.level) ? line.level : 'info',

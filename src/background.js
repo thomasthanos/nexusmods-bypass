@@ -1440,7 +1440,63 @@ async function claimNdcJobOwnership(job, tabId) {
 // Why the run paused itself, for the deck and the popup; '' when it runs or the person paused it.
 const pausedReasonOf = (job) => (job?.status === 'paused' ? String(job.pausedFor || '') : '');
 
+// What a run leaves in the debug log, while debug logs are on: one line for a file that went through, and every
+// step of one that did not. A file's steps wait here until it is known which of the two it is.
+const MAX_NDC_FILE_STEPS = 12;
+const ndcFileSteps = new Map();
+
+const ndcLogLine = (job, stage, text, { level = 'info', ms } = {}) => ({ at: Date.now(), level, page: 'collection',
+  run: job.run, stage, ms, dest: job.jd === true ? 'jdownloader' : 'browser', text });
+
+function noteNdcStep(job, fileId, stage, text, details) {
+  const steps = ndcFileSteps.get(job.id) || [];
+  steps.push(ndcLogLine(job, stage, `file ${fileId}: ${text}`, details));
+  ndcFileSteps.set(job.id, steps.slice(-MAX_NDC_FILE_STEPS));
+}
+
+function takeNdcSteps(job) {
+  const steps = ndcFileSteps.get(job.id) || [];
+  ndcFileSteps.delete(job.id);
+  return steps;
+}
+
+async function writeNdcLog(entries) {
+  if ((await storageGetLocal(NXTK.SETTINGS_KEY, null))?.DebugLogs !== true) return;
+  await STORAGE_HANDLERS.DEBUG_LOG_APPEND({ entries });
+}
+
+// A failed file is written by recordQueueItemFailure, before its entry in the error log.
+function logNdcEvent(job, type, { fileId = '?', itemState = '', error = '', outcome = '', reason = '', until = 0 }) {
+  const lines = [];
+  const say = (stage, text, details) => lines.push(ndcLogLine(job, stage, text, details));
+  const total = ndcJobItemCount(job);
+  if (type === 'NXT_NDC_STATE') {
+    const why = pausedReasonOf(job);
+    say('run', job.status === 'paused' ? `run paused${why ? ` (${why})` : ''}` : 'run goes on', { level: why ? 'warn' : 'info' });
+  } else if (type === 'NXT_NDC_WAITING') {
+    // The pause between files is the person's own setting, and comes after every one of them.
+    if (reason === 'pacing') return;
+    say('wait', `${reason === 'network' ? 'no answer from Nexus' : 'Nexus asked to slow down'}, going on in ${Math.max(0, Math.round((until - Date.now()) / 1000))} s`, { level: 'warn' });
+  } else if (type === 'NXT_NDC_DONE') {
+    const steps = takeNdcSteps(job);
+    if (error || !['finished', 'partial', 'stopped'].includes(outcome)) lines.push(...steps);
+    say('run', `run ended: ${[outcome, error].filter(Boolean).join(', ')}; ${Number(job.completed) || 0} of ${total} downloaded, ${jobFailureCount(job)} failed, ${jobSkipCount(job)} skipped`,
+      { level: outcome === 'finished' || outcome === 'stopped' ? 'info' : 'warn' });
+  } else if (itemState === 'started') {
+    noteNdcStep(job, fileId, 'start', 'given to the browser');
+  } else if (itemState === 'retrying') {
+    noteNdcStep(job, fileId, 'transfer', `${error}, trying again`, { level: 'warn' });
+  } else if (['complete', 'sent', 'skipped'].includes(itemState)) {
+    const startedAt = takeNdcSteps(job)[0]?.at;
+    const [stage, what] = { complete: ['done', 'downloaded'], sent: ['done', 'handed to JDownloader'], skipped: ['skipped', `skipped (${error})`] }[itemState];
+    say(stage, `file ${fileId} ${what}, ${Number(job.index) || 0} of ${total}`,
+      { level: itemState === 'skipped' ? 'warn' : 'info', ms: startedAt ? Date.now() - startedAt : undefined });
+  }
+  if (lines.length) writeNdcLog(lines).catch((cause) => recordBackgroundError('collection log', cause));
+}
+
 function notifyNdcJob(job, type, extra = {}, alsoTabIds = []) {
+  logNdcEvent(job, type, extra);
   // Progress only needs the debounced check; a finished, stopped or failed job gives the popup back now.
   syncDownloadUi({ immediate: type === 'NXT_NDC_DONE' });
   const targets = new Set();
@@ -1639,11 +1695,15 @@ function ndcBrowserFileUrl(url, { served = false } = {}) {
 
 // sendsCookies: whether what fetches the link is the browser, with its cookies, or JDownloader, without them.
 // linkOnly on a failure: Nexus answered the file's page and the generator, and only this file's own link did not.
-async function resolveNdcBrowserUrl(item, timeoutMs, { sendsCookies = true } = {}) {
-  const page = await fetchNdcResponse(item.pageUrl, {
-    method: 'GET',
-    credentials: 'include'
-  }, timeoutMs);
+// onStep: told of each request and what came back, for the debug log.
+async function resolveNdcBrowserUrl(item, timeoutMs, { sendsCookies = true, onStep = null } = {}) {
+  const ask = async (stage, url, options, extra) => {
+    const startedAt = Date.now();
+    const response = await fetchNdcResponse(url, options, timeoutMs, extra);
+    onStep?.(stage, response.status ? `HTTP ${response.status}` : `no answer (${response.error || 'network error'})`, Date.now() - startedAt);
+    return response;
+  };
+  const page = await ask('page', item.pageUrl, { method: 'GET', credentials: 'include' });
   // No answer at all from the file's page means Nexus cannot be reached, not that this file is bad:
   // advanceNdcJob waits for the connection on this same file instead of failing it.
   if (page.status === 0) return { ...ndcResolveFailure(connectionFailureCode(page), page), detail: connectionFailureDetail('page', page) };
@@ -1656,7 +1716,8 @@ async function resolveNdcBrowserUrl(item, timeoutMs, { sendsCookies = true } = {
   if (pageOutage) return pageOutage;
   if (!page.ok) return ndcResolveFailure(page.status === 429 ? 'rate_limited' : 'page_request_failed', page);
 
-  const generated = await fetchNdcResponse(
+  const generated = await ask(
+    'link',
     'https://www.nexusmods.com/Core/Libs/Common/Managers/Downloads?GenerateDownloadUrl',
     {
       method: 'POST',
@@ -1666,8 +1727,7 @@ async function resolveNdcBrowserUrl(item, timeoutMs, { sendsCookies = true } = {
         'X-Requested-With': 'XMLHttpRequest'
       },
       body: `fid=${encodeURIComponent(item.fileId)}&game_id=${encodeURIComponent(item.gameId)}`
-    },
-    timeoutMs
+    }
   );
   const generatedIssue = ndcAnswerFailure(generated);
   if (generatedIssue) return generatedIssue;
@@ -1695,7 +1755,7 @@ async function resolveNdcBrowserUrl(item, timeoutMs, { sendsCookies = true } = {
   // download hands such a link to the browser, which follows it; the queue never asked it. It is asked
   // now, and kept only when it answers with a file, never with a page.
   if (found?.url && DOWNLOAD_PARSER.linkKind(found.url) === 'Nexus page') {
-    const response = await fetchNdcResponse(found.url, { method: 'GET', credentials: 'include' }, timeoutMs, { probeDownload: true });
+    const response = await ask('file-link', found.url, { method: 'GET', credentials: 'include' }, { probeDownload: true });
     const sentOn = (answer) => (answer.url && answer.url !== found.url ? `; sent on to ${DOWNLOAD_PARSER.linkKind(answer.url)}` : '');
     if (response.status === 0) {
       routeDetails.push(connectionFailureDetail('generator link', response));
@@ -1706,7 +1766,7 @@ async function resolveNdcBrowserUrl(item, timeoutMs, { sendsCookies = true } = {
       // the CDN's are, so a refused one is asked once more without cookies, and only a file counts then: a
       // sign-in page says nothing about a visitor who sent no cookies. A timeout is not asked again.
       if (response.error !== 'timed out') {
-        const bare = await fetchNdcResponse(found.url, { method: 'GET', credentials: 'omit' }, timeoutMs, { probeDownload: true });
+        const bare = await ask('file-link', found.url, { method: 'GET', credentials: 'omit' }, { probeDownload: true });
         const bareOutage = ndcOutageFailure(bare, 'generator link without cookies');
         if (bareOutage) return bareOutage;
         if (bare.fileUrl) return { ok: true, url: bare.fileUrl };
@@ -1747,7 +1807,7 @@ async function resolveNdcBrowserUrl(item, timeoutMs, { sendsCookies = true } = {
   const visited = new Set();
   for (let step = 0; step < 2 && route && !visited.has(route.url); step += 1) {
     visited.add(route.url);
-    const response = await fetchNdcResponse(route.url, { method: 'GET', credentials: 'include' }, timeoutMs, { probeDownload: true });
+    const response = await ask('route', route.url, { method: 'GET', credentials: 'include' }, { probeDownload: true });
     if (response.status === 0) {
       routeDetails.push(connectionFailureDetail('route', response));
       if (!connectionFailure || connectionFailureCode(response) === 'timeout') connectionFailure = connectionFailureCode(response);
@@ -1909,7 +1969,7 @@ async function adoptStartedNdcDownload(job, item, startIndex) {
   if (!transition.applied) return null;
   if (!found) return undefined;
   trackNdcDownload(found.id, job.id);
-  notifyNdcJob(transition.job, 'NXT_NDC_PROGRESS', { itemName: item.name, itemState: 'started', itemSizeKb: item.sizeKb || 0 });
+  notifyNdcJob(transition.job, 'NXT_NDC_PROGRESS', { itemName: item.name, fileId: item.fileId, itemState: 'started', itemSizeKb: item.sizeKb || 0 });
   return found.state === 'complete' ? { downloadId: found.id, state: 'complete', error: null } : null;
 }
 
@@ -2178,7 +2238,9 @@ async function advanceNdcJob(jobId) {
       if (!job || job.status !== 'running' || job.activeDownloadId !== null) return null;
       if (job.index !== startIndex) continue;
     }
-    const resolved = await resolveNdcBrowserUrl(item, job.requestTimeout, { sendsCookies: job.jd !== true });
+    const asking = job;
+    const resolved = await resolveNdcBrowserUrl(item, job.requestTimeout, { sendsCookies: job.jd !== true,
+      onStep: (stage, text, ms) => noteNdcStep(asking, item.fileId, stage, text, { ms }) });
     // Only Nexus not answering is waited out. Since 4.1.5 one file's link without an answer was as well: the
     // run waited 17 minutes on that file and then stopped, with every file after it still to come.
     const unreachable = NDC_CONNECTION_WAIT_CODES.has(resolved.code) && !resolved.linkOnly;
@@ -2249,7 +2311,7 @@ async function advanceNdcJob(jobId) {
         if (!transition.applied) return null;
         job = transition.job;
         notifyNdcJob(job, 'NXT_NDC_PROGRESS', {
-          itemName: item.name,
+          itemName: item.name, fileId: item.fileId,
           itemState: 'skipped',
           error: skipReason
         });
@@ -2317,7 +2379,7 @@ async function advanceNdcJob(jobId) {
       if (!transition.applied) return null;
       job = transition.job;
       notifyNdcJob(job, 'NXT_NDC_PROGRESS', {
-        itemName: item.name,
+        itemName: item.name, fileId: item.fileId,
         itemState: 'failed',
         error: failureCode
       });
@@ -2369,7 +2431,7 @@ async function advanceNdcJob(jobId) {
       if (!handed.applied) return null;
       job = handed.job;
       notifyNdcJob(job, 'NXT_NDC_PROGRESS', {
-        itemName: item.name,
+        itemName: item.name, fileId: item.fileId,
         itemState: 'sent'
       });
       await waitMs(NXTK.queueItemGapMs('jdownloader'));
@@ -2408,7 +2470,7 @@ async function advanceNdcJob(jobId) {
       if (!transition.applied) return null;
       job = transition.job;
       notifyNdcJob(job, 'NXT_NDC_PROGRESS', {
-        itemName: item.name,
+        itemName: item.name, fileId: item.fileId,
         itemState: 'failed',
         error: 'download_not_started'
       });
@@ -2455,7 +2517,7 @@ async function advanceNdcJob(jobId) {
       return null;
     }
     notifyNdcJob(afterStart, 'NXT_NDC_PROGRESS', {
-      itemName: item.name,
+      itemName: item.name, fileId: item.fileId,
       itemState: 'started',
       itemSizeKb: item.sizeKb || 0
     });
@@ -3128,14 +3190,19 @@ async function collectionRetirementBlocker(gameId, collectionId) {
 
 // status: the HTTP status Nexus answered, when it did. A report took it only from the message text, so the
 // diagnostics Worker could not tell a Nexus 500 (diagnostics #23) from a failure of the extension.
-function recordQueueItemFailure(job, item, code, detail = '', status = 0) {
+async function recordQueueItemFailure(job, item, code, detail = '', status = 0) {
   const rawCode = String(code || 'request_failed');
   const rootCode = rawCode.split(/[\s(]/, 1)[0] || 'request_failed';
   const fileId = String(item?.fileId ?? '?');
   const gameId = String(job?.gameId ?? '?');
   const runType = String(job?.type || 'selection');
+  // Before the entry: an automatic report takes its log lines the moment the entry is there.
+  const steps = takeNdcSteps(job);
+  await writeNdcLog([...steps, ndcLogLine(job, 'failed', `file ${fileId} failed: ${[rawCode, detail].filter(Boolean).join(': ')}`,
+    { level: 'error', ms: steps.length ? Date.now() - steps[0].at : undefined })]).catch((cause) => recordBackgroundError('collection log', cause));
   return appendErrorLogEntry(NXTK.buildErrorEntry({
     code: 'queue_item_failed',
+    run: job.run,
     causeCode: rootCode,
     status: Number.isInteger(status) && status >= 100 && status <= 599 ? status : null,
     context: `Downloading queued file ${fileId} for game ${gameId} (${rootCode}, ${runType})`,
@@ -3436,14 +3503,14 @@ async function applyNdcDownloadTerminal(job, downloadId, state, error) {
     }
     await keepNdcHistory(() => STORAGE_HANDLERS.TOTAL_DOWNLOADS_INCREMENT());
     notifyNdcJob(job, 'NXT_NDC_PROGRESS', {
-      itemName: item.name,
+      itemName: item.name, fileId: item.fileId,
       itemState: 'complete',
       itemSizeKb: item.sizeKb || 0
     });
   } else {
     if (outcome === 'retrying') {
       notifyNdcJob(job, 'NXT_NDC_PROGRESS', {
-        itemName: item.name,
+        itemName: item.name, fileId: item.fileId,
         itemState: 'retrying',
         error: effectiveError || 'interrupted'
       });
@@ -3452,13 +3519,13 @@ async function applyNdcDownloadTerminal(job, downloadId, state, error) {
     } else if (outcome === 'skipped') {
       // One entry for the run, so a report says what became of its files without one for each of them.
       if (firstCanceled) await recordQueueItemFailure(job, item, effectiveError);
-      notifyNdcJob(job, 'NXT_NDC_PROGRESS', { itemName: item.name, itemState: 'skipped', error: effectiveError });
+      notifyNdcJob(job, 'NXT_NDC_PROGRESS', { itemName: item.name, fileId: item.fileId, itemState: 'skipped', error: effectiveError });
       // A download canceled as soon as it starts takes no time: the next one keeps its distance.
       await waitMs(NXTK.queueItemGapMs(effectiveError));
     } else {
       await recordQueueItemFailure(job, item, effectiveError || 'interrupted');
       notifyNdcJob(job, 'NXT_NDC_PROGRESS', {
-        itemName: item.name,
+        itemName: item.name, fileId: item.fileId,
         itemState: 'failed',
         error: effectiveError || 'interrupted'
       });
@@ -3794,6 +3861,8 @@ const NDC_QUEUE_HANDLERS = {
       type,
       scopeKey,
       startId: startToken.id || null,
+      // The attempt its page started (NXTK.attemptId), so both sides' log lines and errors can be read together.
+      run: NXTK.debugStepFields({ run: payload?.run }).run || NXTK.newAttemptId(),
       label: String(payload?.label || '').replace(/\s+/g, ' ').trim().slice(0, 120),
       // Fixed for this job, including retry, pause/resume, reattach and worker recovery.
       folder: payload?.collectionFolder
@@ -3825,6 +3894,8 @@ const NDC_QUEUE_HANDLERS = {
       await haltNdcJob(job, { notifyTabIds: [tabId] });
       return { jobId: job.id, total: items.length, stopped: true };
     }
+    writeNdcLog([ndcLogLine(job, 'run', `run started: ${items.length} files (${type || 'selection'})`)])
+      .catch((cause) => recordBackgroundError('collection log', cause));
     // Asked before the first file, so a collection's files can keep Nexus's names (issue #62; Firefox only).
     if (!job.jd) offerCdnNameAccess(sender).catch(() => undefined);
     await processNdcJob(job.id);
