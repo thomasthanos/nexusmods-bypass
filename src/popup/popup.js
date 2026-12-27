@@ -251,6 +251,7 @@
 
   function applyI18n() {
     NXTK.applyI18nTo(document);
+    document.documentElement.lang = NXTK.t('uiLang', null, 'en');
     fillReviewLink();
     tooltipController?.syncTitles();
   }
@@ -264,14 +265,6 @@
     link.href = listing.reviewUrl;
     link.textContent = NXTK.t('ratingCta', [listing.name], `Rate on ${listing.name}`);
     row.hidden = !!listing.id && listing.id !== chrome.runtime.id;
-  }
-
-  function syncDocumentLanguage(forceEnglish) {
-    try {
-      const ui = forceEnglish ? 'en' : (chrome.i18n.getUILanguage?.() || '');
-      if (ui) document.documentElement.lang = ui;
-    } catch (_) {
-    }
   }
 
   function setSupportView(open) {
@@ -515,7 +508,6 @@
     NXTK.setForceEnglish(cfg.ForceEnglish);
     tooltipController = setupTooltips();
     applyI18n();
-    syncDocumentLanguage(cfg.ForceEnglish);
 
     const tabList = document.querySelector('.popup-tabs');
     const tabIds = ['tabControls', 'tabHelp'];
@@ -547,7 +539,6 @@
       if (key === 'ForceEnglish') {
         NXTK.setForceEnglish(cfg[key]);
         applyI18n();
-        syncDocumentLanguage(cfg[key]);
       }
     };
     switches.forEach(input => {

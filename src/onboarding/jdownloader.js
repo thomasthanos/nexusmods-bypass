@@ -25,6 +25,7 @@
       const stored = result?.[NXTK.SETTINGS_KEY];
       NXTK.setForceEnglish(stored ? stored.ForceEnglish : NXTK.DEFAULTS.ForceEnglish);
       NXTK.applyI18nTo(document);
+      document.documentElement.lang = NXTK.t('uiLang', null, 'en');
     });
   } catch (_) {
   }

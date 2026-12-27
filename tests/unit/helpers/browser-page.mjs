@@ -16,7 +16,8 @@ export function browserPage({
   locale = 'en'
 } = {}) {
   const en = JSON.parse(read('src/_locales/en/messages.json'));
-  const messages = JSON.parse(read(`src/_locales/${locale}/messages.json`));
+  // Each catalogue names its own language, for the lang of what is written in it.
+  const messages = { uiLang: { message: locale }, ...JSON.parse(read(`src/_locales/${locale}/messages.json`)) };
   // jsdom cannot navigate: it reports each location change or reload instead.
   const left = [];
   const virtualConsole = new VirtualConsole().forwardTo(console, { jsdomErrors: 'none' });

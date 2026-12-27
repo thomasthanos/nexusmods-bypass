@@ -216,7 +216,7 @@
       root = document.createElement('div');
       root.id = 'nxtk-dropdown-portal';
       root.dataset.nxtkOwned = '1';
-      document.body.appendChild(root);
+      document.body.appendChild(prepareToolkitSurface(root));
     }
     return root;
   }

@@ -408,11 +408,38 @@ async function deckSaysWhatHappensTests() {
   } finally { f.close(); }
 }
 
+// U21: Nexus's pages are in English and say so; what the extension adds in Greek has to say it is Greek.
+async function ownLanguageTests() {
+  for (const [locale, forced] of [['el', false], ['el', true]]) {
+    const f = browserPage({ locale, store: { nxtk_settings: { ForceEnglish: forced } } });
+    try {
+      f.d.documentElement.lang = 'en';
+      f.w.visualViewport = new f.w.EventTarget();
+      const { deck } = openDeck(f, mods(3));
+      const { UI } = f.w.NexusExt;
+      UI.createSettingsFAB();
+      UI.showNotice({ title: 'a', detail: 'b' });
+      UI.showStatusToast('c');
+      UI.showCloseCountdown({ ms: 60000 });
+      // Every text, with the language it is in: [text, lang].
+      const wrong = () => [...f.d.body.querySelectorAll('*')].filter((el) => [...el.childNodes].some((node) => node.nodeType === 3 && node.data.trim()))
+        .map((el) => [el.textContent.trim().slice(0, 40), el.closest('[lang]').lang]).filter(([, lang]) => lang !== (forced ? 'en' : 'el'));
+      deck.querySelector('#nxtk-menu-toggle').click();
+      assert.deepEqual(wrong(), [], 'the panel, its open menu, the settings button and three notices');
+      f.d.getElementById('nxtk-history-view').click();
+      await tick();
+      assert.ok(f.d.querySelector('#nxtk-history-view-modal .nxtk-modal-title'));
+      assert.deepEqual(wrong(), [], 'and a dialog');
+    } finally { f.close(); }
+  }
+}
+
 await bulkChoicesFollowTheSearchTests();
 await historyViewTests();
 await dialogKeyboardTests();
 await deckMenuKeyboardTests();
 await modListKeyboardTests();
 await deckSaysWhatHappensTests();
+await ownLanguageTests();
 console.log('collection panel and its dialogs: OK');
 process.exit(0);

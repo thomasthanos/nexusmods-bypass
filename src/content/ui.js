@@ -227,6 +227,9 @@ window.NexusExt = window.NexusExt || {};
   function prepareToolkitSurface(root) {
     if (!root) return root;
 
+    // The page around it is in English. Without a language of its own, a screen reader reads Greek or Japanese with
+    // an English voice, and the browser takes the wrong capitals and glyphs.
+    root.lang = NXTK.t('uiLang', null, 'en');
     root.querySelectorAll('button').forEach((button) => {
       if (!button.getAttribute('type')) button.type = 'button';
       button.draggable = false;
@@ -376,7 +379,7 @@ window.NexusExt = window.NexusExt || {};
       host = document.createElement('div');
       host.id = 'nxtk-extension-root';
       host.dataset.nxtkOwned = '1';
-      document.body.appendChild(host);
+      document.body.appendChild(prepareToolkitSurface(host));
     }
 
     if (host.querySelector('#nxtk-settings-fab')) return;
@@ -1005,7 +1008,7 @@ window.NexusExt = window.NexusExt || {};
       setTimeout(() => toast.remove(), 300);
     };
     close.addEventListener('click', remove);
-    document.body.appendChild(toast);
+    document.body.appendChild(prepareToolkitSurface(toast));
     requestAnimationFrame(() => toast.classList.add('is-visible'));
     if (ms > 0) setTimeout(remove, ms);
     return { dismiss: remove };

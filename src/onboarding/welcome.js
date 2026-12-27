@@ -17,13 +17,7 @@
         NXTK.setForceEnglish(stored ? stored.ForceEnglish : NXTK.DEFAULTS.ForceEnglish);
       }
       NXTK.applyI18nTo(document);
-      try {
-        const stored = result?.[NXTK.SETTINGS_KEY];
-        const forceEnglish = stored ? stored.ForceEnglish : NXTK.DEFAULTS.ForceEnglish;
-        const ui = forceEnglish ? 'en' : (chrome.i18n.getUILanguage?.() || '');
-        if (ui) document.documentElement.lang = ui;
-      } catch (_) {
-      }
+      document.documentElement.lang = NXTK.t('uiLang', null, 'en');
     });
   } catch (_) {
   }

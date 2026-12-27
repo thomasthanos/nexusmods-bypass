@@ -21,7 +21,8 @@ function fixture(locale = 'en', { userAgent = '', html = '<!doctype html><body><
     constructor(callback) { super(callback); observers.push(this); }
   };
   const store = {};
-  const messages = JSON.parse(fs.readFileSync(path.join(root, `src/_locales/${locale}/messages.json`), 'utf8'));
+  // Each catalogue names its own language, for the lang of what is written in it.
+  const messages = { uiLang: { message: locale }, ...JSON.parse(fs.readFileSync(path.join(root, `src/_locales/${locale}/messages.json`), 'utf8')) };
   w.chrome = {
     runtime: {
       id: 'settings-test', lastError: null, getManifest: () => ({ version: '3.1.0' }),
