@@ -45,14 +45,6 @@
   --nxtk-radius-pill: 999px;
 
   --nxtk-ease: cubic-bezier(0.32, 0.72, 0, 1);
-
-  /* Older names, still used by the rules for Nexus's own panels at the end and by the card in nnw.js. */
-  --nxtk-text-muted: var(--nxtk-text-dim);
-  --nxtk-glass-tint: var(--nxtk-surface);
-  --nxtk-glass-tint-strong: var(--nxtk-surface-low);
-  --nxtk-glass-tint-soft: var(--nxtk-surface-high);
-  --nxtk-glass-tint-deep: var(--nxtk-surface-low);
-  --nxtk-accent-glow: 0 4px 14px rgba(0, 0, 0, 0.3);
 }
 
 @keyframes nxtk-fadeIn { from {opacity:0} to {opacity:1} }
@@ -190,7 +182,7 @@
 }
 .nxtk-deck-subtitle {
   font-size: 13px;
-  color: var(--nxtk-text-muted);
+  color: var(--nxtk-text-dim);
   max-width: 640px;
 }
 .nxtk-deck-panels {
@@ -245,7 +237,7 @@
 }
 .nxtk-radio-copy { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 .nxtk-radio-title { font-weight: 600; color: var(--nxtk-text-bright); font-size: 13.5px; }
-.nxtk-radio-hint  { font-size: 12px; color: var(--nxtk-text-muted); }
+.nxtk-radio-hint  { font-size: 12px; color: var(--nxtk-text-dim); }
 .nxtk-radio-label:hover { border-color: var(--nxtk-border-strong); }
 .nxtk-radio-label.nxtk-selected { background: var(--nxtk-accent-soft); border-color: var(--nxtk-accent); }
 .nxtk-radio-label.nxtk-selected svg { fill: var(--nxtk-accent-hover); }
@@ -426,7 +418,7 @@
 .nxtk-selector-dropdown { min-width: min(340px, calc(100vw - 24px)); }
 .nxtk-selector-copy { display: flex; flex-direction: column; gap: 2px; }
 .nxtk-selector-title { font-weight: 600; color: var(--nxtk-text-bright); }
-.nxtk-selector-hint  { font-size: 12px; color: var(--nxtk-text-muted); }
+.nxtk-selector-hint  { font-size: 12px; color: var(--nxtk-text-dim); }
 
 .nxtk-dropdown-sep {
   height: 1px;
@@ -521,7 +513,7 @@
 }
 .nxtk-log-toggle.nxtk-expanded svg { transform: rotate(90deg); }
 .nxtk-log-toggle:hover { color: var(--nxtk-text-bright); background: rgba(255,255,255,.08); }
-.nxtk-log-caption { font-size: 12px; color: var(--nxtk-text-muted); }
+.nxtk-log-caption { font-size: 12px; color: var(--nxtk-text-dim); }
 
 .nxtk-log-container {
   max-height: 220px;
@@ -539,7 +531,7 @@
 .nxtk-log-msg a { color: inherit; text-decoration: underline; }
 .nxtk-log-error .nxtk-log-msg { color: var(--nxtk-danger); }
 .nxtk-log-info  .nxtk-log-msg { color: var(--nxtk-info); }
-.nxtk-log-day { justify-content: center; color: var(--nxtk-text-muted); font-size: 11.5px; }
+.nxtk-log-day { justify-content: center; color: var(--nxtk-text-dim); font-size: 11.5px; }
 
 .nxtk-modal-backdrop {
   position: fixed; inset: 0; z-index: 999999;
@@ -594,7 +586,7 @@
 .nxtk-modal-subtitle {
   margin-top: 6px;
   font-size: 13px;
-  color: var(--nxtk-text-muted);
+  color: var(--nxtk-text-dim);
 }
 .nxtk-modal-close {
   flex: none;
@@ -628,12 +620,12 @@
 }
 .nxtk-modal-note {
   padding: 14px;
-  color: var(--nxtk-text-muted);
+  color: var(--nxtk-text-dim);
   font-size: 13px;
   text-align: center;
 }
 .nxtk-settings-support {
-  color: var(--nxtk-text-muted);
+  color: var(--nxtk-text-dim);
   font-size: 12px;
 }
 .nxtk-settings-support:hover { color: var(--nxtk-text-bright); }
@@ -691,7 +683,7 @@ a.nxtk-settings-report { text-decoration: none; }
 .nxtk-setting-copy { flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .nxtk-setting-title-row { display: flex; align-items: center; gap: 6px; }
 .nxtk-setting-title { font-weight: 600; color: var(--nxtk-text-bright); font-size: 13.5px; }
-.nxtk-setting-desc  { font-size: 12px; color: var(--nxtk-text-muted); line-height: 1.45; }
+.nxtk-setting-desc  { font-size: 12px; color: var(--nxtk-text-dim); line-height: 1.45; }
 
 .nxtk-setting-row-field .nxtk-setting-label { flex-wrap: wrap; cursor: default; }
 #nxtk-settings-modal .nxtk-setting-row-field .nxtk-setting-copy {
@@ -799,7 +791,7 @@ a.nxtk-settings-report { text-decoration: none; }
 #nxtk-settings-modal .nxtk-settings-nav [role="tab"] {
   box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 12px;
   border: 1px solid transparent; border-radius: 9px; background: transparent;
-  color: var(--nxtk-text-muted); font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1.4;
+  color: var(--nxtk-text-dim); font-family: inherit; font-size: 14px; font-weight: 600; line-height: 1.4;
   text-align: left; cursor: pointer; overflow-wrap: anywhere;
 }
 #nxtk-settings-modal .nxtk-settings-nav [role="tab"]:hover { color: var(--nxtk-text-bright); background: rgba(255,255,255,.06); }
@@ -813,7 +805,7 @@ a.nxtk-settings-report { text-decoration: none; }
 #nxtk-settings-modal .nxtk-settings-section { min-width: 0; }
 #nxtk-settings-modal .nxtk-settings-section-title { margin: 0 0 16px; font-size: 17px; font-weight: 700; color: var(--nxtk-text-bright); overflow-wrap: anywhere; }
 #nxtk-settings-modal .nxtk-settings-presets { margin-bottom: 20px; }
-#nxtk-settings-modal .nxtk-settings-presets .nxtk-settings-section-title { font-size: 13px; color: var(--nxtk-text-muted); margin-bottom: 8px; }
+#nxtk-settings-modal .nxtk-settings-presets .nxtk-settings-section-title { font-size: 13px; color: var(--nxtk-text-dim); margin-bottom: 8px; }
 #nxtk-settings-modal .nxtk-setting-row {
   min-width: 0;
   padding: 12px 0;
@@ -846,7 +838,7 @@ a.nxtk-settings-report { text-decoration: none; }
 #nxtk-settings-modal .nxtk-setting-desc {
   font-size: 13px;
   line-height: 1.4;
-  color: var(--nxtk-text-muted);
+  color: var(--nxtk-text-dim);
   overflow-wrap: anywhere;
 }
 #nxtk-settings-modal .nxtk-setting-help-toggle {
@@ -860,7 +852,7 @@ a.nxtk-settings-report { text-decoration: none; }
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--nxtk-text-muted);
+  color: var(--nxtk-text-dim);
   cursor: pointer;
 }
 #nxtk-settings-modal .nxtk-setting-help-toggle svg {
@@ -980,7 +972,7 @@ a.nxtk-settings-report { text-decoration: none; }
   #nxtk-settings-modal .nxtk-modal-sm { padding: 16px; }
   #nxtk-settings-modal .nxtk-settings-nav { display: none; }
   #nxtk-settings-modal .nxtk-settings-category-picker { display: flex; flex-direction: column; flex-shrink: 0; gap: 6px; padding-top: 12px; }
-  #nxtk-settings-modal .nxtk-settings-category-picker label { color: var(--nxtk-text-muted); font-size: 12px; }
+  #nxtk-settings-modal .nxtk-settings-category-picker label { color: var(--nxtk-text-dim); font-size: 12px; }
   #nxtk-settings-modal select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 12px; font: inherit; font-size: 14px; color: var(--nxtk-text-bright); background: var(--nxtk-bg-deep); border: 1px solid var(--nxtk-border-strong); border-radius: 8px; color-scheme: dark; }
   #nxtk-settings-modal .nxtk-settings-layout { padding-top: 16px; }
   #nxtk-settings-modal .nxtk-modal-title { font-size: 18px; }
@@ -1068,7 +1060,7 @@ a.nxtk-settings-report { text-decoration: none; }
   font-size: 15px; font-weight: 600; line-height: 1.4;
   color: var(--nxtk-text-bright);
 }
-.nxtk-history-text { font-size: 13px; color: var(--nxtk-text-muted); line-height: 1.5; }
+.nxtk-history-text { font-size: 13px; color: var(--nxtk-text-dim); line-height: 1.5; }
 
 .nxtk-history-grid {
   display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
@@ -1096,7 +1088,7 @@ a.nxtk-settings-report { text-decoration: none; }
   color: var(--nxtk-text-bright);
 }
 .nxtk-history-option-text {
-  font-size: 12px; color: var(--nxtk-text-muted); line-height: 1.45;
+  font-size: 12px; color: var(--nxtk-text-dim); line-height: 1.45;
 }
 
 .nxtk-import-modal { width: min(580px, 100%); }
@@ -1169,7 +1161,7 @@ a.nxtk-settings-report { text-decoration: none; }
 }
 .nxtk-error-recovery {
   margin-top: 8px;
-  color: var(--nxtk-text-muted);
+  color: var(--nxtk-text-dim);
   line-height: 1.55;
 }
 /* What Nexus shows on the file's page, quoted in its own words: a long word or link must not widen the dialog. */
@@ -1461,7 +1453,7 @@ a.nxtk-settings-report { text-decoration: none; }
 
 .nxtk-close-toast-copy span {
   font-size: 12px;
-  color: var(--nxtk-text-muted);
+  color: var(--nxtk-text-dim);
   font-variant-numeric: tabular-nums;
 }
 
