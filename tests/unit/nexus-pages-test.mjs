@@ -458,5 +458,41 @@ for (const name of ['Preparing for Winter', 'Reconnecting Whiterun', 'Download c
   list.close();
 }
 
+// --- What a single download leaves in the debug log --------------------------------------------------------------
+// One line for each stage that ends, with how long it took and where the file goes, all under the attempt's id.
+{
+  const nxm = `nxm://skyrimspecialedition/mods/12604/files/101?key=k&expires=${Math.round(Date.now() / 1000) + 3600}&user_id=7`;
+  const filePage = { body: `<div id="section"><mod-file-download file-id="101" download-url="${nxm.replace(/&/g, '&amp;')}"></mod-file-download></div>` };
+  const press = async (query, answer, last, meanwhile = () => {}) => {
+    const page = openPage({ settings: { DebugLogs: true }, answer });
+    page.w.NXTK.waitForProtocolHandoff = async () => true;
+    await page.w.NexusExt.NNW.init();
+    page.click(page.add(`<a href="${MOD_PAGE}?tab=files&amp;file_id=101${query}">Download</a>`));
+    await until(() => page.requests.length, 'Nexus is asked');
+    meanwhile(page);
+    await until(() => page.steps().some(([stage]) => stage === last), `the click ends in "${last}"`);
+    await wait(20);
+    const steps = page.steps();
+    const lines = page.log.filter((line) => line.stage);
+    assert.equal(new Set(lines.map((line) => line.run)).size, 1, 'one attempt');
+    assert.ok(lines[0].run && lines.every((line) => Number.isFinite(line.ms)), 'each with its id and time');
+    assert.ok(lines.every((line) => !/[?&]|key=/.test(line.text)), 'and nothing of an address behind its path');
+    page.close();
+    return steps;
+  };
+  assert.deepEqual(await press('', generatorAnswer, 'start'),
+    [['link', 'browser', 'file 101: HTTP 200'], ['start', 'browser', 'file 101: given to the browser']]);
+  assert.deepEqual(await press('&amp;nmm=1', () => filePage, 'hand-off'),
+    [['page', 'vortex', 'file 101: HTTP 200'], ['hand-off', 'vortex', 'file 101: link sent to Vortex']]);
+  const failed = await press('&amp;nmm=1', () => ({ status: 404 }), 'failed');
+  assert.deepEqual(failed[0], ['page', 'vortex', 'file 101: HTTP 404 (file_not_found)']);
+  assert.match(failed[1].join(' '), /^failed vortex file 101 failed: file_not_found: HTTP 404 .*\/skyrimspecialedition\/mods\/12604$/, 'a failure says why');
+  assert.equal(failed.length, 2);
+  // Left while Nexus was asked: the click had no end at all in the log.
+  const slowly = async (url) => { await wait(60); return generatorAnswer(url); };
+  assert.deepEqual(await press('', slowly, 'left', (page) => page.go('/skyrimspecialedition/mods/999')),
+    [['link', 'browser', 'file 101: HTTP 200'], ['left', 'browser', 'file 101: the page was left, nothing was started']]);
+}
+
 console.log('Nexus page behavior OK');
 process.exit(0);

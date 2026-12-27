@@ -54,10 +54,14 @@ export function openPage({ html = fixture('file-page-signed-in.html'), url = `${
     w.setInterval = (run, ms = 0, ...rest) => setTicker(run, ms / speed, ...rest);
     w.Date.now = () => opened + Math.round((now() - opened) * speed);
   }
-  const page = { w, d: w.document, requests: [], commands: [], shown: [], recorded: [] };
+  const page = { w, d: w.document, requests: [], commands: [], shown: [], recorded: [], log: [] };
   w.chrome = {
     runtime: { id: 'test', getURL: (path) => `chrome-extension://test/${path}`, onMessage: { addListener() {} },
-      sendMessage: (message) => { if (message?.type === 'ERROR_LOG_APPEND') page.recorded.push(message.payload.entry); return Promise.resolve(); } },
+      sendMessage: (message) => {
+        if (message?.type === 'ERROR_LOG_APPEND') page.recorded.push(message.payload.entry);
+        if (message?.type === 'DEBUG_LOG_APPEND') page.log.push(...message.payload.entries);
+        return Promise.resolve();
+      } },
     storage: { local: { get: (_key, done) => (done ? done({}) : Promise.resolve({})), set: (_value, done) => (done ? done() : Promise.resolve()) },
       onChanged: { addListener() {} } },
     i18n: { getMessage: () => '', getUILanguage: () => 'en' }
@@ -110,6 +114,11 @@ export function openPage({ html = fixture('file-page-signed-in.html'), url = `${
     return node;
   };
   page.sent = (type) => page.commands.filter((command) => command.type === type);
+  // The steps of the attempts in the debug log (DebugLogs on), as [stage, where the file goes, text].
+  page.steps = () => {
+    w.NXTK.flushDebugLog();
+    return page.log.filter((line) => line.stage).map(({ stage, dest, text }) => [stage, dest, text]);
+  };
   page.close = () => w.close();
   return page;
 }
