@@ -1372,6 +1372,8 @@ a.nxtk-settings-report { text-decoration: none; }
   gap: 2px;
 }
 #nxtk-settings-modal .nxtk-setting-title-row { align-items: center; gap: 4px; }
+/* Beside a setting that is not as it came. */
+#nxtk-settings-modal .nxtk-setting-changed { flex: 0 0 auto; width: 7px; height: 7px; margin-left: 3px; border-radius: 50%; background: var(--nxtk-accent-hover); }
 #nxtk-settings-modal .nxtk-setting-title {
   min-width: 0;
   font-size: 14px;

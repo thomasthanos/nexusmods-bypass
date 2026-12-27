@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
+import { COLLECTION_SCRIPTS, browserPage } from './helpers/browser-page.mjs';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const en = JSON.parse(fs.readFileSync(path.join(root, 'src/_locales/en/messages.json'), 'utf8'));
 const tick = () => new Promise((resolve) => setTimeout(resolve, 15));
@@ -898,6 +899,149 @@ async function importReadsATextListTests() {
   console.log('Import: a text list of file names stands in for the files OK');
 }
 
+// A page whose storage behaves like the browser's: the worker writes, and every open surface hears of it.
+function livePage({ settings, ...options }) {
+  const page = browserPage({
+    ...options,
+    store: { nxtk_settings: settings },
+    answer: (message) => {
+      if (message.type === 'SETTINGS_PATCH') page.writeElsewhere({ nxtk_settings: { ...page.store.nxtk_settings, ...message.payload.patch } });
+      else if (message.type === 'SETTINGS_RESET') page.writeElsewhere({ nxtk_settings: { ...page.w.NXTK.DEFAULTS } });
+      else return undefined;
+      return { ok: true, value: page.store.nxtk_settings };
+    }
+  });
+  return page;
+}
+
+// U5: the popup, the welcome page or another tab changes a setting while the settings are open here. They showed
+// the old value, and the next change on this page put the old values back into what the page runs with.
+async function outsideChangeTests() {
+  const f = livePage({ settings: { AutoStartDownload: true, HidePremiumUpsells: true, DownloadFolder: 'Mods', RequestTimeout: 30000 } });
+  try {
+    f.load('src/lib/shared.js', 'src/content/storage.js', 'src/content/ui.js', 'src/content/ui-settings.js');
+    f.store.nxtk_settings = { ...f.w.NXTK.DEFAULTS, ...f.store.nxtk_settings };
+    const running = [];
+    f.w.NexusExt.NNW = { updateConfig: (cfg) => running.push({ ...cfg }) };
+    await f.w.NexusExt.UIKit.settings.open();
+    const modal = f.d.querySelector('#nxtk-settings-modal .nxtk-modal');
+    const input = (key) => modal.querySelector(`[data-setting="${key}"]`);
+    const elsewhere = (patch) => f.writeElsewhere({ nxtk_settings: { ...f.store.nxtk_settings, ...patch } });
+    const change = (key, value, type = 'change') => {
+      if (input(key).type === 'checkbox') input(key).checked = value; else input(key).value = value;
+      input(key).dispatchEvent(new f.w.Event(type, { bubbles: true }));
+    };
+    const heard = f.listeners.length;
+
+    elsewhere({ AutoStartDownload: false, HidePremiumUpsells: false, RequestTimeout: 45000, DownloadFolder: 'D:\\mods', NDC_downloadMethod: 1, AutoCloseTab: false });
+    assert.equal(input('AutoStartDownload').checked, false, 'an open switch follows a change made elsewhere');
+    assert.equal(input('RequestTimeout').value, '45', 'a number too, in the unit it is shown in');
+    assert.equal(input('DownloadFolder').value, 'D:\\mods');
+    assert.equal(modal.querySelector('#nxtk-setting-DownloadFolder-warning').hidden, false, 'with what goes with the value');
+    elsewhere({ AutoStartDownload: true, DownloadFolder: '' });
+    assert.equal(modal.querySelector('[data-preset="browser"]').getAttribute('aria-pressed'), 'true', 'Quick setup says what is on now');
+    change('ShowAlertsOnError', false);
+    await tick();
+    assert.equal(running.at(-1).HidePremiumUpsells, false, 'a change here does not bring an old value back to the page');
+    assert.equal(running.at(-1).ShowAlertsOnError, false);
+
+    // What is being typed stays, and is what gets saved.
+    change('DownloadFolder', 'Half typ', 'input');
+    elsewhere({ DownloadFolder: 'Other', AutoErrorReports: true, PrivateDiagnostics: true });
+    assert.equal(input('DownloadFolder').value, 'Half typ', 'a field being typed in is left alone');
+    assert.equal(input('PrivateDiagnostics').disabled, false, 'the rest follows');
+    change('DownloadFolder', 'Half typed');
+    await tick();
+    assert.equal(f.store.nxtk_settings.DownloadFolder, 'Half typed');
+
+    // Two quick clicks: hearing the first one saved must not undo the second.
+    const send = f.w.chrome.runtime.sendMessage;
+    const held = [];
+    f.w.chrome.runtime.sendMessage = (message, callback) => held.push(() => send(message, callback));
+    change('SkipRequirements', false);
+    change('SkipRequirements', true);
+    await tick();
+    held.shift()();
+    assert.equal(f.store.nxtk_settings.SkipRequirements, false);
+    assert.equal(input('SkipRequirements').checked, true, 'the newest click stays on screen');
+    await tick();
+    held.shift()();
+    await tick();
+    f.w.chrome.runtime.sendMessage = send;
+    assert.equal(f.store.nxtk_settings.SkipRequirements, true);
+    assert.equal(input('SkipRequirements').checked, true);
+
+    modal.querySelector('.nxtk-modal-footer [data-close]').click();
+    assert.equal(f.listeners.length, heard - 1, 'a closed dialog stops listening');
+  } finally { f.close(); }
+
+  const popup = livePage({ html: fs.readFileSync(path.join(root, 'src/popup/popup.html'), 'utf8'), settings: { AutoStartDownload: true } });
+  try {
+    popup.load('src/lib/shared.js', 'src/popup/popup.js');
+    await tick();
+    const input = popup.d.querySelector('[data-key="AutoStartDownload"]');
+    assert.equal(input.checked, true);
+    popup.writeElsewhere({ nxtk_settings: { ...popup.store.nxtk_settings, AutoStartDownload: false } });
+    assert.equal(input.checked, false, 'the popup follows too');
+  } finally { popup.close(); }
+  console.log('Settings follow a change made elsewhere OK');
+}
+
+// U5: the settings say which of them are not as they came, and restoring them does not end a run.
+async function defaultsTests() {
+  const f = livePage({ settings: { NDC_pauseBetweenDownload: 9 }, html: '<!doctype html><body><div id="here"></div></body>' });
+  try {
+    f.load(...COLLECTION_SCRIPTS, 'src/content/ui-settings.js');
+    f.store.nxtk_settings = { ...f.w.NXTK.DEFAULTS, ...f.store.nxtk_settings };
+    f.w.NexusExt.main = { hasLeft: () => false };
+    const open = async () => {
+      await f.w.NexusExt.UIKit.settings.open();
+      return f.d.querySelector('#nxtk-settings-modal .nxtk-modal');
+    };
+    let modal = await open();
+    const marked = () => [...modal.querySelectorAll('[data-setting-changed]')].filter((mark) => !mark.hidden).map((mark) => mark.closest('[data-key]').dataset.key);
+    assert.deepEqual(marked(), ['NDC_pauseBetweenDownload']);
+    assert.equal(modal.querySelector('[data-setting-changed]').getAttribute('aria-label'), 'Changed from the default');
+    const start = modal.querySelector('[data-setting="AutoStartDownload"]');
+    for (const [on, expected] of [[false, ['AutoStartDownload', 'NDC_pauseBetweenDownload']], [true, ['NDC_pauseBetweenDownload']]]) {
+      start.checked = on;
+      start.dispatchEvent(new f.w.Event('change', { bubbles: true }));
+      assert.deepEqual(marked(), expected);
+    }
+    await tick();
+
+    const { NDC } = f.w.NexusExt;
+    const ndc = new NDC('skyrimspecialedition', 'abc', '3');
+    const file = { mod: { name: 'Mod one', modId: 11 }, file: { name: 'one.7z', fileId: 1, size: 1024, uri: 'one-1.7z', mod: { modId: 11, game: { id: '1704' } } } };
+    ndc.mods = { all: [file], mandatory: [file], optional: [] };
+    const deck = f.w.NexusExt.UIKit.collection.createControlDeck(ndc);
+    f.d.body.append(deck);
+    ndc.running = true;
+    assert.equal(f.w.NexusExt.UIKit.collection.deckRunIsActive(deck), true, 'the fixture has a run');
+    const restore = async () => {
+      modal.querySelector('[data-reset]').click();
+      await tick();
+      const confirm = f.d.getElementById('nxtk-confirm-modal');
+      const said = confirm.querySelector('.nxtk-alert-body').textContent;
+      confirm.querySelector('[data-close="confirm"]').click();
+      await tick();
+      return said;
+    };
+    const said = await restore();
+    assert.deepEqual(f.left, [], 'the page of a run is not reloaded');
+    assert.doesNotMatch(said, /refresh/, 'and the question does not say it will be');
+    assert.equal(f.store.nxtk_settings.NDC_pauseBetweenDownload, f.w.NXTK.DEFAULTS.NDC_pauseBetweenDownload);
+    assert.ok(modal.isConnected, 'the open settings show the defaults');
+    assert.equal(modal.querySelector('[data-setting="NDC_pauseBetweenDownload"]').value, String(f.w.NXTK.DEFAULTS.NDC_pauseBetweenDownload));
+    assert.deepEqual(marked(), []);
+
+    deck.remove();
+    assert.match(await restore(), /refresh/);
+    assert.equal(f.left.length, 1, 'without a run it starts afresh, as before');
+  } finally { f.close(); }
+  console.log('Settings mark what was changed, and restoring them spares a run OK');
+}
+
 (async () => {
   const newRegressions = await Promise.allSettled([onboardingRegressionTests(), collectionSelectionRegressionTests()]);
   const failures = newRegressions.filter((result) => result.status === 'rejected').map((result) => result.reason);
@@ -912,6 +1056,8 @@ async function importReadsATextListTests() {
   await deckMenuAccessibilityTests();
   await settingsNavigationTests();
   await settingsRegressionTests();
+  await outsideChangeTests();
+  await defaultsTests();
   await collectionUpdateFolderTests();
   const f = fixture();
   const { w, store, modal } = f;
@@ -925,10 +1071,10 @@ async function importReadsATextListTests() {
   try {
     await w.NexusExt.UIKit.settings.open();
     const groups = {
-      basics: ['AutoStartDownload', 'SkipRequirements', 'ShowAlertsOnError'],
+      basics: ['AutoStartDownload', 'SkipRequirements', 'HidePremiumUpsells', 'ShowAlertsOnError'],
       downloads: ['HandleArchivedFiles', 'JDownloaderEnabled', 'JDownloaderAutostart', 'DownloadFolder', 'UseCollectionFolder', 'BrowserQueuePauseSeconds', 'WriteMo2Meta', 'AutoCloseTab', 'CheckVortexOpens', 'CloseTabDelay', 'NDC_downloadSpeed', 'NDC_pauseBetweenDownload'],
       collections: ['WabbajackImport', 'HideDownloadPopup', 'NDC_smallestFirst', 'FollowUpdatePolicy', 'ShowModActions'],
-      appearance: ['HidePremiumUpsells', 'ExpandRequirements', 'ForceEnglish'],
+      appearance: ['ExpandRequirements', 'ForceEnglish'],
       diagnostics: ['AutoErrorReports', 'PrivateDiagnostics'],
       advanced: ['RequestTimeout', 'UseOfficialApi', 'CloudflareFallback']
     };

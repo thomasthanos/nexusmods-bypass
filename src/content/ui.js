@@ -417,7 +417,7 @@ window.NexusExt = window.NexusExt || {};
     fab.className = 'nxtk-settings-fab';
     fab.innerHTML = `${svgIcon('settings')}<span class="nxtk-fab-label">NexusMods Bypass</span>`;
     fab.setAttribute('aria-label', 'NexusMods Bypass');
-    fab.title = NXTK.t('btnPageSettings', null, 'Page settings');
+    fab.title = NXTK.t('btnPageSettings', null, 'All settings');
     fab.addEventListener('click', () => runUiTask(
       () => showSettingsModal(),
       { context: 'Opening page settings', title: NXTK.t('dlgCantOpenSettings', null, 'Could not open settings') }

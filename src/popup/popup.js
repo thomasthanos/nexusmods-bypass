@@ -532,8 +532,21 @@
 
     const savedCfg = { ...cfg };
     const settingRevisions = new Map();
+    // Settings whose newest choice here is not saved yet.
+    const unsaved = new Set();
     let settingWrites = Promise.resolve();
-    document.querySelectorAll('[data-key]').forEach(input => {
+    const switches = document.querySelectorAll('[data-key]');
+    const showValue = (input) => {
+      const { key } = input.dataset;
+      cfg[key] = savedCfg[key];
+      input.checked = !!cfg[key];
+      if (key === 'ForceEnglish') {
+        NXTK.setForceEnglish(cfg[key]);
+        applyI18n();
+        syncDocumentLanguage(cfg[key]);
+      }
+    };
+    switches.forEach(input => {
       const key = input.dataset.key;
       if (key in cfg) input.checked = !!cfg[key];
 
@@ -541,20 +554,25 @@
         const value = input.checked;
         const revision = (settingRevisions.get(key) || 0) + 1;
         settingRevisions.set(key, revision);
+        unsaved.add(key);
         cfg[key] = value;
         // Save in click order. An older reply must not undo a newer visible choice,
         // and a failed final write returns to the last value actually saved.
         settingWrites = settingWrites.then(async () => {
           if (await saveSetting(key, value)) savedCfg[key] = value;
           if (settingRevisions.get(key) !== revision) return;
-          cfg[key] = savedCfg[key];
-          input.checked = !!cfg[key];
-          if (key === 'ForceEnglish') {
-            NXTK.setForceEnglish(cfg[key]);
-            applyI18n();
-            syncDocumentLanguage(cfg[key]);
-          }
+          unsaved.delete(key);
+          showValue(input);
         });
+      });
+    });
+    // The same settings can be changed on a Nexus page while the popup is open.
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'local' || !changes[NXTK.SETTINGS_KEY]) return;
+      Object.assign(savedCfg, NXTK.DEFAULTS, changes[NXTK.SETTINGS_KEY].newValue);
+      switches.forEach((input) => {
+        const { key } = input.dataset;
+        if (cfg[key] !== savedCfg[key] && !unsaved.has(key)) showValue(input);
       });
     });
 
@@ -566,7 +584,7 @@
         chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
           const error = getRuntimeError();
           if (error) {
-            showStatus(NXTK.t('popupCantOpenPageSettings', [String(error)], `Could not open page settings: ${error}`), 'error', { diagnostic: `Page settings open failed: ${error}` });
+            showStatus(NXTK.t('popupCantOpenPageSettings', [String(error)], `Could not open the settings: ${error}`), 'error', { diagnostic: `Page settings open failed: ${error}` });
             return;
           }
           const tab = tabs[0];
@@ -586,7 +604,7 @@
           }
         });
       } catch (error) {
-        showStatus(NXTK.t('popupCantOpenPageSettings', [String(error?.message || 'extension error')], `Could not open page settings: ${error?.message || 'extension error'}`), 'error', { diagnostic: `Page settings open failed: ${error?.message || 'extension error'}` });
+        showStatus(NXTK.t('popupCantOpenPageSettings', [String(error?.message || 'extension error')], `Could not open the settings: ${error?.message || 'extension error'}`), 'error', { diagnostic: `Page settings open failed: ${error?.message || 'extension error'}` });
       }
     });
 

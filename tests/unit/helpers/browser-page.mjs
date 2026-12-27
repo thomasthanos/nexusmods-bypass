@@ -1,7 +1,7 @@
 // The extension's own scripts in a jsdom page, with the browser's side faked: storage a test can seed, read and
-// change from "another tab", messages it can answer, and the tabs that were asked for.
+// change from "another tab", messages it can answer, the tabs that were asked for and the times the page was left.
 import fs from 'node:fs';
-import { JSDOM } from 'jsdom';
+import { JSDOM, VirtualConsole } from 'jsdom';
 
 export const read = (file) => fs.readFileSync(file, 'utf8');
 export const tick = (ms = 20) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -17,7 +17,14 @@ export function browserPage({
 } = {}) {
   const en = JSON.parse(read('src/_locales/en/messages.json'));
   const messages = JSON.parse(read(`src/_locales/${locale}/messages.json`));
-  const dom = new JSDOM(html, { url, runScripts: 'outside-only', pretendToBeVisual: true });
+  // jsdom cannot navigate: it reports each location change or reload instead.
+  const left = [];
+  const virtualConsole = new VirtualConsole().forwardTo(console, { jsdomErrors: 'none' });
+  virtualConsole.on('jsdomError', (error) => {
+    if (error.type === 'not-implemented' && /navigation/.test(error.message)) left.push(error.message);
+    else console.error(error.cause?.stack || error.message);
+  });
+  const dom = new JSDOM(html, { url, runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole });
   const w = dom.window;
   const kept = structuredClone(store);
   const written = [];
@@ -56,7 +63,7 @@ export function browserPage({
     }
   };
   return {
-    w, d: w.document, store: kept, written, sent, tabs, listeners,
+    w, d: w.document, store: kept, written, sent, tabs, listeners, left,
     load: (...files) => files.forEach((file) => w.eval(read(file))),
     // Another tab, or the worker, writes.
     writeElsewhere: write,
