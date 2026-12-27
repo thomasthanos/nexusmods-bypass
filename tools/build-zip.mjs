@@ -46,6 +46,7 @@ const CHECKS = [
   'tests/unit/background-queue-test.mjs',
   'tests/unit/background-downloads-test.mjs',
   'tests/unit/background-reports-test.mjs',
+  'tests/unit/response-matrix-worker-test.mjs',
   'tests/unit/auto-reports-test.mjs',
   'tests/unit/report-consent-test.mjs',
   'tests/unit/wabbajack-importer-test.mjs',

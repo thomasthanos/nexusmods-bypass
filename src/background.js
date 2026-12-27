@@ -1550,11 +1550,18 @@ function classifyNexusResponse(response, text) {
   });
 }
 
+const KEEP_AWAKE_MS = 20000;
+
 async function fetchNdcResponse(url, options, timeoutMs, { probeDownload = false } = {}) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const timeout = NXTK.normalizeSetting('RequestTimeout', Number(timeoutMs) || NXTK.DEFAULTS.RequestTimeout);
   let timedOut = false;
   const timer = controller ? setTimeout(() => { timedOut = true; controller.abort(); }, timeout) : null;
+  // Chromium stops a worker that has done nothing but wait for an answer for 30 seconds, and drops the request
+  // with it: a file Nexus took 45 seconds to answer for was asked again every minute, and never came (checked in
+  // Chromium on 2026-12-27; RequestTimeout goes up to 120 s). Any call of the browser's own API starts those 30
+  // seconds again, in Firefox too.
+  const keepAwake = setInterval(() => chrome.runtime.getPlatformInfo?.(() => void getRuntimeError()), KEEP_AWAKE_MS);
   const startedAt = Date.now();
   try {
     const response = await fetch(url, { ...options, signal: controller?.signal || options?.signal });
@@ -1589,6 +1596,7 @@ async function fetchNdcResponse(url, options, timeoutMs, { probeDownload = false
     };
   } finally {
     if (timer) clearTimeout(timer);
+    clearInterval(keepAwake);
   }
 }
 
@@ -2392,7 +2400,8 @@ async function advanceNdcJob(jobId) {
       notifyNdcJob(job, 'NXT_NDC_PROGRESS', {
         itemName: item.name, fileId: item.fileId,
         itemState: 'failed',
-        error: failureCode
+        error: failureCode,
+        errorStatus: resolved.status || 0
       });
       if (job.status === 'paused') announceSelfPause(job);
       await recordQueueItemFailure(job, item, failureCode,

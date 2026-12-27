@@ -98,12 +98,11 @@
       fault: T('dbFault', 'Something went wrong inside the extension.'),
       faultFix: T('dbFaultFix', 'If it happens again, send a bug report.')
     };
-    const textOf = (code) => (Errors.hasText(code) ? Errors.displayText({ code }) : null);
     const runs = new Set(entries.map((e) => e.run).filter(Boolean));
     $('dbProblems').hidden = !problems.length;
     $('dbProblemCount').textContent = String(problems.length);
     $('dbProblemList').replaceChildren(...problems.slice(0, MAX_PROBLEMS_SHOWN).map((entry) => {
-      const { text, fix } = V.problemOf(entry, { textOf, interruptCode: NXTK.interruptErrorCode, words });
+      const { text, fix } = V.problemOf(entry, { textOf: Errors.textOfCode, words });
       const at = Number(entry.lastAt || entry.at) || 0;
       const item = document.createElement('li');
       item.className = 'db-problem';

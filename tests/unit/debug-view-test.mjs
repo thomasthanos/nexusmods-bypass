@@ -37,12 +37,12 @@ assert.equal(V.stepText(log[0]), '');
 
 // A recorded error in words: what failed and why, then what to do.
 const words = { queueFile: 'A file of a collection was not downloaded.', fault: 'Something went wrong.', faultFix: 'Send a bug report.' };
-const known = { timeout: { message: 'Nexus took too long.', recovery: 'Retry.' }, short_file: { message: 'It stopped early.', recovery: 'Retry it.' },
+const known = { timeout: { message: 'Nexus took too long.', recovery: 'Retry.' }, NETWORK_FAILED: { message: 'It stopped early.', recovery: 'Retry it.' },
   requires_login: { message: 'You are not signed in.', recovery: 'Sign in.' }, aborted: { message: 'Canceled.', recovery: '' } };
-const options = { textOf: (code) => known[code] || null, interruptCode: (reason) => (/^NETWORK_/.test(reason) ? 'short_file' : ''), words };
-const problem = (entry) => V.problemOf(entry, options);
+const textOf = (code, status) => (code === 'page_request_failed' && status === 403 ? { message: 'Access denied.', recovery: 'Check the page.' } : known[code] || null);
+const problem = (entry) => V.problemOf(entry, { textOf, words });
 assert.deepEqual(problem({ code: 'queue_item_failed', causeCode: 'timeout' }), { text: 'A file of a collection was not downloaded. Nexus took too long.', fix: 'Retry.' });
-assert.deepEqual(problem({ code: 'queue_item_failed', causeCode: 'NETWORK_FAILED' }), { text: 'A file of a collection was not downloaded. It stopped early.', fix: 'Retry it.' }, "the browser's own reason is put in words");
+assert.deepEqual(problem({ code: 'queue_item_failed', causeCode: 'page_request_failed', status: 403 }), { text: 'A file of a collection was not downloaded. Access denied.', fix: 'Check the page.' }, 'the status says which reason it was');
 assert.deepEqual(problem({ code: 'queue_item_failed', causeCode: 'odd_code' }), { text: 'A file of a collection was not downloaded.', fix: 'Send a bug report.' });
 assert.deepEqual(problem({ code: 'download_stopped', causeCode: 'NETWORK_FAILED' }), { text: 'It stopped early.', fix: 'Retry it.' });
 assert.deepEqual(problem({ code: 'requires_login' }), { text: 'You are not signed in.', fix: 'Sign in.' });

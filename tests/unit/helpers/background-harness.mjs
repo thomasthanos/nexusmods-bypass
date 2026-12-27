@@ -45,7 +45,7 @@ global.chrome = {
   alarms: { create: noop, clear: noop }
 };
 
-export const context = vm.createContext({ chrome: global.chrome, console, URL, Date, Math, Number, String, Object, Array, Set, Map, Promise, RegExp, JSON, setTimeout, clearTimeout, isNaN, parseInt, AbortController, structuredClone, fetch: noop });
+export const context = vm.createContext({ chrome: global.chrome, console, URL, Date, Math, Number, String, Object, Array, Set, Map, Promise, RegExp, JSON, setTimeout, clearTimeout, setInterval, clearInterval, isNaN, parseInt, AbortController, structuredClone, fetch: noop });
 context.importScripts = (...paths) => {
   for (const path of paths) {
     vm.runInContext(fs.readFileSync(`src/${path}`, 'utf8'), context, { filename: `src/${path}` });

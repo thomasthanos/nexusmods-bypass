@@ -327,11 +327,9 @@ window.NexusExt = window.NexusExt || {};
     const detail = (reason) => ({ status, context, record, technicalMessage: [reason, extra].filter(Boolean).join(' | ') });
     if (status === 401) return create('requires_login', detail('HTTP 401'));
     if (status === 404) return create('file_not_found', detail('HTTP 404'));
-    if (status === 403) {
-      return String(text || '').toLowerCase().includes('moderation')
-        ? create('moderation_hold', detail('HTTP 403 + "moderation" in body'))
-        : create('access_denied', detail('HTTP 403'));
-    }
+    // A file under review is known by Nexus's own notice, which classifyContent reads. The word alone is in the
+    // footer of every page ("Moderation policy"), and made a collection skip each file it was refused.
+    if (status === 403) return create('access_denied', detail('HTTP 403'));
     if (status === 429) return create('rate_limited', detail('HTTP 429'));
     if (status >= 500) return create('server_error', detail(`HTTP ${status}`));
     if (!status) return create('network_error', detail('no HTTP status (network failure)'));
@@ -555,9 +553,16 @@ window.NexusExt = window.NexusExt || {};
     };
   }
 
-  // Whether a code has a text of its own here; displayText says "the download failed" for any other.
-  function hasText(code) {
-    return Object.hasOwn(DEFINITIONS, String(code || ''));
+  // The text of a code as it stands in the queue and in the error log, null for one without any: also of the
+  // worker's own two for a request Nexus refused, whose status says more, and of the browser's word for a
+  // download that ended ("NETWORK_FAILED [transient]").
+  const REFUSED_REQUESTS = { page_request_failed: 'invalid_response', generate_failed: 'no_download_url' };
+  function textOfCode(value, status = 0) {
+    const refused = REFUSED_REQUESTS[NXTK.failureRoot(value)];
+    const code = refused && status === 403 ? 'access_denied'
+      : refused && status >= 500 ? 'server_error'
+        : refused || NXTK.interruptErrorCode(value) || NXTK.failureRoot(value);
+    return Object.hasOwn(DEFINITIONS, code) ? displayText({ code }) : null;
   }
 
   function toLogMessage(error) {
@@ -599,7 +604,7 @@ window.NexusExt = window.NexusExt || {};
     isBlocking,
     toLogMessage,
     displayText,
-    hasText,
+    textOfCode,
     openReportIssue
   };
 })();

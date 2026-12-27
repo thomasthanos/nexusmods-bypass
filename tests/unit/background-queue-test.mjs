@@ -2015,6 +2015,36 @@ async function collectionFoldersStayWithTheirJob() {
   }
 }
 
+// Chromium stops a worker that only waits for an answer after 30 seconds, and the request ends with it. With the
+// wait for a link set above that, a file Nexus took longer to answer for was asked again every minute for ever.
+async function aSlowAnswerKeepsTheWorkerAwake() {
+  const saved = { fetch: context.fetch, setInterval: context.setInterval, clearInterval: context.clearInterval };
+  const { runtime } = global.chrome;
+  const running = new Map();
+  let calls = 0;
+  try {
+    runtime.getPlatformInfo = (callback) => { calls += 1; callback({}); };
+    context.setInterval = (callback, ms) => { running.set(running.size + 1, { callback, ms }); return running.size; };
+    context.clearInterval = (id) => running.delete(id);
+    for (const answer of [async () => ({ ok: true, status: 200, url: 'x', text: async () => '', headers: { get: () => '' } }), async () => { throw new TypeError('Failed to fetch'); }]) {
+      let answered;
+      context.fetch = async () => { await new Promise((resolve) => { answered = resolve; }); return answer(); };
+      const response = context.fetchNdcResponse('https://www.nexusmods.com/x', {}, 120000);
+      const [{ callback, ms }] = running.values();
+      assert.ok(ms < 30000, 'often enough to stay awake');
+      const before = calls;
+      callback();
+      assert.equal(calls, before + 1, "a call of the browser's own API");
+      answered();
+      await response;
+      assert.equal(running.size, 0, 'and it may sleep again once the answer is here');
+    }
+  } finally {
+    Object.assign(context, saved);
+    delete runtime.getPlatformInfo;
+  }
+}
+
 Promise.resolve()
   .then(reconcileReadFailureKeepsRecovery)
   .then(firstCloudflareChallengeKeepsTheCurrentFile)
@@ -2056,6 +2086,7 @@ Promise.resolve()
   .then(rateLimitFromATabKeepsTheLongerWait)
   .then(queueWaitsOutAServerOutage)
   .then(oneSilentLinkDoesNotStopTheRun)
+  .then(aSlowAnswerKeepsTheWorkerAwake)
   .then(reconcileSurvivesAFailingJob)
   .then(historyLimitIsNotACrash)
   .then(expiredApiAnswersAreSwept)

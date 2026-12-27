@@ -63,11 +63,11 @@
     return [stage, Number.isFinite(ms) ? `${ms} ms` : '', dest].filter(Boolean).join(' · ');
   }
 
-  // What a person needs from a recorded error: what failed and why, and what to do about it. textOf(code) is the
-  // extension's own text for a code, null for none; the browser's reasons for a download go through interruptCode.
-  function problemOf(entry, { textOf, interruptCode = () => '', words }) {
-    const own = textOf(entry?.code);
-    const cause = entry?.causeCode ? textOf(entry.causeCode) || textOf(interruptCode(entry.causeCode)) : null;
+  // What a person needs from a recorded error: what failed and why, and what to do about it. textOf(code, status)
+  // is the extension's own text for a code (Errors.textOfCode), null for none.
+  function problemOf(entry, { textOf, words }) {
+    const own = textOf(entry?.code, entry?.status);
+    const cause = entry?.causeCode ? textOf(entry.causeCode, entry.status) : null;
     const what = own?.message || (entry?.code === 'queue_item_failed' ? words.queueFile : cause ? '' : words.fault);
     return {
       text: Array.from(new Set([what, cause?.message].filter(Boolean))).join(' '),
