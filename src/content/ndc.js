@@ -69,6 +69,8 @@ window.NexusExt = window.NexusExt || {};
   const MAX_PAUSE_SECONDS = 10 * 60;
 
   const MAX_QUEUE_POLL_FAILURES = 5;
+  // As the browser queue keeps for a file (background.js MAX_NDC_FILE_STEPS).
+  const MAX_FILE_STEPS = 12;
 
   // A gateway failure is a Nexus outage, not proof that this one file failed. Keep it on the
   // same bounded connection-wait path as the browser queue; a generic HTTP 500 stays per-file.
@@ -467,6 +469,9 @@ window.NexusExt = window.NexusExt || {};
     // went through. The run records how a file ends (recordFileFailure).
     // reload: past the browser's cache, for a link that looks expired (fetchFreshLink).
     async fetchDownloadLink(mod, { reload = false } = {}) {
+      // Each request and what came back, for the debug log of a file that fails (runCollection).
+      const onStep = (stage, text, ms) => this.fileSteps?.push({ stage, text, ms });
+      const askedAt = Date.now();
       const pageResponse = await Errors.request(this.fileLinkFor(mod), {
         credentials: 'include',
         ...(reload ? { cache: 'no-store' } : {})
@@ -476,6 +481,7 @@ window.NexusExt = window.NexusExt || {};
         signal: this.downloadSignal,
         record: false
       });
+      onStep('page', NexusExt.NNW?.answerText?.(pageResponse), Date.now() - askedAt);
       if (reload && pageResponse.serverTime) this.clockOffsetMs = pageResponse.serverTime - Date.now();
       const text = pageResponse.text;
       const pageLoginError = Auth?.getResponseLoginError?.(pageResponse, 'Loading collection download link');
@@ -497,6 +503,7 @@ window.NexusExt = window.NexusExt || {};
           prefetchedText: text,
           prefetchedFinalUrl: pageResponse.finalUrl,
           prefetchedStatus: pageResponse.status,
+          onStep,
           signal: this.downloadSignal,
           record: false
         });
@@ -534,7 +541,9 @@ window.NexusExt = window.NexusExt || {};
       const until = Date.now() + backoff * 1000;
       this.rateLimitedUntil = Math.max(this.rateLimitedUntil || 0, until);
       NexusExt.Storage.saveRateLimit?.({ until: this.rateLimitedUntil });
-      return Math.round((this.rateLimitedUntil - Date.now()) / 1000);
+      const seconds = Math.round((this.rateLimitedUntil - Date.now()) / 1000);
+      NXTK.noteStep?.({ level: 'warn', stage: 'wait', dest: 'vortex', text: `Nexus asked to slow down, going on in ${seconds} s` });
+      return seconds;
     }
 
     noteRateLimitCleared() {
@@ -588,6 +597,7 @@ window.NexusExt = window.NexusExt || {};
       if (this.networkStrikes > NXTK.NETWORK_WAIT_MAX_STRIKES) return false;
       let until = Date.now() + NXTK.networkWaitMs(this.networkStrikes);
       const left = () => Math.max(0, Math.round((until - Date.now()) / 1000));
+      NXTK.noteStep?.({ level: 'warn', stage: 'wait', dest: 'vortex', text: `no answer from Nexus, going on in ${left()} s` });
       const waitingText = () => TS('logConnectionWaiting', [formatDuration(left())],
         `Cannot reach Nexus Mods. Trying again in ${formatDuration(left())}...`);
       const logRow = this.ui.logText(waitingText(), 'info');
@@ -1634,6 +1644,18 @@ window.NexusExt = window.NexusExt || {};
         let failureStreak = null;
         this.networkStrikes = 0;
 
+        // What the run leaves in the debug log, in the words of the browser queue (background.js logNdcEvent): one
+        // line for a file that went through or was passed over, and every step of one that failed.
+        const say = (stage, text, more = {}) => NXTK.noteStep?.({ stage, dest: 'vortex', text, ...more });
+        let fileStartedAt = 0;
+        const fileEnded = (mod, stage, text, level = 'info') => {
+          const name = `file ${mod.fileId || mod.file.fileId}`;
+          if (level === 'error') this.fileSteps.slice(-MAX_FILE_STEPS).forEach((step) => say(step.stage, `${name}: ${step.text}`, { ms: step.ms }));
+          say(stage, `${name} ${text}`, { level, ms: Date.now() - fileStartedAt });
+        };
+        const count = () => `${progress.done} of ${progress.total}`;
+        say('run', `run started: ${mods.length} files (${type || 'selection'})`);
+
         // Retry in the dialog of a failed file, which can be answered at any time. While the run goes on the file
         // is put next in line, where it waits its turn like every other; afterwards it gets a run of its own.
         const queue = [...mods];
@@ -1684,6 +1706,8 @@ window.NexusExt = window.NexusExt || {};
           break;
         }
 
+        fileStartedAt = Date.now();
+        this.fileSteps = [];
         // This try says how the file ends, not the one before it.
         if (askedAgain.delete(mod)) failedDownload = failedDownload.filter((entry) => entry.mod !== mod);
 
@@ -1724,8 +1748,11 @@ window.NexusExt = window.NexusExt || {};
           this.logSkipped(`[${modNumber}] ${mod.file.name}`, skipReason);
           skipped.push({ name: mod.file.name, pageUrl: mod.file.url, reason: skipReason });
           this.advanceVortexRun();
+          fileEnded(mod, 'skipped', `skipped (${skipReason}), ${count()}`, 'warn');
         } else if (!downloadResult.downloadUrl) {
           const downloadError = this.resolveLinkError(downloadResult);
+          // Before its entry in the error log: an automatic report takes its lines the moment that is there.
+          fileEnded(mod, 'failed', `failed: ${NexusExt.NNW?.failureText?.(downloadError)}`, 'error');
           this.recordFileFailure(downloadError);
           this.ui.log(
             `[${modNumber}] ${escapeHtml(Errors.toLogMessage(downloadError) + this.pageNoticeText(downloadError))} <a href="${fileUrl}" target="_blank" rel="noopener noreferrer">${fileName}</a>`,
@@ -1772,8 +1799,10 @@ window.NexusExt = window.NexusExt || {};
           this.advanceVortexRun();
           failure = this.handOffError;
           failedDownload.push({ mod, error: this.handOffError });
+          fileEnded(mod, 'failed', `failed: ${NexusExt.NNW?.failureText?.(this.handOffError)}`, 'error');
         } else {
           this.advanceVortexRun();
+          fileEnded(mod, 'done', `sent to Vortex, ${count()}`);
           NXTK.bumpTotalDownloads?.();
           handedOff = true;
           handedOffCount += 1;
@@ -1800,6 +1829,7 @@ window.NexusExt = window.NexusExt || {};
           this.ui.setDownloadStatus?.('paused');
           this.runStatus = STATUS_PAUSED;
           this.notePausedFor(failureStreak.code);
+          say('run', `run paused (${failureStreak.code})`, { level: 'warn' });
           await this.delayWithPause(0);
           this.notePausedFor('');
           failureStreak = null;
@@ -1913,11 +1943,14 @@ window.NexusExt = window.NexusExt || {};
         }
       }
 
+      say('run', `run ended: ${outcome}; ${handedOffCount} of ${mods.length} sent, ${failedDownload.length} failed, ${skipped.length} skipped`,
+        { level: outcome === 'finished' || outcome === 'stopped' ? 'info' : 'warn' });
       this.showRunSummary({ sentMods, skipped, failedDownload, type, collection });
 
       } catch (cause) {
         outcome = 'error';
         const error = Errors.fromException(cause, { context: 'Running collection download' });
+        NXTK.noteStep?.({ level: 'error', stage: 'run', dest: 'vortex', text: `run ended: ${error.code}` });
         this.ui.logText(TS('logRunStopped', [Errors.toLogMessage(error)],
           `Collection download stopped: ${Errors.toLogMessage(error)}`), 'error');
       } finally {

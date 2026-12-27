@@ -123,6 +123,37 @@ export function openPage({ html = fixture('file-page-signed-in.html'), url = `${
   return page;
 }
 
+// A collection page with a run of its files to Vortex: the requests, the reading of links, the waits and the errors
+// are the real ones, only the deck is a stand-in. What the deck would write is kept in page.logs, and how the run
+// ended in page.outcome.
+export function openCollection({ files = 2, ...options } = {}) {
+  const page = openPage({ url: 'https://www.nexusmods.com/games/skyrimspecialedition/collections/abc123',
+    html: '<!doctype html><title>Collection</title><div id="mainContent"><h1>Collection</h1></div>', scripts: ['src/content/ndc.js'], ...options });
+  const { NexusExt, NXTK } = page.w;
+  Object.assign(NexusExt.Storage, { getHistory: async () => ({}), addHistoryEntry: async () => ({}), completeHistoryType: async () => ({}),
+    getRateLimit: async () => null, saveRateLimit() {} });
+  NexusExt.UI.showRunSummary = (summary) => { page.summary = summary; };
+  NXTK.createNxmPromptGate = null;
+  const ndc = page.ndc = new NexusExt.NDC('skyrimspecialedition', 'abc123');
+  Object.assign(ndc, { checkVortexOpens: false, pauseBetweenDownload: 0 });
+  Object.assign(page, { logs: [], outcome: '' });
+  const note = (text) => { page.logs.push(String(text)); return null; };
+  ndc.ui = { progress: 0, modsCount: 0, log: note, logText: note, setDownloadStatus: (status) => { page.status = status; },
+    startDownload: (total) => { ndc.ui.modsCount = total; }, incrementProgress: () => { ndc.ui.progress += 1; },
+    endDownload: (outcome) => { page.outcome = outcome; } };
+  page.mods = Array.from({ length: files }, (_, i) => ({ fileId: 101 + i, file: { fileId: 101 + i, name: `File ${101 + i}.7z`, size: 4000,
+    url: `https://www.nexusmods.com/skyrimspecialedition/mods/${201 + i}?tab=files&file_id=${101 + i}`,
+    mod: { name: `Mod ${201 + i}`, modId: 201 + i, game: { id: 1704, domainName: 'skyrimspecialedition' } } } }));
+  page.run = () => ndc.downloadMods(page.mods, 'all');
+  return page;
+}
+
+// The page of one file as a signed-in person gets it, with the link its Vortex button has.
+export function vortexPage(fileId, modId = 12604) {
+  const link = `nxm://skyrimspecialedition/mods/${modId}/files/${fileId}?key=k&expires=${Math.round(Date.now() / 1000) + 86400}&user_id=7`;
+  return `<div id="section"><mod-file-download file-id="${fileId}" download-url="${link.replace(/&/g, '&amp;')}"></mod-file-download></div>`;
+}
+
 export const FILE_LINK = 'https://cf-files.nexus-cdn.com/1704/12604/SkyUI_5_2_SE-12604-5-2SE.7z?md5=a&expires=1';
 // What Nexus's download generator answers with a link in it, and nothing for any other address.
 export const generatorAnswer = (url) => (url.includes('GenerateDownloadUrl') ? { body: JSON.stringify({ url: FILE_LINK }) } : { status: 404 });
