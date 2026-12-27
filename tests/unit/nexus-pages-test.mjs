@@ -490,6 +490,44 @@ for (const name of ['Preparing for Winter', 'Reconnecting Whiterun', 'Download c
   const slowly = async (url) => { await wait(60); return generatorAnswer(url); };
   assert.deepEqual(await press('', slowly, 'left', (page) => page.go('/skyrimspecialedition/mods/999')),
     [['link', 'browser', 'file 101: HTTP 200'], ['left', 'browser', 'file 101: the page was left, nothing was started']]);
+
+  // Only Nexus's download route is left, and it is not opened: a newer click has the page, or an automatic start
+  // cannot keep that it opened it once.
+  const uid = 1704 * 2 ** 32 + 101;
+  const route = `<mod-download-modal file='${JSON.stringify({ uid, vortexDownloadUrl: `https://www.nexusmods.com/api/files/${uid}/download?nmm=1` })}'></mod-download-modal>`;
+  const link = (fileId) => `<a href="${MOD_PAGE}?tab=files&amp;file_id=${fileId}&amp;nmm=1">Download</a>`;
+  const open = (options) => {
+    const page = openPage({ settings: { DebugLogs: true, ...options.settings }, ...options.at, answer: async (url) => {
+      if (!/\/api\/files\//.test(url)) return options.other?.(url) || { body: /file_id=102/.test(url) ? vortexPage(102) : route };
+      await wait(60);
+      return new TypeError('Failed to fetch');
+    } });
+    page.w.NXTK.waitForProtocolHandoff = async () => true;
+    return page;
+  };
+  const endOf = async (page, stage) => {
+    await until(() => page.steps().some((step) => step[0] === stage), `an attempt ends in "${stage}"`);
+    const line = page.steps().find((step) => step[0] === stage).join(' ');
+    page.close();
+    return line;
+  };
+  const twice = open({});
+  await twice.w.NexusExt.NNW.init();
+  twice.click(twice.add(link(101)));
+  await until(() => twice.requests.length > 1, 'the first click is at the route');
+  twice.click(twice.add(link(102)));
+  assert.equal(await endOf(twice, 'left'), 'left vortex file 101: a newer download took over, its download route was not opened');
+
+  const checked = open({ other: (url) => (/file_id=102/.test(url) ? null : { status: 403, headers: { 'Cf-Mitigated': 'challenge' } }) });
+  await checked.w.NexusExt.NNW.init();
+  checked.click(checked.add(link(101)));
+  checked.click(checked.add(link(102)));
+  assert.equal(await endOf(checked, 'left'), 'left vortex file 101: a browser check, and a newer download took over');
+
+  const automatic = open({ at: { url: `${MOD_PAGE}?tab=files&file_id=101&nmm=1` }, settings: { AutoStartDownload: true } });
+  automatic.w.Storage.prototype.setItem = () => { throw new Error('storage is full'); };
+  automatic.w.NexusExt.NNW.init();
+  assert.equal(await endOf(automatic, 'skipped'), 'skipped vortex file 101: its download route opens by itself only once in a tab');
 }
 
 // --- And a collection sent to Vortex --------------------------------------------------------------------------------

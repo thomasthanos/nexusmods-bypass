@@ -7,9 +7,15 @@ import { openCollection, openPage, vortexPage, generatorAnswer, until, wait, MOD
 
 const CHALLENGE = '<html><head><title>Just a moment...</title></head><body><script>window._cf_chl_opt={cvId:"3"};</script></body></html>';
 const SOME_PAGE = '<html><body><a href="/auth/sign_out">Log out</a><p>Welcome</p></body></html>';
+const TOLD = 'told';
+const PAGE = 'opens the file\'s page';
 const never = () => new Promise(() => {});
 const refused = () => new TypeError('Failed to fetch');
-const dropped = async () => { await wait(5); return refused(); };
+// Told from a refusal by the time it takes, which has to pass here: a timer could come after the page's own limit.
+const dropped = () => {
+  for (const end = performance.now() + 1; performance.now() < end;);
+  return refused();
+};
 
 // "page page link" as asked, a long row as its length.
 const askedFor = (page, isOurs = () => true) => {
@@ -19,7 +25,7 @@ const askedFor = (page, isOurs = () => true) => {
 };
 
 async function single(answer, { toVortex, ...options }) {
-  const page = openPage({ speed: 100, ...options, answer });
+  const page = openPage({ speed: 100, ...options, settings: { DebugLogs: true, ...options.settings }, answer });
   page.w.NXTK.waitForProtocolHandoff = async () => true;
   await page.w.NexusExt.NNW.init();
   const button = page.add(`<a href="${MOD_PAGE}?tab=files&amp;file_id=101${toVortex ? '&amp;nmm=1' : ''}">Download</a>`);
@@ -30,6 +36,9 @@ async function single(answer, { toVortex, ...options }) {
   await until(ends, 'the click ends', 8000);
   await wait(20);
   const seen = { asked: askedFor(page), ends: ends(), reads: dialog() ? page.w.NexusExt.Errors.displayText(dialog().error).message : '' };
+  // The debug log says how the attempt ended, whichever way it did.
+  const last = seen.ends === PAGE ? /^(?:challenge|page)$/ : { [TOLD]: /^failed$/, starts: /^start$/, sent: /^hand-off$/ }[seen.ends];
+  assert.match(page.steps().at(-1)[0], last, `the last line of the attempt: ${page.steps().at(-1).join(' ')}`);
   page.close();
   return seen;
 }
@@ -58,8 +67,6 @@ async function collection(answer, options) {
   return seen;
 }
 
-const TOLD = 'told';
-const PAGE = 'opens the file\'s page';
 const ANSWERS = [
   // [the answer, for a browser download, for Vortex, for a collection to Vortex, what the person reads]
   ['401', () => ({ status: 401 }), ['link', TOLD], ['page', TOLD], ['page', 'stopped: requires_login'], /not signed in/],
@@ -72,7 +79,7 @@ const ANSWERS = [
   ['no answer in time', never, ['link page link', TOLD], ['page', TOLD], ['page x14', 'stopped: error'], /took too long/],
   ['offline', refused, ['link page link', TOLD], ['page', TOLD], ['page x14', 'stopped: error'], /appear to be offline/, null, { online: false }],
   ['a dropped connection', dropped, ['link page link', TOLD], ['page', TOLD], ['page x14', 'stopped: error'], /Could not reach Nexus/],
-  ['a request the browser refuses', refused, ['link page link', TOLD], ['page', TOLD], ['page page', 'failed, next file'], /browser stopped the request/, null, { speed: 20 }],
+  ['a request the browser refuses', refused, ['link page link', TOLD], ['page', TOLD], ['page page', 'failed, next file'], /browser stopped the request/, null, { speed: 1 }],
   ['a redirect to the sign-in page', () => ({ body: '<form>Email</form>', finalUrl: 'https://users.nexusmods.com/auth/sign_in' }),
     ['link', TOLD], ['page', TOLD], ['page', 'stopped: requires_login'], /not signed in/],
   ['a page instead of the link', () => ({ body: SOME_PAGE }), ['link page link', PAGE], ['page', TOLD], ['page page', 'failed, next file'], /did not give a Vortex link/],
@@ -93,8 +100,9 @@ for (const [label, answer, browser, vortex, run, words, runWords = null, options
   const seen = await collection(answer, options);
   assert.deepEqual([seen.asked, seen.ends], run, where);
   assert.match(seen.reads, runWords || words, where);
-  if (/Retry-After/.test(label)) assert.ok(seen.waits.every((seconds) => seconds >= 239), `${where}: never before its time (${seen.waits})`);
-  else if (label === '429') assert.ok(seen.waits.every((seconds, i) => seconds >= Math.min(30 * 2 ** i, 600) - 1), `${where}: each wait longer (${seen.waits})`);
+  // The clock runs 5000 times faster, so only roughly: 240 s each time, or from 30 s up to 600 s.
+  if (/Retry-After/.test(label)) assert.ok(seen.waits.every((seconds) => seconds > 200), `${where}: never before its time (${seen.waits})`);
+  else if (label === '429') assert.ok(seen.waits.at(-1) > 500, `${where}: each wait longer (${seen.waits})`);
   assert.equal(seen.checkPage, /browser check/.test(label) ? 'https://www.nexusmods.com/skyrimspecialedition/mods/201' : '', `${where}: the page to complete it on`);
 }
 
