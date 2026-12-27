@@ -115,6 +115,8 @@ async function popupQueueRowTests() {
     assert.ok(row, 'a running collection is listed');
     assert.equal(f.w.document.getElementById('popupQueues').hidden, false);
     const stop = row.querySelector('button');
+    const named = stop.getAttribute('aria-labelledby').split(' ').map((id) => f.w.document.getElementById(id).textContent).join(' ');
+    assert.equal(named, 'Stop Big collection', 'the button says which collection it stops');
     stop.focus();
     jobs[0].index = 4;
     await new Promise((resolve) => setTimeout(resolve, 2150));

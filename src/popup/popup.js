@@ -431,6 +431,7 @@
   }
 
   const queueRows = new Map();
+  let queueRowsDrawn = 0;
 
   function fillQueueRow(row, job) {
     row.nxtkJob = job;
@@ -465,6 +466,11 @@
     stop.type = 'button';
     stop.className = 'nxtk-btn';
     stop.textContent = NXTK.t('tipStop', null, 'Stop');
+    // Several collections can be listed: the button's name for a screen reader says which one it stops.
+    queueRowsDrawn += 1;
+    name.id = `queueName${queueRowsDrawn}`;
+    stop.id = `queueStop${queueRowsDrawn}`;
+    stop.setAttribute('aria-labelledby', `${stop.id} ${name.id}`);
     stop.addEventListener('click', async () => {
       stop.disabled = true;
       const reply = await sendRuntimeMessage({ type: 'NDC_QUEUE_STOP', payload: { jobId: row.nxtkJob?.jobId ?? job.jobId } });
