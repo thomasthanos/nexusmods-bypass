@@ -45,6 +45,32 @@ commits remain grouped by date with links to the corresponding changes. Pre-spli
 
 ## Unreleased
 
+- **Nothing asks for support any more.** The popup and the collection panel asked for a review, a star or a donation after some downloads. Those questions are gone. One row at the bottom of the popup opens a screen with who makes the extension, how to take part and six ways to give. All of it is optional, and nothing opens until you click it.
+- **A download that stops half-way is told on its page.** A lost connection, a link that ran out, a full disk or a file the browser blocked only showed in the browser's own list. The page you started it from now names the file, says why it stopped and has a **Retry** button, which asks Nexus for a new link.
+- **A collection pauses when Nexus refuses every file.** After eight files in a row with the same reason, or twelve "too many requests" answers in a row, it pauses, keeps its place and says why on the page and in the popup. It used to ask for every file that was left, up to six times each.
+- **Signed out in the middle of a collection?** It stops and asks you to sign in. Every file that was left used to be tried and marked as failed.
+- **A collection to Vortex waits when Nexus says "too many requests".** It ended at the second such answer, and the next run sent every file again.
+- **Retry failed, to Vortex, is a run like any other.** It sent its files one straight after another, without the pause Vortex and the browser need between two links, and beside a run in another tab.
+- **Files Nexus is slow to answer for are no longer lost.** With **Wait for a download link** above 30 seconds, the browser stopped the extension while it was still waiting. The file was asked for again every minute and never came.
+- **The same collection can no longer start in a second tab** when its own tab has been in the background for a while.
+- **Download history says what a finished collection did.** After a complete run it said "0 downloaded, 40 not downloaded yet" and offered to send everything again. It now shows the last complete run with its date. **Clear history** can be undone until you close the dialog.
+- **"Select all" takes only the mods your search shows.** Select all, Deselect all, Invert selection and Shift+click also changed the hidden ones, and they were downloaded.
+- **Links to other mods, other games and other sites open again.** On a mod's page every link to a file was taken as a download of this page's game: a Fallout 4 link on a Skyrim page downloaded the Skyrim file with the same number.
+- **A file you clicked keeps coming when you open another tab of the mod.** Opening the description or the posts while the link was looked up dropped the download without a word.
+- **Nexus's own buttons and boxes stay as they were.** A button that is only an icon lost it, "Downloading!" stayed on a button for good, boxes that have nothing to do with downloads got the extension's look, and a collection's download box did not come back after you left the page.
+- **More of it works in every language of the browser and of Nexus.** The slow download button is found by its own id, and a Cloudflare check by its own marks. A mod called "Just a moment" is no longer taken for a check, and a file called "Preparing for Winter" no longer for a download that has started.
+- **Hidden Premium panels stay hidden** when Nexus draws them again.
+- **Wabbajack lists: five more games.** Vampire: The Masquerade - Bloodlines 2, American McGee's Alice, Alice: Madness Returns, Dune: Awakening and Days Gone.
+- **Failed files are told in words.** The log and the summary showed codes such as `page_request_failed` or `NETWORK_FAILED`. They now say what happened, and the copied list keeps the code.
+- **Settings that are open follow a change made elsewhere.** A switch pressed in the popup or in another tab did not show, and the next change in the dialog put the old value back. **Restore Defaults** no longer reloads a page with a running download, and a dot marks each setting that is not at its default.
+- **Keyboard and screen readers.** Dialogs, menus and the list of mods work without a mouse, Escape closes an open menu before the dialog behind it, and every control shows where the keyboard is.
+- **A calmer look that is easier to read.** One button design and one switch everywhere, dark text on amber instead of white, solid panels instead of blurred glass. With reduced motion nothing moves. The popup can be scrolled when the browser gives it less room, as at 125 and 150 % zoom.
+- **The debug log page says what went wrong and what to do.** It starts with the recent problems in your language, each with a button that shows only the steps of that download. Lines can be filtered by download and level, copied and exported. Three of its buttons had lost their icons, one filter showed everything, and most of the page was in English.
+- **The debug log follows each download step by step,** from the click to the end, in the browser and in Vortex, with how long each step took. No signed download link is written.
+- **More is hidden from logs and reports.** Local paths on every kind of disk, user names with spaces, IP addresses and values such as session keys are now removed in more of the forms they come in. What an older version had stored is cleaned when the extension updates.
+- **The invitation to error reports says where they go:** to the developer's private dashboard, with a short notice on Discord. It still said Discord only.
+- **Greek:** the extension speaks to you in the polite form everywhere. It used both forms, at times in the same window.
+
 <a id="release-4-1-8"></a>
 
 ## 4.1.8 — 2026-12-25
