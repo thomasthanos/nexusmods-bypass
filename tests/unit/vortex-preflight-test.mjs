@@ -989,6 +989,24 @@ function createHarness(choice) {
   await card.options.onRetryFailed();
   assert.deepEqual(retried, ['A.7z'], 'the failed file is retried');
 
+  // A run ends when its page is left. Its card would be drawn over the page that came after it.
+  {
+    const drawn = [];
+    NexusExt.UI.showRunSummary = (summary) => { drawn.push(summary.method); };
+    const left = await runVortexQueue([1, 2, 3].map((id) => vortexMod(id, `${id}.7z`, id)), (mod, ndc) => {
+      if (mod.fileId === 2) ndc.dispose();
+      return '';
+    });
+    assert.deepEqual([left.handed, left.outcome], [['1.7z'], 'stopped']);
+    const { ndc } = createHarness('browser');
+    const done = { sent: [{ name: 'A.7z', pageUrl: '' }], failed: [], alreadyHad: [] };
+    ndc.showBrowserRunSummary(done);
+    ndc.dispose();
+    ndc.showBrowserRunSummary(done);
+    NexusExt.UI.showRunSummary = savedSummary;
+    assert.deepEqual(drawn, ['browser'], 'a card only while the deck is there');
+  }
+
   // "Retry failed", and Retry in the dialog of one failed file, sent their files beside or after the run: with no
   // claim, no gap between two links, no wait for Nexus's limits, and on through a browser check.
   {

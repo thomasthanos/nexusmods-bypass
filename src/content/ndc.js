@@ -899,6 +899,8 @@ window.NexusExt = window.NexusExt || {};
         account: this.vortexAccountNoted || ''
       };
       this.lastRunSummary = summary;
+      // A run also ends when its page is left: the page after it is not the place for this card.
+      if (this.disposed) return;
       if (!summary.sent.length && !summary.skipped.length && !summary.failed.length) return;
       if (typeof NexusExt.UI?.showRunSummary !== 'function') return;
       // Vortex installs files that arrive one by one with an installer window each (discussion #64). Once they
@@ -935,6 +937,7 @@ window.NexusExt = window.NexusExt || {};
         note: passed.some((entry) => entry.reason === CANCELED_IN_BROWSER) ? Errors.toLogMessage({ code: CANCELED_IN_BROWSER }) : ''
       };
       this.lastRunSummary = summary;
+      if (this.disposed) return;
       if (!summary.sent.length && !summary.skipped.length && !summary.failed.length) return;
       if (typeof NexusExt.UI?.showRunSummary !== 'function') return;
       const retryable = summary.failed.map((entry) => entry.mod).filter(Boolean);
