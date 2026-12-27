@@ -2290,7 +2290,9 @@ a.nxtk-settings-report { text-decoration: none; }
 [class^="nxtk-"]::-webkit-scrollbar-thumb:hover, [class*=" nxtk-"]::-webkit-scrollbar-thumb:hover { background-color: rgba(236, 170, 90, 0.6); }
 [class^="nxtk-"]::-webkit-scrollbar-corner, [class*=" nxtk-"]::-webkit-scrollbar-corner { background: transparent; }
 
-:is(.nxtk-btn, .nxtk-dropdown-item, .nxtk-selector-item, .nxtk-custom-select-trigger, .nxtk-modal-close,
+/* The dialog itself takes the keyboard when it opens; the ring belongs to the controls in it. */
+.nxtk-modal:focus { outline: none; }
+:is(.nxtk-btn, .nxtk-dropdown-item, .nxtk-selector-item, .nxtk-custom-select-trigger, .nxtk-modal-close, .nxtk-mod-item,
     .nxtk-history-option, .nxtk-search-input, .nxtk-form-input, [class*=" nxtk-"] input, [class*=" nxtk-"] textarea):focus-visible {
   outline: 2px solid var(--nxtk-accent-hover);
   outline-offset: 2px;
@@ -2304,7 +2306,7 @@ a.nxtk-settings-report { text-decoration: none; }
 .nxtk-custom-select-trigger svg { transition: transform .18s ease; }
 .nxtk-custom-select-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
 .nxtk-custom-select-menu { max-height: min(320px, 60vh); overflow-y: auto; overscroll-behavior: contain; }
-.nxtk-custom-select-item:focus-visible { background: var(--nxtk-accent-soft); outline-offset: -2px; }
+.nxtk-dropdown-item:focus-visible, .nxtk-mod-item:focus-visible { background: var(--nxtk-accent-soft); outline-offset: -2px; box-shadow: none; }
 .nxtk-custom-select-item[aria-selected="true"] { color: var(--nxtk-accent-hover); }
 .nxtk-btn { transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .08s ease, box-shadow .15s ease; }
 .nxtk-btn:active:not(:disabled), .nxtk-dropdown-item:active, .nxtk-history-option:active { transform: translateY(1px) scale(.99); }

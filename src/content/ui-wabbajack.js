@@ -240,7 +240,6 @@
       id: 'nxtk-wj-info-modal',
       className: 'nxtk-modal nxtk-modal-sm nxtk-import-modal',
       ariaLabel: NXTK.t('dlgWabbajackTitle', null, 'Wabbajack Modlist Import'),
-      restoreFocus: true,
       html: `
       <div class="nxtk-modal-header">
         <div class="nxtk-modal-title">${L('dlgWabbajackTitle', 'Wabbajack Modlist Import')}</div>

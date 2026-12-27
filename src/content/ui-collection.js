@@ -453,8 +453,26 @@
     event.stopPropagation();
   }
 
+  // A button and the menu it opens. The keyboard: Enter, Space or an arrow on the button opens it and goes to
+  // its first item (ArrowUp: the last; a list of options: the chosen one), arrows, Home and End move, and
+  // Escape, Tab or a choice closes it and gives the focus back to the button.
   function bindDropdownToggle(button, menu, { portal = false } = {}) {
     if (!button || !menu) return null;
+
+    if (!menu.hasAttribute('role')) {
+      menu.setAttribute('role', 'menu');
+      menu.querySelectorAll('button').forEach((item) => {
+        item.setAttribute('role', 'menuitem');
+        item.tabIndex = -1;
+      });
+      menu.querySelectorAll('.nxtk-dropdown-sep').forEach((line) => line.setAttribute('role', 'separator'));
+    }
+    if (button.id) menu.setAttribute('aria-labelledby', button.id);
+    const items = () => [...menu.querySelectorAll('[role="menuitem"], [role="option"]')].filter((item) => !item.hidden && !item.disabled);
+    const focusItem = (index) => {
+      const list = items();
+      if (list.length) list[(index + list.length) % list.length].focus();
+    };
 
     let pointerHandled = false;
     const surface = menu.closest('.nxtk-deck, .nxtk-modal');
@@ -482,10 +500,13 @@
         menuHost?.classList.add('nxtk-dropdown-active');
         dropdownPortals.get(menu)?.updatePosition();
       } else {
+        // Read first: closing moves the menu and makes it inert, and either takes the focus from its item.
+        const hadFocus = menu.contains(document.activeElement);
         menu.classList.remove('nxtk-open');
         openDropdownMenuSet.delete(menu);
         menuHost?.classList.remove('nxtk-dropdown-active');
         restoreDropdownPortal(menu);
+        if (hadFocus) button.focus({ preventScroll: true });
       }
       syncExpandedState();
       syncSurfaceState();
@@ -509,7 +530,7 @@
     };
 
     button.setAttribute('type', 'button');
-    button.setAttribute('aria-haspopup', 'menu');
+    button.setAttribute('aria-haspopup', menu.getAttribute('role'));
     if (menu.id) button.setAttribute('aria-controls', menu.id);
     dropdownTriggers.set(menu, button);
     syncExpandedState();
@@ -530,10 +551,22 @@
     });
 
     button.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        pointerHandled = true;
-        toggleMenu(e);
-      } else if (e.key === 'Escape') {
+      const press = e.key === 'Enter' || e.key === ' ';
+      if (!press && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      e.preventDefault();
+      setMenuOpen(!press || !menu.classList.contains('nxtk-open'));
+      if (!menu.classList.contains('nxtk-open')) return;
+      focusItem(e.key === 'ArrowUp' ? -1 : Math.max(0, items().findIndex((item) => item.getAttribute('aria-selected') === 'true')));
+    });
+
+    menu.addEventListener('keydown', (e) => {
+      const at = Math.max(0, items().indexOf(document.activeElement));
+      const to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: -1 }[e.key];
+      if (to !== undefined) {
+        e.preventDefault();
+        focusItem(to);
+      } else if (e.key === 'Tab') {
+        // The browser goes on from the button.
         closeMenu();
       }
     });
@@ -588,44 +621,9 @@
     if (!select || !trigger || !menu) return null;
 
     const label = trigger.querySelector('[data-select-label]');
-    const controller = bindDropdownToggle(trigger, menu);
-
-    // Listbox semantics and keyboard: arrows/Home/End move, Enter/Space choose, Escape closes and
-    // returns focus to the trigger; ArrowDown/ArrowUp on the closed trigger opens it.
-    trigger.setAttribute('aria-haspopup', 'listbox');
     menu.setAttribute('role', 'listbox');
     if (!menu.id) menu.id = `${select.id || 'nxtk-select'}-menu`;
-    trigger.setAttribute('aria-controls', menu.id);
-    const items = () => Array.from(menu.querySelectorAll('[data-select-value]'));
-    const focusItem = (index) => {
-      const list = items();
-      if (!list.length) return;
-      list[Math.max(0, Math.min(list.length - 1, index))].focus();
-    };
-    const selectedIndex = () => Math.max(0, items().findIndex((item) => item.dataset.selectValue === select.value));
-    const openAndFocus = (index) => {
-      if (!controller?.isOpen?.()) trigger.click();
-      requestAnimationFrame(() => focusItem(index ?? selectedIndex()));
-    };
-    trigger.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        openAndFocus(e.key === 'ArrowUp' ? items().length - 1 : undefined);
-      }
-    });
-    menu.addEventListener('keydown', (e) => {
-      const list = items();
-      const at = list.indexOf(document.activeElement);
-      if (e.key === 'ArrowDown') { e.preventDefault(); focusItem(at + 1); }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); focusItem(at - 1); }
-      else if (e.key === 'Home') { e.preventDefault(); focusItem(0); }
-      else if (e.key === 'End') { e.preventDefault(); focusItem(list.length - 1); }
-      else if (e.key === 'Escape' || e.key === 'Tab') {
-        if (e.key === 'Escape') e.preventDefault();
-        controller?.close();
-        trigger.focus();
-      }
-    });
+    const controller = bindDropdownToggle(trigger, menu);
 
     const syncLabel = () => {
       const selectedOption = select.options[select.selectedIndex];
@@ -1178,7 +1176,7 @@
 
       <div class="nxtk-log-wrap">
         <div class="nxtk-log-header">
-          <button class="nxtk-log-toggle" id="nxtk-log-toggle">${svgIcon('chevronRight')} ${L('deckLogs', 'Logs')}</button>
+          <button class="nxtk-log-toggle" id="nxtk-log-toggle" aria-expanded="false" aria-controls="nxtk-log-container">${svgIcon('chevronRight')} ${L('deckLogs', 'Logs')}</button>
           <div class="nxtk-log-caption">${L('deckLogsCaption', 'Live activity feed')}</div>
         </div>
         <div class="nxtk-log-container" id="nxtk-log-container" style="display:none"></div>
@@ -1344,6 +1342,7 @@
       state.logHidden = !open;
       logContainer.style.display = open ? '' : 'none';
       logToggle.classList.toggle('nxtk-expanded', open);
+      logToggle.setAttribute('aria-expanded', String(open));
     };
     logToggle.addEventListener('click', () => {
       setLogsOpen(state.logHidden);
@@ -1626,7 +1625,9 @@
 
   function fillModExtras(ndc, item, mod) {
     const extra = item?.querySelector('.nxtk-ml-extra');
-    if (extra && mod) extra.replaceChildren(...modExtrasNodes(ndc, mod));
+    if (!extra || !mod) return;
+    extra.replaceChildren(...modExtrasNodes(ndc, mod));
+    extra.querySelectorAll('button').forEach((button) => { button.tabIndex = item.tabIndex; });
   }
 
   // Runs only from a click on one of those buttons. One request, no retries, state from the answer.
@@ -1696,7 +1697,7 @@
               <button class="nxtk-dropdown-item" id="nxtk-import-dl-mods">${L('deckImportMods', 'Import downloaded mods')} ${svgIcon('importIcon')}</button>
             </div>
           </div>
-          <button class="nxtk-modal-close" data-close>&times;</button>
+          <button class="nxtk-modal-close" data-close aria-label="${L('ariaClose', 'Close')}">&times;</button>
         </div>
       </div>
       <div class="nxtk-mods-toolbar">
@@ -1724,7 +1725,7 @@
         <span class="nxtk-ml-size">${L('colSize', 'Size')}</span>
         <span class="nxtk-ml-req">${L('colType', 'Type')}</span>
       </div>
-      <div class="nxtk-mod-list" id="nxtk-mod-list"></div>
+      <div class="nxtk-mod-list" id="nxtk-mod-list" role="grid" aria-multiselectable="true" aria-label="${L('dlgSelectTitle', 'Select Mods')}"></div>
       <div class="nxtk-modal-footer">
         <button class="nxtk-btn nxtk-btn-secondary" data-close>${L('btnCancel', 'Cancel')}</button>
         <button class="nxtk-btn nxtk-btn-primary" id="nxtk-dl-selected">${L('selDownloadSelected', 'Download selected')}</button>
@@ -1743,6 +1744,24 @@
     // list is hiding.
     const shownItems = () => [...listEl.children].filter((el) => el.style.display !== 'none');
 
+    const choose = (item, on) => {
+      item.classList.toggle('nxtk-selected', on);
+      item.setAttribute('aria-selected', String(on));
+    };
+    const isChosen = (item) => item.classList.contains('nxtk-selected');
+
+    // One Tab stop for the whole list, on the row the keyboard is at (or would come to).
+    let current = null;
+    const setCurrent = (item) => {
+      const reach = (row, tabIndex) => {
+        row.tabIndex = tabIndex;
+        row.querySelectorAll('button').forEach((button) => { button.tabIndex = tabIndex; });
+      };
+      if (current) reach(current, -1);
+      current = item || null;
+      if (current) reach(current, 0);
+    };
+
     function updateCount() {
       const c = listEl.querySelectorAll('.nxtk-mod-item.nxtk-selected').length;
       countBadge.textContent = NXTK.tPlural('selSelectedCount', c, `${c} mods selected`);
@@ -1758,17 +1777,31 @@
           : NXTK.t('tagMandatory', null, 'Mandatory');
         const search = `#${i + 1} ${modName} ${fileName} ${size} ${tag}`
           .replace(/\s+/g, ' ').trim().toLowerCase();
-        return `<div class="nxtk-mod-item" data-file-id="${escapeHtml(modEntryId(mod))}" data-nexus-file-id="${escapeHtml(mod.file.fileId)}" data-search="${escapeHtml(search)}">`
-          + `<span class="nxtk-ml-idx">#${i + 1}</span>`
-          + `<span class="nxtk-ml-name"><span class="nxtk-ml-name-text">${escapeHtml(modName)}</span><span class="nxtk-ml-extra"></span></span>`
-          + `<span class="nxtk-ml-file">${escapeHtml(fileName)}</span>`
-          + `<span class="nxtk-ml-size">${escapeHtml(size)}</span>`
-          + `<span class="nxtk-ml-req"><span class="nxtk-tag ${mod.optional ? 'nxtk-tag-optional' : 'nxtk-tag-mandatory'}">${escapeHtml(tag)}</span></span>`
+        return `<div class="nxtk-mod-item" role="row" tabindex="-1" aria-selected="false" data-file-id="${escapeHtml(modEntryId(mod))}" data-nexus-file-id="${escapeHtml(mod.file.fileId)}" data-search="${escapeHtml(search)}">`
+          + `<span class="nxtk-ml-idx" role="gridcell">#${i + 1}</span>`
+          + `<span class="nxtk-ml-name" role="gridcell"><span class="nxtk-ml-name-text">${escapeHtml(modName)}</span><span class="nxtk-ml-extra"></span></span>`
+          + `<span class="nxtk-ml-file" role="gridcell">${escapeHtml(fileName)}</span>`
+          + `<span class="nxtk-ml-size" role="gridcell">${escapeHtml(size)}</span>`
+          + `<span class="nxtk-ml-req" role="gridcell"><span class="nxtk-tag ${mod.optional ? 'nxtk-tag-optional' : 'nxtk-tag-mandatory'}">${escapeHtml(tag)}</span></span>`
           + '</div>';
       });
       listEl.innerHTML = rows.join('');
       listEl.querySelectorAll('.nxtk-mod-item').forEach((item) => fillModExtras(ndc, item, modsByEntryId.get(item.dataset.fileId)));
       lastChecked = null;
+      current = null;
+      setCurrent(listEl.firstElementChild);
+    }
+
+    // One press on a row, by mouse or by keyboard; with Shift, everything from the last one to here.
+    function press(item, range) {
+      const on = !isChosen(item);
+      const items = shownItems();
+      const from = range && lastChecked ? items.indexOf(lastChecked) : -1;
+      const to = items.indexOf(item);
+      if (from === -1) choose(item, on);
+      else items.slice(Math.min(from, to), Math.max(from, to) + 1).forEach((el) => choose(el, on));
+      lastChecked = item;
+      updateCount();
     }
 
     listEl.addEventListener('click', (event) => {
@@ -1781,20 +1814,22 @@
       }
       const item = event.target.closest('.nxtk-mod-item');
       if (!item || !listEl.contains(item)) return;
-      item.classList.toggle('nxtk-selected');
-      if (event.shiftKey && lastChecked?.isConnected) {
-        const items = shownItems();
-        const a = items.indexOf(item);
-        const b = items.indexOf(lastChecked);
-        if (a !== -1 && b !== -1) {
-          const selected = item.classList.contains('nxtk-selected');
-          for (let j = Math.min(a, b); j <= Math.max(a, b); j++) {
-            items[j].classList.toggle('nxtk-selected', selected);
-          }
-        }
-      }
-      lastChecked = item;
-      updateCount();
+      setCurrent(item);
+      press(item, event.shiftKey);
+    });
+    listEl.addEventListener('keydown', (event) => {
+      const item = event.target;
+      if (!item.matches('.nxtk-mod-item')) return;
+      const items = shownItems();
+      const at = items.indexOf(item);
+      const to = { ArrowDown: at + 1, ArrowUp: at - 1, PageDown: at + 10, PageUp: at - 10, Home: 0, End: items.length - 1 }[event.key];
+      if (to !== undefined) {
+        const next = items[Math.min(items.length - 1, Math.max(0, to))];
+        setCurrent(next);
+        next.focus();
+      } else if (event.key === ' ' || event.key === 'Enter') press(item, event.shiftKey);
+      else return;
+      event.preventDefault();
     });
 
     renderList(ndc.mods.all);
@@ -1815,9 +1850,9 @@
       placeholder: 'Mod name A-Z'
     });
 
-    $('#nxtk-sel-all').addEventListener('click', () => { shownItems().forEach(el => el.classList.add('nxtk-selected')); updateCount(); });
-    $('#nxtk-desel-all').addEventListener('click', () => { shownItems().forEach(el => el.classList.remove('nxtk-selected')); updateCount(); });
-    $('#nxtk-invert-sel').addEventListener('click', () => { shownItems().forEach(el => el.classList.toggle('nxtk-selected')); updateCount(); });
+    $('#nxtk-sel-all').addEventListener('click', () => { shownItems().forEach(el => choose(el, true)); updateCount(); });
+    $('#nxtk-desel-all').addEventListener('click', () => { shownItems().forEach(el => choose(el, false)); updateCount(); });
+    $('#nxtk-invert-sel').addEventListener('click', () => { shownItems().forEach(el => choose(el, !isChosen(el))); updateCount(); });
 
     $('#nxtk-export-sel').addEventListener('click', () => {
       const selected = [];
@@ -1869,7 +1904,7 @@
           let matched = 0;
           Array.from(listEl.children).forEach((child) => {
             if (!wanted.has(child.dataset.fileId) && !wanted.has(child.dataset.nexusFileId)) return;
-            child.classList.add('nxtk-selected');
+            choose(child, true);
             matched += 1;
           });
           updateCount();
@@ -1901,7 +1936,7 @@
         const { matched } = matchModsToFileNames(ndc.mods.all, fileNames);
         const downloadedIds = new Set(matched.map(modEntryId));
         listEl.querySelectorAll('.nxtk-mod-item').forEach(el => {
-          el.classList.toggle('nxtk-selected', !downloadedIds.has(el.dataset.fileId));
+          choose(el, !downloadedIds.has(el.dataset.fileId));
         });
         updateCount();
         const notDl = listEl.querySelectorAll('.nxtk-mod-item.nxtk-selected').length;
@@ -1921,6 +1956,7 @@
         const text = el.dataset.search || el.textContent.toLowerCase();
         el.style.display = !q || text.includes(q) ? '' : 'none';
       });
+      if (current?.style.display === 'none') setCurrent(shownItems()[0] || current);
     };
     $('#nxtk-mod-search').addEventListener('input', (e) => {
       const value = e.target.value;
@@ -1943,7 +1979,7 @@
       listEl.querySelectorAll('.nxtk-mod-item.nxtk-selected').forEach(el => selectedIds.add(el.dataset.fileId));
       renderList(mods);
       listEl.querySelectorAll('.nxtk-mod-item').forEach(el => {
-        if (selectedIds.has(el.dataset.fileId)) el.classList.add('nxtk-selected');
+        if (selectedIds.has(el.dataset.fileId)) choose(el, true);
       });
       applySearch($('#nxtk-mod-search').value);
       updateCount();
@@ -2098,12 +2134,12 @@
       id: 'nxtk-update-modal',
       className: 'nxtk-modal',
       html: `
+      <div class="nxtk-modal-header">
+        <div class="nxtk-modal-title">${L('dlgUpdateTitle', 'Update Collection')}</div>
+        <button class="nxtk-modal-close" data-close aria-label="${L('ariaClose', 'Close')}">&times;</button>
+      </div>
       <div class="nxtk-spinner" id="nxtk-update-spinner">${svgIcon('spinner')}</div>
       <div id="nxtk-update-body" class="nxtk-hidden">
-        <div class="nxtk-modal-header">
-          <div class="nxtk-modal-title">${L('dlgUpdateTitle', 'Update Collection')}</div>
-          <button class="nxtk-modal-close" data-close aria-label="${L('ariaClose', 'Close')}">&times;</button>
-        </div>
         <div class="nxtk-form-group">
           <label class="nxtk-form-label" for="nxtk-rev-current-trigger">${L('dlgUpdateCurrentRev', 'Your current revision')}</label>
           <select class="nxtk-native-select-hidden" id="nxtk-rev-current"><option value="">${L('dlgUpdateSelectRev', 'Select a revision')}</option></select>
@@ -2159,17 +2195,16 @@
     async function loadRevisions() {
       const revisions = await ndc.fetchRevisions();
       if (!revisions) {
-        modal.innerHTML = `
-          <div class="nxtk-modal-header">
-            <div class="nxtk-modal-title">${L('dlgUpdateTitle', 'Update Collection')}</div>
-            <button class="nxtk-modal-close" data-close aria-label="${L('ariaClose', 'Close')}">&times;</button>
-          </div>
-          <p class="nxtk-modal-note">${L('dlgUpdateFetchFailed', 'Failed to fetch revisions. Try again later.')}</p>
+        const body = $('#nxtk-update-body');
+        body.innerHTML = `
+          <p class="nxtk-modal-note" role="alert">${L('dlgUpdateFetchFailed', 'Failed to fetch revisions. Try again later.')}</p>
           <div class="nxtk-modal-footer">
             <button class="nxtk-btn nxtk-btn-secondary" data-close>${L('btnClose', 'Close')}</button>
           </div>
         `;
-        prepareToolkitSurface(modal);
+        prepareToolkitSurface(body);
+        $('#nxtk-update-spinner').classList.add('nxtk-hidden');
+        body.classList.remove('nxtk-hidden');
         return;
       }
 

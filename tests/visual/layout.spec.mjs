@@ -1694,6 +1694,13 @@ test('welcome page: setup saves choices and Test Vortex asks when it cannot tell
   const dialog = page.locator('.vortex-dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText(/harmless test link/);
+  // It is a dialog by name, the keyboard is in it, Escape closes it and gives the keyboard back.
+  await expect(page.getByRole('dialog', { name: 'Test Vortex Connection' })).toBeVisible();
+  await expect(page.locator('#vortexDialogOpen')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('#setupTestVortex')).toBeFocused();
+  await page.locator('#setupTestVortex').click();
   await page.locator('#vortexDialogCancel').click();
   await expect(dialog).toHaveCount(0);
   expect((await read('nxtk_vortex_open')).confirmed).toBe(false);
@@ -1717,6 +1724,7 @@ test('welcome page: setup saves choices and Test Vortex asks when it cannot tell
   await expect(page).toHaveURL(/#nxtk-vortex-test$/);
   await expect(page.locator('#vortexAskYes'), 'no sign either way: the dialog asks').toBeVisible();
   await expect(dialog).toContainText(/Did Vortex open/);
+  await expect(page.locator('#vortexAskYes'), 'the keyboard goes on to the question').toBeFocused();
   await page.locator('#vortexAskYes').click();
   await expect(page.locator('#setupStatus')).toContainText(/all set/);
   expect((await read('nxtk_vortex_open')).confirmed).toBe(true);

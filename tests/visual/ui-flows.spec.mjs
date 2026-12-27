@@ -1,6 +1,7 @@
 // End-to-end flows across the popup, the extension pages and a Nexus page, each starting from a fresh
 // storage state. The browser is offline (tests/visual/helpers.mjs): Nexus pages are local fixtures and
 // every other request is refused.
+/* global getComputedStyle */
 import { test, expect } from '@playwright/test';
 import {
   blockedRequests, closeExtension, extensionId, extensionPage, launchExtension, readStorage, resetStorage, settle, storedZip
@@ -177,6 +178,58 @@ test('Wabbajack modlist on a collection page: it replaces the collection deck in
   await expect(tab.locator('#nxtk-control-deck #nxtk-dl-mandatory'), 'the collection deck is back').toHaveCount(1, { timeout: 15000 });
   await expect(decks).toHaveCount(1);
   await expect(decks).not.toContainText('QA Modlist');
+});
+
+// Real keys in a real browser: what Tab reaches, where the focus goes, and what Escape closes.
+test('collection: the menu, the list of mods and its dialog work with the keyboard alone', async () => {
+  const tab = await nexusPage(COLLECTION_URL);
+  const toggle = tab.locator('#nxtk-menu-toggle');
+  await expect(toggle).toBeVisible({ timeout: 30000 });
+  await toggle.focus();
+  await tab.keyboard.press('Enter');
+  await expect(tab.locator('#nxtk-dl-mandatory'), 'the menu opens on its first item').toBeFocused();
+  await tab.keyboard.press('ArrowDown');
+  await tab.keyboard.press('ArrowDown');
+  await expect(tab.locator('#nxtk-select-mods')).toBeFocused();
+  await tab.keyboard.press('Enter');
+  const dialog = tab.getByRole('dialog', { name: 'Select Mods' });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toBeFocused();
+
+  // Options, Close, search, sort, then the list: one stop, and it is the first mod.
+  for (const id of ['#nxtk-sel-opts-toggle', '.nxtk-modal-close', '#nxtk-mod-search', '#nxtk-mod-sort-trigger', '.nxtk-mod-item >> nth=0']) {
+    await tab.keyboard.press('Tab');
+    await expect(dialog.locator(id)).toBeFocused();
+  }
+  const row = (n) => dialog.locator('.nxtk-mod-item').nth(n);
+  await tab.keyboard.press('Space');
+  await tab.keyboard.press('ArrowDown');
+  await tab.keyboard.press('ArrowDown');
+  await expect(row(2)).toBeFocused();
+  await expect(row(2)).toBeInViewport();
+  await tab.keyboard.press('Shift+Space');
+  await expect(dialog.locator('#nxtk-sel-count')).toHaveText(/^3 /);
+  expect(await row(2).evaluate((el) => getComputedStyle(el).outlineStyle), 'the row with the keyboard is marked').toBe('solid');
+
+  // Its own buttons come next, not those of the 39 other rows, and Tab stays in the dialog.
+  await tab.keyboard.press('Tab');
+  await expect(row(2).locator('[data-mod-action]').first()).toBeFocused();
+  await tab.keyboard.press('Tab');
+  await tab.keyboard.press('Tab');
+  await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+  await tab.keyboard.press('Tab');
+  await tab.keyboard.press('Tab');
+  await expect(dialog.locator('#nxtk-sel-opts-toggle'), 'after the last control comes the first').toBeFocused();
+
+  await tab.keyboard.press('Space');
+  await expect(dialog.locator('#nxtk-sel-all'), 'letting go of Space presses nothing in the menu').toBeFocused();
+  await tab.keyboard.press('Escape');
+  await expect(dialog.locator('#nxtk-sel-opts-toggle'), 'Escape closes the menu').toBeFocused();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator('#nxtk-sel-count'), 'with everything still chosen').toHaveText(/^3 /);
+  await tab.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(toggle, 'and the dialog gives the keyboard back to the panel').toBeFocused();
 });
 
 test('Hide ads and Premium panels: switched from the popup, the page is restored exactly, attributes it set itself included', async () => {

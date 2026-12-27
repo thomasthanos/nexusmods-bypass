@@ -765,29 +765,22 @@ img { max-width: 100%; height: auto; }
 
 /* ── Custom Vortex dialog overlay ─────────────────────────────────── */
 
-.vortex-dialog-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 9998;
+.vortex-dialog::backdrop {
   background: rgba(6, 7, 12, 0.7);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
   animation: vortex-backdrop-in 0.28s ease both;
 }
 
 .vortex-dialog {
-  position: relative;
-  z-index: 9999;
   width: min(90vw, calc(440px * var(--s)));
-  padding: calc(28px * var(--s));
+  /* The reset above takes the margins a browser centres a dialog with. */
+  margin: auto;
+  padding: 0;
   border-radius: calc(20px * var(--s));
-  background: var(--surface);
+  color: var(--text);
+  background: #171a25;
   border: 1px solid var(--border);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
   box-shadow:
     0 32px 80px rgba(0, 0, 0, 0.6),
     0 0 0 1px rgba(255, 255, 255, 0.06),
@@ -795,6 +788,8 @@ img { max-width: 100%; height: auto; }
   animation: vortex-dialog-in 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
   text-align: center;
 }
+.vortex-dialog-box { padding: calc(28px * var(--s)); }
+#vortexDialogBody:focus { outline: none; }
 
 .vortex-dialog::after {
   content: "";
@@ -939,11 +934,6 @@ img { max-width: 100%; height: auto; }
 @keyframes vortex-dialog-in {
   from { opacity: 0; transform: scale(0.92) translateY(16px); }
   to { opacity: 1; transform: scale(1) translateY(0); }
-}
-
-@keyframes vortex-dialog-out {
-  from { opacity: 1; transform: scale(1) translateY(0); }
-  to { opacity: 0; transform: scale(0.95) translateY(-8px); }
 }
 
 @keyframes nxtk-pulse-soft {

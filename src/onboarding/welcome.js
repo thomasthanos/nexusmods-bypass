@@ -145,51 +145,61 @@
     setStatus(reply.ok ? t('setupSaved', 'Saved. Open any Nexus Mods file page to try it.') : t('setupSaveFailed', 'Could not save. Try again from the settings button on a Nexus page.'), reply.ok ? 'ok' : 'warn');
   });
 
-  // ---- Custom Vortex test dialog ----
-  function createVortexDialog() {
-    const backdrop = document.createElement('div');
-    backdrop.className = 'vortex-dialog-backdrop';
-    backdrop.innerHTML = `
-      <div class="vortex-dialog">
+  // ---- Test Vortex: explain first, then hand Vortex a harmless link ----
+  // A native modal dialog, so the browser names it, keeps the keyboard in it, closes it on Escape and gives the
+  // focus back afterwards.
+  function openVortexDialog() {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'vortex-dialog';
+    dialog.setAttribute('aria-labelledby', 'vortexDialogTitle');
+    dialog.innerHTML = `
+      <div class="vortex-dialog-box">
         <div class="vortex-dialog-icon">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 19h16"/></svg>
         </div>
-        <div class="vortex-dialog-title" data-i18n="vortexDialogTitle">Test Vortex Connection</div>
-        <div class="vortex-dialog-text" data-i18n="vortexDialogText">We'll send a harmless test link to Vortex. Your browser may show a permission prompt — click <strong>Open</strong> to allow it.</div>
+        <h2 class="vortex-dialog-title" id="vortexDialogTitle" data-i18n="vortexDialogTitle">Test Vortex connection</h2>
+        <div id="vortexDialogBody" role="status">
+          <div class="vortex-dialog-text" data-i18n="vortexDialogText">This sends a harmless test link, not a mod download. If your browser asks for permission, choose Open to allow Vortex to start.</div>
+        </div>
         <div class="vortex-dialog-actions" id="vortexDialogActions">
           <button type="button" class="btn btn-primary" id="vortexDialogOpen">${t('vortexDialogOpenBtn', 'Open Vortex')}</button>
           <button type="button" class="btn btn-secondary" id="vortexDialogCancel">${t('vortexDialogCancelBtn', 'Cancel')}</button>
         </div>
-        <div id="vortexDialogBody"></div>
       </div>`;
-    NXTK.applyI18nTo(backdrop);
-    document.body.appendChild(backdrop);
-    return backdrop;
+    NXTK.applyI18nTo(dialog);
+    dialog.addEventListener('close', () => dialog.remove());
+    // Everything is in the box, so the dialog itself is only hit beside it.
+    dialog.addEventListener('click', (event) => { if (event.target === dialog) dialog.close(); });
+    document.body.appendChild(dialog);
+    dialog.showModal();
+    return dialog;
   }
 
-  function dismissDialog(backdrop) {
-    const dialog = backdrop.querySelector('.vortex-dialog');
-    if (dialog) dialog.style.animation = 'vortex-dialog-out 0.22s ease forwards';
-    backdrop.style.animation = 'vortex-backdrop-in 0.22s ease reverse forwards';
-    setTimeout(() => backdrop.remove(), 240);
-  }
-
-  // Test Vortex: show custom dialog, then hand Vortex a harmless link.
   $('setupTestVortex').addEventListener('click', () => {
     $('setupAsk').hidden = true;
-    const backdrop = createVortexDialog();
-    const body = backdrop.querySelector('#vortexDialogBody');
-    const actions = backdrop.querySelector('#vortexDialogActions');
-    const openBtn = backdrop.querySelector('#vortexDialogOpen');
-    const cancelBtn = backdrop.querySelector('#vortexDialogCancel');
+    const dialog = openVortexDialog();
+    const body = dialog.querySelector('#vortexDialogBody');
+    const actions = dialog.querySelector('#vortexDialogActions');
+    const show = (text, buttons = '') => {
+      body.innerHTML = text;
+      actions.innerHTML = buttons;
+      actions.querySelector('#vortexDialogDone')?.addEventListener('click', () => dialog.close());
+      // The button that had the focus is gone with the old answers.
+      (actions.querySelector('button') || body).focus();
+    };
+    const doneButton = `<button type="button" class="btn btn-primary" id="vortexDialogDone">${t('vortexDialogDoneBtn', 'Close')}</button>`;
+    const showOpened = () => {
+      const text = t('setupTestOk', 'Vortex opened. You are all set.');
+      show(`<div class="vortex-dialog-result ok">✓ ${text}</div>`, doneButton);
+      setStatus(text, 'ok');
+    };
+    body.tabIndex = -1;
 
-    cancelBtn.addEventListener('click', () => dismissDialog(backdrop));
-    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) dismissDialog(backdrop); });
+    dialog.querySelector('#vortexDialogCancel').addEventListener('click', () => dialog.close());
 
-    openBtn.addEventListener('click', async () => {
-      actions.innerHTML = '';
-      body.innerHTML = `<div class="vortex-dialog-spinner"></div>
-        <div class="vortex-dialog-text" style="margin-bottom:0">${t('setupTesting', 'Connecting to Vortex…')}</div>`;
+    dialog.querySelector('#vortexDialogOpen').addEventListener('click', async () => {
+      show(`<div class="vortex-dialog-spinner"></div>
+        <div class="vortex-dialog-text" style="margin-bottom:0">${t('setupTesting', 'Asking the browser to open Vortex… allow the prompt if one appears.')}</div>`);
 
       // The browser's own question about the link is not Vortex. Its "Always allow" counts for this page, not for
       // Nexus (Chrome), so nothing is remembered here.
@@ -201,39 +211,30 @@
 
       if (opened) {
         await NXTK.recordVortexOpenEvent('opened');
-        body.innerHTML = `<div class="vortex-dialog-result ok">✓ ${t('setupTestOk', 'Vortex opened. You are all set.')}</div>`;
-        setStatus(t('setupTestOk', 'Vortex opened. You are all set.'), 'ok');
-        actions.innerHTML = `<button type="button" class="btn btn-primary" id="vortexDialogDone">${t('vortexDialogDoneBtn', 'Done')}</button>`;
-        backdrop.querySelector('#vortexDialogDone').addEventListener('click', () => dismissDialog(backdrop));
+        showOpened();
         return;
       }
 
       // Could not tell — ask the user. A Vortex that is already running re-reads the membership for
       // this link and stays where it is, so it shows nothing; only a cold start is visible.
-      body.innerHTML = `<div class="vortex-dialog-result warn">${t('setupTestUnsure', 'Could not detect whether Vortex opened.')}</div>
-        <div class="vortex-dialog-text">${t('setupTestAlreadyOpen', 'If Vortex was already open, this test cannot bring it to the front. Close Vortex and test again.')}</div>`;
-      const title = backdrop.querySelector('.vortex-dialog-title');
-      if (title) title.textContent = t('setupAskOpened', 'Did Vortex open?');
-      actions.innerHTML = `
+      dialog.querySelector('#vortexDialogTitle').textContent = t('setupAskOpened', 'Did Vortex open?');
+      show(`<div class="vortex-dialog-result warn">${t('setupTestUnsure', 'Could not tell whether Vortex opened.')}</div>
+        <div class="vortex-dialog-text">${t('setupTestAlreadyOpen', 'If Vortex was already open, this test cannot bring it to the front. Close Vortex and test again.')}</div>`, `
         <button type="button" class="btn btn-primary" id="vortexAskYes">${t('dlgVortexOpenedYesShort', 'Yes')}</button>
-        <button type="button" class="btn btn-secondary" id="vortexAskNo">${t('dlgVortexOpenedNoShort', 'No')}</button>`;
+        <button type="button" class="btn btn-secondary" id="vortexAskNo">${t('dlgVortexOpenedNoShort', 'No')}</button>`);
 
-      backdrop.querySelector('#vortexAskYes').addEventListener('click', async () => {
+      dialog.querySelector('#vortexAskYes').addEventListener('click', async () => {
         await NXTK.recordVortexOpenEvent('answeredYes');
-        body.innerHTML = `<div class="vortex-dialog-result ok">✓ ${t('setupTestOk', 'Vortex opened. You are all set.')}</div>`;
-        setStatus(t('setupTestOk', 'Vortex opened. You are all set.'), 'ok');
-        actions.innerHTML = `<button type="button" class="btn btn-primary" id="vortexDialogDone">${t('vortexDialogDoneBtn', 'Done')}</button>`;
-        backdrop.querySelector('#vortexDialogDone').addEventListener('click', () => dismissDialog(backdrop));
+        showOpened();
       });
 
-      backdrop.querySelector('#vortexAskNo').addEventListener('click', async () => {
+      dialog.querySelector('#vortexAskNo').addEventListener('click', async () => {
         // A "no" here can be a Vortex that was running all along, so it does not count as a failed
         // hand-off (two of those offer browser downloads); the next run simply asks again.
         await NXTK.recordVortexOpenEvent('reset');
-        body.innerHTML = `<div class="vortex-dialog-result error">${t('setupTestFailed', 'Vortex did not open. Install Vortex and let it handle nxm:// links (Vortex Settings → Downloads), or choose browser downloads above.')}</div>`;
-        setStatus(t('setupTestFailed', 'Vortex did not open.'), 'warn');
-        actions.innerHTML = `<button type="button" class="btn btn-secondary" id="vortexDialogDone">${t('vortexDialogDoneBtn', 'Close')}</button>`;
-        backdrop.querySelector('#vortexDialogDone').addEventListener('click', () => dismissDialog(backdrop));
+        const text = t('setupTestFailed', 'Vortex did not open. Install Vortex and let it handle nxm:// links (Vortex Settings → Downloads), or choose browser downloads above.');
+        show(`<div class="vortex-dialog-result error">${text}</div>`, doneButton);
+        setStatus(text, 'warn');
       });
     });
   });

@@ -286,7 +286,6 @@
     const { modal, close } = openModal({
       id: 'nxtk-settings-modal',
       ariaLabel: NXTK.t('setTitle', null, 'Download Helper Settings'),
-      restoreFocus: true,
       // Flush pending edits before the dialog and its inputs leave the page.
       beforeClose: flushPendingInputs,
       html: `
@@ -460,7 +459,7 @@
       const { modal: alert } = openModal({
         id: 'nxtk-settings-save-error',
         className: 'nxtk-modal nxtk-modal-sm nxtk-alert-modal',
-        role: 'alertdialog', ariaLabel: title, restoreFocus: true,
+        role: 'alertdialog', ariaLabel: title,
         html: `<div class="nxtk-modal-header"><div class="nxtk-modal-title">${escapeHtml(title)}</div></div>
           <div class="nxtk-alert-body"><div class="nxtk-alert-line">${L('rpSettingFailed', 'The setting could not be saved. Try again.')}</div></div>
           <div class="nxtk-modal-footer"><button type="button" class="nxtk-btn nxtk-btn-primary" data-close>${L('btnOk', 'OK')}</button></div>`
@@ -701,7 +700,6 @@
     return new Promise((resolve) => {
       const { modal } = openModal({
         id: 'nxtk-confirm-modal',
-        restoreFocus: true,
         className: 'nxtk-modal nxtk-modal-sm nxtk-alert-modal',
         backdropClassName: 'nxtk-modal-backdrop nxtk-alert-backdrop',
         // Enter confirms only when no control has focus. On a focused button it has to do what that
@@ -739,7 +737,6 @@
     return new Promise((resolve) => {
       const { modal } = openModal({
         id: 'nxtk-cloudflare-off-modal',
-        restoreFocus: true,
         className: 'nxtk-modal nxtk-modal-sm nxtk-alert-modal',
         backdropClassName: 'nxtk-modal-backdrop nxtk-alert-backdrop',
         onKeyDown: (event, close) => {

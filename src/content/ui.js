@@ -860,10 +860,27 @@ window.NexusExt = window.NexusExt || {};
   }
 
   const MODAL_SETTLE = Symbol('nxtkModalSettle');
+  let modalCount = 0;
 
-  // Every extension dialog is built here: the backdrop, Escape and a backdrop click to close, and any
-  // [data-close] control closing with its value. onClose runs exactly once, whatever closed the dialog
-  // (closeModal() from a teardown included), so a promise waiting on the dialog always settles.
+  // Tab goes round inside the dialog instead of on to the page behind it.
+  const TAB_STOPS = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]';
+  function keepTabInside(event, modal) {
+    const stops = [...modal.querySelectorAll(TAB_STOPS)]
+      .filter((el) => el.tabIndex >= 0 && !el.closest('[inert], [hidden]') && el.checkVisibility?.({ visibilityProperty: true }) !== false);
+    const at = document.activeElement;
+    const inside = modal.contains(at) && at !== modal;
+    const next = event.shiftKey ? stops.at(-1) : stops[0];
+    if (stops.length && inside && at !== (event.shiftKey ? stops[0] : stops.at(-1))) return;
+    // From the dialog itself, forwards, the browser finds the first control on its own.
+    if (stops.length && at === modal && !event.shiftKey) return;
+    event.preventDefault();
+    (next || modal).focus();
+  }
+
+  // Every extension dialog is built here: its name, the backdrop, Escape and a backdrop click to close, and any
+  // [data-close] control closing with its value. The keyboard starts in the dialog, stays in it, and goes back to
+  // where it was. onClose runs exactly once, whatever closed the dialog (closeModal() from a teardown
+  // included), so a promise waiting on the dialog always settles.
   function openModal({
     id = '',
     className = 'nxtk-modal nxtk-modal-sm',
@@ -871,12 +888,14 @@ window.NexusExt = window.NexusExt || {};
     role = 'dialog',
     ariaLabel = '',
     html = '',
-    restoreFocus = false,
     onKeyDown = null,
     beforeClose = null,
     onClose = null
   } = {}) {
     if (id) closeModal(id);
+    // A menu left open under the dialog would take the first Escape.
+    kit.dropdowns?.closeAll();
+    const previouslyFocused = document.activeElement;
 
     const backdrop = document.createElement('div');
     backdrop.className = backdropClassName;
@@ -886,11 +905,17 @@ window.NexusExt = window.NexusExt || {};
     modal.className = className;
     modal.setAttribute('role', role);
     modal.setAttribute('aria-modal', 'true');
-    if (ariaLabel) modal.setAttribute('aria-label', ariaLabel);
+    modal.tabIndex = -1;
     modal.innerHTML = html;
+    const title = modal.querySelector('.nxtk-modal-title');
+    if (ariaLabel) modal.setAttribute('aria-label', ariaLabel);
+    else if (title) {
+      modalCount += 1;
+      title.id = `nxtk-modal-title-${modalCount}`;
+      modal.setAttribute('aria-labelledby', title.id);
+    }
     prepareToolkitSurface(modal);
 
-    const previouslyFocused = restoreFocus ? document.activeElement : null;
     let closed = false;
 
     const handleKeyDown = (event) => {
@@ -902,9 +927,11 @@ window.NexusExt = window.NexusExt || {};
       if (getTopModalBackdrop() !== backdrop) return;
       if (isForeignDialogEvent(event)) return;
       if (event.key === 'Escape') {
-        close();
+        // An open menu in the dialog closes first; its own handler does that.
+        if (!kit.dropdowns?.hasOpenMenus()) close();
         return;
       }
+      if (event.key === 'Tab') keepTabInside(event, modal);
       onKeyDown?.(event, close);
     };
 
@@ -915,9 +942,12 @@ window.NexusExt = window.NexusExt || {};
       document.removeEventListener('keydown', handleKeyDown);
       backdrop[MODAL_SETTLE] = null;
       kit.dropdowns?.disposeMenusIn(modal);
+      // Not when the person went on to something else, such as a dialog of Nexus's own.
+      const at = document.activeElement;
+      const giveBack = !at || at === document.body || backdrop.contains(at);
       backdrop.remove();
       syncOverlayState();
-      if (previouslyFocused?.isConnected) previouslyFocused.focus?.({ preventScroll: true });
+      if (giveBack && previouslyFocused?.isConnected) previouslyFocused.focus?.({ preventScroll: true });
       try {
         onClose?.(value);
       } catch (_) {
@@ -936,6 +966,8 @@ window.NexusExt = window.NexusExt || {};
 
     backdrop.appendChild(modal);
     document.body.appendChild(backdrop);
+    // The caller may move it on to the control that matters.
+    modal.focus({ preventScroll: true });
     return { backdrop, modal, close };
   }
 
