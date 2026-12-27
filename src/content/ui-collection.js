@@ -1151,7 +1151,7 @@
 
       <div class="nxtk-progress-area" id="nxtk-progress-area">
         <div class="nxtk-progress-head">
-          <div class="nxtk-panel-label">${L('deckProgress', 'Download Progress')}</div>
+          <div class="nxtk-panel-label">${L('deckProgress', 'Progress')}</div>
           <span class="nxtk-badge nxtk-badge-outline">${L('deckAdaptivePacing', 'Adaptive Pacing')}</span>
         </div>
         <div class="nxtk-progress-row">
@@ -1170,6 +1170,7 @@
             <button class="nxtk-btn nxtk-btn-icon" id="nxtk-stop" title="${L('tipStop', 'Stop')}" aria-label="${L('ariaStop', 'Stop download')}">${svgIcon('stop')}</button>
           </div>
         </div>
+        <div class="nxtk-paused-why" id="nxtk-paused-why" role="status" hidden></div>
         <div class="nxtk-sr-only" id="nxtk-progress-announce" role="status" aria-live="polite"></div>
         <div class="nxtk-progress-eta" id="nxtk-eta" hidden></div>
       </div>
@@ -1334,6 +1335,7 @@
       ndc.runStatus = STATUS_STOPPED;
       $('#nxtk-status-text').textContent = statusLabel(STATUS_STOPPED);
       $('#nxtk-progress-area').dataset.runState = 'stopped';
+      showPausedWhy();
     });
 
     const logContainer = $('#nxtk-log-container');
@@ -1435,7 +1437,17 @@
       $('#nxtk-progress-announce').textContent = text;
     };
 
+    // Why a run paused itself, under its progress bar. The run tells the status first and the reason right
+    // after it, so this looks when both are there.
+    const showPausedWhy = () => queueMicrotask(() => {
+      const why = $('#nxtk-paused-why');
+      const text = ndc.runStatus === STATUS_PAUSED ? NXTK.pausedReasonText(ndc.pausedFor) : '';
+      if (why.textContent !== text) why.textContent = text;
+      why.hidden = !text;
+    });
+
     ui.setDownloadStatus = (status) => {
+      showPausedWhy();
       const normalized = status === 'paused' || status === STATUS_PAUSED
         ? STATUS_PAUSED
         : STATUS_DOWNLOADING;
@@ -1512,7 +1524,10 @@
         partial: {
           status: STATUS_FINISHED,
           label: NXTK.t('outcomePartial', null, 'Completed with errors'),
-          message: NXTK.t('logDownloadPartial', null, 'Download completed with errors. Retrying will skip successful files.')
+          // Files sent to Vortex are not marked as downloaded, so a new run sends them again.
+          message: vortexHandoff
+            ? NXTK.t('logSentPartial', null, 'Some files were not sent to Vortex. If you run it again, Vortex skips the files it already has.')
+            : NXTK.t('logDownloadPartial', null, 'Download completed with errors. Retrying will skip successful files.')
         },
         stopped: {
           status: STATUS_STOPPED,
@@ -1537,6 +1552,7 @@
       };
       const result = outcomes[outcome] || outcomes.error;
       ndc.runStatus = result.status;
+      showPausedWhy();
       $('#nxtk-status-text').textContent = result.label;
       setRunState('done');
       $('#nxtk-buttons-area').style.display = '';
@@ -1572,7 +1588,7 @@
     function statusLabel(status) {
       if (ndc.downloadMethod === DOWNLOAD_METHOD_VORTEX) {
         if (status === STATUS_DOWNLOADING) {
-          return NXTK.t('deckMethodVortex', null, 'Send to Vortex');
+          return NXTK.t('btnStateSendingVortex', null, 'Sending to Vortex…');
         }
         if (status === STATUS_FINISHED) {
           return NXTK.t('toastSentToVortex', null, 'Sent to Vortex');

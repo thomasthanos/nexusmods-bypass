@@ -818,6 +818,8 @@
 
 .nxtk-progress-controls { display: flex; gap: 8px; }
 
+.nxtk-paused-why { margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--nxtk-text); overflow-wrap: anywhere; }
+.nxtk-paused-why[hidden] { display: none; }
 .nxtk-progress-eta {
   margin-top: 10px;
   font-size: 12px;

@@ -364,10 +364,55 @@ async function modListKeyboardTests() {
   } finally { f.close(); }
 }
 
+// U10: a file handed to Vortex is sent, not downloaded, and a run that paused itself says why where it says so.
+async function deckSaysWhatHappensTests() {
+  const f = browserPage();
+  try {
+    const { ndc, deck } = openDeck(f, mods(3));
+    const [VORTEX, BROWSER] = [0, 1];
+    const status = () => deck.querySelector('#nxtk-status-text').textContent;
+    const log = () => deck.querySelector('#nxtk-log-container').textContent;
+    const why = deck.querySelector('#nxtk-paused-why');
+    assert.ok(why && deck.querySelector('#nxtk-progress-area').contains(why) && why.getAttribute('role') === 'status', 'the panel has a place for the reason');
+
+    ndc.downloadMethod = VORTEX;
+    ndc.ui.startDownload(3);
+    assert.equal(status(), 'Sending to Vortex…', 'what it is doing, not the name of the choice');
+    ndc.ui.endDownload('partial');
+    assert.match(log(), /not sent to Vortex/);
+    assert.doesNotMatch(log(), /Download completed|skip successful/, 'nothing says the files are downloaded, or that a new run skips them');
+
+    ndc.downloadMethod = BROWSER;
+    ndc.ui.startDownload(3);
+    assert.equal(status(), 'Downloading...');
+    // The two calls ndc makes for each message about the run, in its order.
+    const heard = async (state, code) => {
+      ndc.ui.setDownloadStatus(state);
+      ndc.notePausedFor(code);
+      await tick();
+    };
+    await heard('paused', '');
+    assert.equal(why.hidden, true, 'a pause the person chose needs no reason');
+    await heard('paused', 'rate_limited');
+    assert.equal(why.hidden, false, 'the reason shows, also when it comes after the pause');
+    assert.match(why.textContent, /keeps asking to slow down/);
+    await heard('running', '');
+    assert.equal(why.hidden, true, 'and goes when the run goes on');
+    await heard('paused', 'missing_download_link');
+    assert.match(why.textContent, /failed for the same reason/);
+    deck.querySelector('#nxtk-stop').click();
+    await tick();
+    assert.equal(why.hidden, true, 'a stopped run is not paused');
+    ndc.ui.endDownload('partial');
+    assert.match(log(), /Retrying will skip successful files/, 'browser downloads are skipped the next time');
+  } finally { f.close(); }
+}
+
 await bulkChoicesFollowTheSearchTests();
 await historyViewTests();
 await dialogKeyboardTests();
 await deckMenuKeyboardTests();
 await modListKeyboardTests();
+await deckSaysWhatHappensTests();
 console.log('collection panel and its dialogs: OK');
 process.exit(0);

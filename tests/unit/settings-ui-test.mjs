@@ -121,6 +121,10 @@ async function popupQueueRowTests() {
     assert.equal(list.querySelector('.popup-queue-row'), row, 'the same row is kept across refreshes');
     assert.match(row.querySelector('.popup-queue-progress').textContent, /4/, 'with the new progress');
     assert.equal(f.w.document.activeElement, stop, 'and Stop keeps the focus');
+    // A run that paused itself says why here too, or it looks like a pause the person chose and forgot.
+    Object.assign(jobs[0], { status: 'paused', pausedFor: 'rate_limited' });
+    await new Promise((resolve) => setTimeout(resolve, 2150));
+    assert.match(row.querySelector('.popup-queue-progress').textContent, /^4 of 40 mods · Paused: Nexus Mods keeps asking to slow down/);
     stop.click();
     await tick();
     assert.deepEqual(stopped, ['job-1'], 'Stop stops that collection');

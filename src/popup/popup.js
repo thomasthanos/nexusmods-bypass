@@ -443,7 +443,7 @@
     const counted = NXTK.tPlural('progressOfTotal', job.total,
       `${job.index} of ${job.total} mods`, [String(job.index), String(job.total)]);
     const text = job.status === 'paused'
-      ? `${counted} · ${NXTK.t('statusPaused', null, 'Paused')}`
+      ? `${counted} · ${NXTK.pausedReasonText(job.pausedFor) || NXTK.t('statusPaused', null, 'Paused')}`
       : counted;
     const progress = row.querySelector('.popup-queue-progress');
     if (progress.textContent !== text) progress.textContent = text;
