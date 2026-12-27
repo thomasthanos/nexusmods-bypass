@@ -1786,7 +1786,7 @@ window.NexusExt = window.NexusExt || {};
         }
 
         if (forceStop) {
-          this.ui.logText(T('logCollectionPaused', 'Collection paused. Completed files remain in history, so you can safely retry after resolving the issue.'), 'info');
+          this.ui.logText(T('logCollectionPaused', 'The run stopped here. When you start it again, files that were already sent go to Vortex once more, and Vortex skips the ones it has.'), 'info');
           break;
         }
 

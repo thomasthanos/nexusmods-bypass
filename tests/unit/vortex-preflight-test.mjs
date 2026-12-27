@@ -573,6 +573,11 @@ function createHarness(choice) {
   assert.equal(broken.asked.length, 2, 'earlier successful handoffs do not permit skipping a later challenge');
   assert.deepEqual(broken.handed, ['Mod 1.7z']);
   assert.equal(broken.outcome, 'blocked');
+  // The run is over, and the next one sends that first file again (typedRun below): it used to say "paused", and
+  // that finished files stay in the history.
+  assert.ok(broken.logs.includes('The run stopped here. When you start it again, files that were already sent go to Vortex once more, and Vortex skips the ones it has.'),
+    'the log says what the next run does');
+  assert.ok(!broken.logs.some((line) => /paused|in history/i.test(line)));
 
   // A file that is not handed off is followed by a wait (NXTK.queueItemGapMs): removed mods asked about
   // back to back drew Cloudflare's check. A hand-off keeps its own pause, and the last file waits for nothing.
@@ -615,7 +620,7 @@ function createHarness(choice) {
     'once every wait has run out the run stops, and the files after it are never asked for');
   assert.deepEqual(down.handed, ['One.7z']);
   assert.equal(down.outcome, 'error');
-  assert.ok(down.logs.some((line) => /Collection paused/.test(line)), 'and says the completed files are kept');
+  assert.ok(down.logs.some((line) => /The run stopped here/.test(line)), 'and says what the next run does');
   assert.deepEqual(recordedErrors, ['offline'], 'a run that stopped on the connection records it once');
 
   // A gateway outage is site-wide just like a lost connection. Moving on after one such answer
