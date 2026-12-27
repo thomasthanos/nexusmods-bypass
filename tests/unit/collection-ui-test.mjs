@@ -434,12 +434,39 @@ async function ownLanguageTests() {
   }
 }
 
+// U23: the tab closed three seconds after a file was sent, also under the hand of somebody on the way to "Keep open".
+async function countdownWaitsTests() {
+  const f = browserPage();
+  try {
+    f.load(...COLLECTION_SCRIPTS);
+    const ticks = [];
+    f.w.setInterval = (tickOnce) => ticks.push(tickOnce);
+    let done = 0;
+    f.w.NexusExt.UI.showCloseCountdown({ ms: 3000, onDone: () => { done += 1; } });
+    const keep = f.d.querySelector('.nxtk-close-toast-keep');
+    const left = () => f.d.querySelector('.nxtk-close-toast-copy span').textContent;
+    ticks[0]();
+    assert.match(left(), /2 seconds/);
+    keep.focus();
+    ticks[0]();
+    ticks[0]();
+    ticks[0]();
+    assert.match(left(), /2 seconds/, 'the count waits while the keyboard is at the notice');
+    assert.equal(done, 0);
+    keep.blur();
+    ticks[0]();
+    ticks[0]();
+    assert.equal(done, 1, 'and goes on when it leaves');
+  } finally { f.close(); }
+}
+
 await bulkChoicesFollowTheSearchTests();
 await historyViewTests();
 await dialogKeyboardTests();
 await deckMenuKeyboardTests();
 await modListKeyboardTests();
 await deckSaysWhatHappensTests();
+await countdownWaitsTests();
 await ownLanguageTests();
 console.log('collection panel and its dialogs: OK');
 process.exit(0);

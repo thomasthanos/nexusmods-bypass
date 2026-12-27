@@ -1010,7 +1010,9 @@ window.NexusExt = window.NexusExt || {};
     close.addEventListener('click', remove);
     document.body.appendChild(prepareToolkitSurface(toast));
     requestAnimationFrame(() => toast.classList.add('is-visible'));
-    if (ms > 0) setTimeout(remove, ms);
+    // Not while somebody is at it, reading or on the way to a button.
+    const leave = () => (toast.matches(':hover, :focus-within') ? setTimeout(leave, 1000) : remove());
+    if (ms > 0) setTimeout(leave, ms);
     return { dismiss: remove };
   }
 
@@ -1136,6 +1138,8 @@ window.NexusExt = window.NexusExt || {};
     });
 
     ticker = setInterval(() => {
+      // Somebody who is at the notice is deciding: the count waits, and the bar with it (content-styles.css).
+      if (toast.matches(':hover, :focus-within')) return;
       remaining -= 1;
       if (remaining > 0) {
         renderDetail();

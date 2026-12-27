@@ -1478,6 +1478,8 @@ a.nxtk-settings-report { text-decoration: none; }
   animation: nxtk-close-drain var(--nxtk-close-duration, 3000ms) linear forwards;
 }
 
+.nxtk-close-toast:is(:hover, :focus-within) .nxtk-close-toast-bar { animation-play-state: paused; }
+
 @keyframes nxtk-close-drain {
   from { transform: scaleX(1); }
   to { transform: scaleX(0); }
