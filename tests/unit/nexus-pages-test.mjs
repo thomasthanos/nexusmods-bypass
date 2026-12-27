@@ -417,5 +417,46 @@ for (const name of ['Preparing for Winter', 'Reconnecting Whiterun', 'Download c
   untitled.close();
 }
 
+// --- Archived files: Nexus's boxes keep their parts --------------------------------------------------------------
+// What was in a box was taken out and later built again from a string, without Nexus's handlers on it. A box Nexus
+// drew again kept the mark and got no buttons.
+{
+  const FILES = 'https://www.nexusmods.com/riseofthetombraider/mods/23?tab=files';
+  const open = async (url, change = () => {}) => {
+    const page = openPage({ html: fixture('mod-files-archived.html'), url, settings: { HandleArchivedFiles: true } });
+    page.add(`<style>${fs.readFileSync('src/content/content-styles.css', 'utf8')}</style>`, page.d.head);
+    page.files = page.d.getElementById('mod_files');
+    change(page);
+    page.before = page.files.outerHTML;
+    page.shownIn = (box) => Array.from(box.querySelectorAll('a, p')).filter((el) => el.getClientRects().length).map((el) => el.textContent);
+    page.off = () => page.w.NexusExt.NNW.updateConfig({ ...page.w.NXTK.DEFAULTS, AutoStartDownload: false, UseOfficialApi: false, HandleArchivedFiles: false });
+    await page.w.NexusExt.NNW.init();
+    return page;
+  };
+  const ours = ['Mod manager download', 'Manual download'];
+
+  const page = await open(`${FILES}&category=archived`);
+  const box = page.d.querySelector('#file-expander-header-301 + dd .accordion-downloads');
+  const own = box.firstElementChild;
+  let previews = 0;
+  own.addEventListener('click', (event) => { event.preventDefault(); previews += 1; });
+  await until(() => page.shownIn(box).join() === ours.join(), 'an archived file gets its two buttons');
+  assert.equal(own.parentElement, box, 'beside what Nexus has there');
+  box.replaceChildren(own);
+  await until(() => page.shownIn(box).join() === ours.join(), 'and gets them again when Nexus draws the box anew');
+  page.off();
+  assert.equal(page.files.outerHTML, page.before, 'turned off, the list is as Nexus drew it');
+  page.click(own.querySelector('a'));
+  assert.equal(previews, 1, 'with Nexus\'s own handlers on it');
+  page.close();
+
+  const footerOf = (from) => from.d.getElementById('files-tab-footer');
+  const list = await open(FILES, (from) => footerOf(from).querySelector('p').setAttribute('style', 'margin: 0px; display: block;'));
+  await until(() => page.shownIn(footerOf(list)).join() === 'File archive', 'the files tab gets a button in place of the line under it');
+  list.off();
+  assert.equal(list.files.outerHTML, list.before, 'and the line back with its own style');
+  list.close();
+}
+
 console.log('Nexus page behavior OK');
 process.exit(0);

@@ -1687,6 +1687,10 @@ a.nxtk-settings-report { text-decoration: none; }
 :root:not([data-nxtk-show-upsells]) #mainContent > div.relative > div.relative.next-container.pb-20 > div.space-y-16 > div.relative.overflow-hidden.rounded-lg.border-2.border-\[\#FCD23F\] { display: none !important; }
 :root:not([data-nxtk-show-upsells]) #mainContent > div.relative > div.relative.next-container.pb-20 > div.mb-6.w-full.space-y-6.border-b.border-stroke-weak.pt-4.pb-6.sm\:mb-0.sm\:border-none.sm\:pb-8 > section > div.flex.flex-col.gap-2.rounded-sm.bg-surface-translucent-low.p-2\.5.backdrop-blur-xs.xs\:w-fit.xs\:max-w-sm.order-4.h-fit.w-full { display: none !important; }
 
+/* What an archived file's two buttons, and the File archive button, stand in for (nnw.js archivedFileHandler). */
+[data-nxtk-archive-hidden],
+.accordion-downloads[data-nxtk-done] > :not([data-nxtk-archive]) { display: none !important; }
+
 .nxtk-upsell-hidden,
 .nxtk-ad-hidden {
   display: none !important;

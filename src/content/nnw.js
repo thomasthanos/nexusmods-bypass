@@ -3802,6 +3802,7 @@ div.nxtk-nexus-panel{position:relative;isolation:isolate;box-sizing:border-box;w
   function buildArchivedDownloadLink(href, label) {
     const anchor = document.createElement('a');
     anchor.className = 'btn inline-flex';
+    anchor.dataset.nxtkArchive = '1';
     anchor.href = href;
     const span = document.createElement('span');
     span.className = 'flex-label';
@@ -3936,10 +3937,7 @@ div.nxtk-nexus-panel{position:relative;isolation:isolate;box-sizing:border-box;w
       cancelArchivedFooterWait = waitForElement('#files-tab-footer', (footer) => {
         if (!cfg.HandleArchivedFiles || !archiveUrl) return;
         const p = footer.querySelector('p');
-        if (p) {
-          p.dataset.nxtkArchiveHidden = '1';
-          p.style.display = 'none';
-        }
+        if (p) p.dataset.nxtkArchiveHidden = '1';
         const hasArchiveBtn = footer.querySelector('[data-nxtk-archive]');
         if (!hasArchiveBtn) {
 
@@ -3948,7 +3946,6 @@ div.nxtk-nexus-panel{position:relative;isolation:isolate;box-sizing:border-box;w
             NXTK.t('btnFileArchive', null, 'File archive')
           );
           btn.classList.add('nxtk-archive-btn');
-          btn.dataset.nxtkArchive = '1';
           footer.appendChild(btn);
         }
       });
@@ -3962,7 +3959,7 @@ div.nxtk-nexus-panel{position:relative;isolation:isolate;box-sizing:border-box;w
         || String(header?.id || '').match(/^file-expander-header-(\d+)$/)?.[1]
         || apiFileIdForHeader(header);
       const box = findArchivedDownloadBox(header);
-      if (!ARCHIVED_FILE_ID_PATTERN.test(fileId) || !box || box.dataset.nxtkDone) continue;
+      if (!ARCHIVED_FILE_ID_PATTERN.test(fileId) || !box || box.querySelector('[data-nxtk-archive]')) continue;
       // A notice Nexus put in the box, or a file its virus scan flagged, keeps what Nexus shows: buttons
       // there would only lead to a failed download.
       if (box.querySelector('p') || header.querySelector('.icon-tickunsafe')) continue;
@@ -3972,9 +3969,9 @@ div.nxtk-nexus-panel{position:relative;isolation:isolate;box-sizing:border-box;w
         continue;
       }
       claimed.add(box);
+      // Beside Nexus's own parts, which the stylesheet hides in a box with this mark.
       box.dataset.nxtkDone = '1';
-      box._nxtkOriginalHtml = box.innerHTML;
-      box.replaceChildren(
+      box.append(
         buildArchivedDownloadLink(
           `${base}?tab=files&file_id=${fileId}&nmm=1`,
           NXTK.t('btnModManagerDownload', null, 'Mod manager download')
@@ -3995,14 +3992,9 @@ div.nxtk-nexus-panel{position:relative;isolation:isolate;box-sizing:border-box;w
 
     document.querySelectorAll('[data-nxtk-archive-hidden]').forEach((el) => {
       delete el.dataset.nxtkArchiveHidden;
-      el.style.display = '';
     });
 
     document.querySelectorAll('.accordion-downloads[data-nxtk-done]').forEach((box) => {
-      if (typeof box._nxtkOriginalHtml === 'string') {
-        box.innerHTML = box._nxtkOriginalHtml;
-      }
-      delete box._nxtkOriginalHtml;
       delete box.dataset.nxtkDone;
     });
   }
