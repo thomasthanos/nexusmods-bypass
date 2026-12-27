@@ -132,13 +132,22 @@
   }
 
   function findCollectionHost() {
-    const legacy = document.querySelector('.bg-surface-low.w-full.space-y-3.rounded-lg.p-4.mt-4');
-    if (legacy?.parentElement) {
-      return { container: legacy.parentElement, legacy };
-    }
+    // Nexus's download box on an older collection page, which the deck takes the place of. Its utility classes are
+    // those of any card, so only a single one in the page's content counts, without the page's title in it.
+    let doubt = '';
+    const boxes = Array.from((document.getElementById('mainContent') || document)
+      .querySelectorAll('.bg-surface-low.w-full.space-y-3.rounded-lg.p-4.mt-4')).filter((box) => !box.querySelector('h1'));
+    if (boxes.length === 1) return { container: boxes[0].parentElement, legacy: boxes[0], doubt };
+    if (boxes.length) doubt = `${boxes.length} cards look like Nexus's download box; none is hidden`;
 
-    let container = document.querySelector('#mainContent > div > div.relative > div.next-container')
-      || document.querySelector('#mainContent .next-container');
+    // The content column: the one at its usual place, else the only one with the collection's title in it.
+    let columns = Array.from(document.querySelectorAll('#mainContent > div > div.relative > div.next-container'));
+    if (!columns.length) columns = Array.from(document.querySelectorAll('#mainContent .next-container'));
+    const titled = columns.filter((column) => column.querySelector('h1'));
+    let container = columns.length > 1 && titled.length === 1 ? titled[0] : columns[0];
+    if (columns.length > 1 && titled.length !== 1) {
+      doubt = [doubt, `${columns.length} content columns, ${titled.length} with the title; the first is used`].filter(Boolean).join('. ');
+    }
     let layout = 'next-container';
     if (!container) {
       // Nexus can change its utility classes without changing the actual collection page. Mount
@@ -152,11 +161,14 @@
     }
     if (!container) return null;
 
-    return {
-      container,
-      layout,
-      legacy: container.querySelector('.bg-surface-low.w-full.space-y-3.rounded-lg.p-4.mt-4')
-    };
+    return { container, layout, legacy: null, doubt };
+  }
+
+  // The box of Nexus's the deck stands in for, shown again when the deck goes.
+  let coveredBox = null;
+  function uncoverNexusBox() {
+    coveredBox?.classList.remove('nxtk-hidden');
+    coveredBox = null;
   }
 
   function teardownActiveCollection() {
@@ -167,6 +179,7 @@
     deckMountAttempts = 0;
     activeNdc?.dispose?.();
     UI.closeExtensionOverlays?.();
+    uncoverNexusBox();
 
     const deck = document.getElementById('nxtk-control-deck');
     if (!deck) return;
@@ -200,11 +213,14 @@
       return;
     }
     deckMountAttempts = 0;
+    if (host.doubt) NXTK.noteDebug([`Collection panel: ${host.doubt}.`]);
 
     const deck = UI.createControlDeck(ndc);
+    uncoverNexusBox();
     if (host.legacy) {
-      host.legacy.classList.add('nxtk-hidden');
-      host.legacy.insertAdjacentElement('afterend', deck);
+      coveredBox = host.legacy;
+      coveredBox.classList.add('nxtk-hidden');
+      coveredBox.insertAdjacentElement('afterend', deck);
     } else if (host.layout === 'page-content') {
       host.container.prepend(deck);
     } else {

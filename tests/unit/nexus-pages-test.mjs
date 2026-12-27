@@ -351,5 +351,71 @@ for (const name of ['Preparing for Winter', 'Reconnecting Whiterun', 'Download c
   }
 }
 
+// --- Where a collection's deck goes, and the box of Nexus's it covers -------------------------------------------
+// On an older collection page the deck takes the place of Nexus's download box, known only by six utility classes.
+// Any card of the page can have those, and the box was never shown again once the collection was left.
+{
+  const COLLECTION = 'https://www.nexusmods.com/games/skyrimspecialedition/collections/abc123';
+  const BOX = 'bg-surface-low w-full space-y-3 rounded-lg p-4 mt-4';
+  const open = async (inside, after = '') => {
+    const page = openPage({ url: COLLECTION, html: `<!doctype html><title>Collection</title><body><div id="mainContent">${inside}</div>${after}</body>` });
+    const { w, d } = page;
+    page.notes = [];
+    w.NXTK.noteDebug = ([line]) => { if (/^Collection panel: /.test(line)) page.notes.push(line); };
+    w.NexusExt.NDC = class {
+      constructor(game, slug, revision) { Object.assign(this, { revision, initialized: false, disposed: false }); }
+      async init() { this.initialized = true; return true; }
+      async resumeBackgroundRun() {}
+      dispose() { this.disposed = true; }
+    };
+    Object.assign(w.NexusExt.UI, {
+      createSettingsFAB() {}, disposeControlDeck() {}, closeExtensionOverlays() {},
+      createControlDeck: () => Object.assign(d.createElement('div'), { id: 'nxtk-control-deck' })
+    });
+    page.before = d.getElementById('mainContent').innerHTML;
+    w.eval(fs.readFileSync('src/content/main.js', 'utf8'));
+    page.deck = () => d.getElementById('nxtk-control-deck');
+    await until(page.deck, 'the deck is on the page', 6000);
+    page.hidden = () => Array.from(d.querySelectorAll('.nxtk-hidden'), (box) => box.textContent);
+    page.leave = async (path = '/skyrimspecialedition/mods/12604') => {
+      w.history.pushState({}, '', path);
+      w.dispatchEvent(new w.PopStateEvent('popstate'));
+      await until(() => !page.deck(), 'the deck goes with its page', 6000);
+    };
+    return page;
+  };
+  const column = (inside, title = '<h1>My collection</h1>') => `<div><div class="relative"><div class="next-container">${title}${inside}</div></div></div>`;
+  const box = (text) => `<div class="${BOX}">${text}</div>`;
+
+  const older = await open(column(box('Download collection')));
+  assert.deepEqual([older.hidden(), older.deck().previousElementSibling.textContent], [['Download collection'], 'Download collection'], 'one such box: the deck stands in its place');
+  await older.leave();
+  assert.equal(older.d.getElementById('mainContent').innerHTML, older.before, 'and the page is as Nexus drew it once the deck is gone');
+  older.close();
+
+  for (const [what, inside, after] of [
+    ['two cards with those classes', column(box('Requirements') + box('Off-site mods')), ''],
+    ['the box with the page\'s title', column(box('<h1>My collection</h1>'), ''), ''],
+    ['a card outside the collection', column(''), `<footer>${box('Newsletter')}</footer>`]
+  ]) {
+    const page = await open(inside, after);
+    assert.deepEqual(page.hidden(), [], `${what}: nothing of Nexus's is hidden`);
+    assert.equal(page.deck().parentElement.className, 'next-container', `${what}: the deck is in the page's column`);
+    assert.deepEqual(page.notes, what.startsWith('two') ? ['Collection panel: 2 cards look like Nexus\'s download box; none is hidden.'] : [], `${what}: in doubt, the debug log says so`);
+    page.close();
+  }
+
+  // Several columns: the one with the collection's title, or the first with a word about it.
+  const wide = (inside) => `<section><div class="next-container">${inside}</div></section>`;
+  const titled = await open(wide('<p>Notice</p>') + wide('<h1>My collection</h1>'));
+  assert.ok(titled.deck().parentElement.querySelector('h1'));
+  assert.deepEqual(titled.notes, []);
+  titled.close();
+  const untitled = await open(wide('<p>One</p>') + wide('<p>Two</p>'));
+  assert.equal(untitled.deck().parentElement.textContent, 'One');
+  assert.deepEqual(untitled.notes, ['Collection panel: 2 content columns, 0 with the title; the first is used.']);
+  untitled.close();
+}
+
 console.log('Nexus page behavior OK');
 process.exit(0);
