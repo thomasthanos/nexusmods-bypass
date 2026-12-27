@@ -94,6 +94,8 @@ body { overflow-x: hidden; }
 .popup-actions, .popup-help-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .popup-actions { margin-top: 12px; }
 .popup-help-actions { display: grid; gap: 8px; margin-bottom: 12px; }
+/* Two in a row: less space at the sides, so that their labels keep to one line in a wide font too. */
+.popup-help-row .nxtk-btn { gap: 6px; padding-inline: 8px; }
 
 /* "Report on GitHub" opens a menu of the issue forms (bug, feature request, question). */
 .popup-menu-wrap { position: relative; display: grid; min-width: 0; }

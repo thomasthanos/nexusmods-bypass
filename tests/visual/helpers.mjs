@@ -12,7 +12,9 @@ export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 export const extensionDir = path.join(root, 'src');
 export const fixture = (name) => fs.readFileSync(path.join(root, 'tests/fixtures', name), 'utf8');
 
-const OFFLINE_RESOLVER = '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost';
+// No name resolves, and no proxy of the computer is used: a proxy looks names up itself, so behind one a new tab
+// got to the real site.
+const OFFLINE = ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost', '--no-proxy-server'];
 const isOurWorker = (worker) => /^chrome-extension:\/\/[a-p]{32}\/background\.js$/.test(worker.url());
 const isInstallTab = (page) => page.url().includes('/onboarding/welcome.html');
 
@@ -87,7 +89,7 @@ export async function launchExtension({
     ctx = await chromium.launchPersistentContext(profile, {
       channel: process.env.NXTK_PLAYWRIGHT_CHANNEL || 'chromium',
       headless: true,
-      args: [`--disable-extensions-except=${list}`, `--load-extension=${list}`, OFFLINE_RESOLVER]
+      args: [`--disable-extensions-except=${list}`, `--load-extension=${list}`, ...OFFLINE]
     });
   } catch (error) {
     if (ownsProfile) fs.rmSync(profile, { recursive: true, force: true });

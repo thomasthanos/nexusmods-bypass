@@ -1643,8 +1643,10 @@ test('compact settings numeric fields show the complete valid speed value', asyn
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     ctx.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+    // Not clientWidth: Chrome 158 leaves an input's padding out of it, Chrome 156 did not.
+    const frame = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((sum, key) => sum + parseFloat(style[key]), 0);
     return {
-      available: el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+      available: el.getBoundingClientRect().width - frame,
       needed: ctx.measureText('999.9').width
     };
   });
@@ -1998,17 +2000,35 @@ for (const lang of ['de', 'ru', 'el']) {
       await page.goto('https://www.nexusmods.com/games/skyrimspecialedition/collections/abc123');
       const deck = page.locator('#nxtk-control-deck');
       await expect(deck).toBeVisible({ timeout: 30000 });
-      await settle(page);
-      const deckOverflow = await deck.evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        return Array.from(el.querySelectorAll('button, .nxtk-selector-title, .nxtk-radio-hint, .nxtk-btn'))
+      // The panel cuts off what sticks out of it, so it is measured: the arrow beside "Download all mods" was gone at
+      // 320 px, and the title lay under its badges. Once more with the letter spacing of WCAG 1.4.12, because how wide
+      // a label is depends on the fonts of the computer.
+      const spacing = await page.addStyleTag({ content: '.nxtk-deck.wide-letters * { letter-spacing: .12em !important; word-spacing: .16em !important; }' });
+      for (const [width, wide] of [[320, true], [320, false], [380, true], [380, false]]) {
+        await page.setViewportSize({ width, height: 800 });
+        await page.locator('.nxtk-deck').evaluate((el, on) => el.classList.toggle('wide-letters', on), wide);
+        await settle(page);
+        const wrong = await page.locator('.nxtk-deck').evaluate((el) => {
+          const edge = el.getBoundingClientRect().right;
+          const name = (c) => `${c.id || c.className}: ${c.textContent.trim().slice(0, 40)}`;
           // A closed dropdown is invisible (opacity 0, no pointer events) and laid out off to the side.
-          .filter((c) => c.offsetParent && c.textContent.trim() && !c.closest('.nxtk-dropdown-menu:not(.nxtk-open)') && getComputedStyle(c).visibility !== 'hidden')
-          .filter((c) => c.getBoundingClientRect().right > r.right + 1)
-          .map((c) => `${c.id || c.className}: ${c.textContent.trim().slice(0, 40)} (+${Math.round(c.getBoundingClientRect().right - r.right)}px)`);
-      });
-      expect(deckOverflow, `${lang} deck text past the deck edge`).toEqual([]);
-      await assertFits(page, '.nxtk-deck', `${lang} deck 380`);
+          const shown = [...el.querySelectorAll('button, .nxtk-badge, .nxtk-radio-title, .nxtk-radio-hint')]
+            .filter((c) => c.offsetParent && !c.closest('.nxtk-dropdown-menu:not(.nxtk-open)') && getComputedStyle(c).visibility !== 'hidden');
+          const title = document.createRange();
+          title.selectNodeContents([...el.querySelector('.nxtk-deck-title-main').childNodes].find((node) => node.nodeType === 3 && node.data.trim()));
+          const words = [...title.getClientRects()];
+          return {
+            pastTheEdge: shown.filter((c) => c.getBoundingClientRect().right > edge + 1).map((c) => `${name(c)} (+${Math.round(c.getBoundingClientRect().right - edge)}px)`),
+            overTheTitle: [...el.querySelectorAll('.nxtk-deck-title .nxtk-badge')].filter((badge) => {
+              const b = badge.getBoundingClientRect();
+              return words.some((w) => b.left < w.right - 1 && b.right > w.left + 1 && b.top < w.bottom - 1 && b.bottom > w.top + 1);
+            }).map(name)
+          };
+        });
+        expect(wrong, `${lang} deck ${width}${wide ? ', wide letters' : ''}`).toEqual({ pastTheEdge: [], overTheTitle: [] });
+        await assertFits(page, '.nxtk-deck', `${lang} deck ${width}`);
+      }
+      await spacing.evaluate((style) => style.remove());
       await page.screenshot({ path: path.join(shotDir, `deck-${lang}-380.png`), fullPage: true });
       // The open menu with the longest labels stays on screen.
       await deck.locator('#nxtk-menu-toggle').click();
@@ -2187,25 +2207,34 @@ for (const [width, height] of [[320, 640], [390, 844], [430, 932]]) {
     await expect(modal.locator('.nxtk-mod-item').first()).toBeVisible({ timeout: 10000 });
     await settle(page);
     await assertFits(page, '.nxtk-modal', `${width}px mod picker`);
+    await page.screenshot({ path: path.join(shotDir, `picker-${width}.png`) });
+    // With the letter spacing of WCAG 1.4.12: in a wide font the names were left 98 px at 320 px.
+    await page.addStyleTag({ content: '.nxtk-modal * { letter-spacing: .12em !important; word-spacing: .16em !important; }' });
+    await assertFits(page, '.nxtk-modal', `${width}px mod picker, wide letters`);
     const rows = await modal.evaluate((el) => Array.from(el.querySelectorAll('.nxtk-mod-item')).slice(0, 8).map((row) => {
       const box = (selector) => {
         const r = row.querySelector(selector)?.getBoundingClientRect();
         return r ? { left: r.left, right: r.right, width: r.width } : null;
       };
       const r = row.getBoundingClientRect();
+      const type = row.querySelector('.nxtk-ml-req .nxtk-tag').getBoundingClientRect();
+      const covered = [...row.querySelectorAll('.nxtk-ml-extra > *')].filter((part) => {
+        const p = part.getBoundingClientRect();
+        return type.left < p.right - 1 && type.right > p.left + 1 && type.top < p.bottom - 1 && type.bottom > p.top + 1;
+      }).map((part) => part.textContent.trim());
       return { row: { left: r.left, right: r.right }, name: box('.nxtk-ml-name'), file: box('.nxtk-ml-file'),
-        size: box('.nxtk-ml-size'), type: box('.nxtk-ml-req .nxtk-tag') };
+        size: box('.nxtk-ml-size'), type: box('.nxtk-ml-req .nxtk-tag'), covered };
     }));
     expect(rows.length, 'the picker lists mods').toBeGreaterThan(0);
     for (const [index, row] of rows.entries()) {
       expect(row.name.width, `${width}px row ${index}: the mod name has room`).toBeGreaterThanOrEqual(110);
       expect(row.file.width, `${width}px row ${index}: the file name has room`).toBeGreaterThanOrEqual(110);
+      expect(row.covered, `${width}px row ${index}: the type lies over these`).toEqual([]);
       for (const [label, part] of Object.entries({ name: row.name, file: row.file, size: row.size, type: row.type })) {
         expect(part.left, `${width}px row ${index}: ${label} starts inside the row`).toBeGreaterThanOrEqual(row.row.left - 1);
         expect(part.right, `${width}px row ${index}: ${label} ends inside the row`).toBeLessThanOrEqual(row.row.right + 1);
       }
     }
-    await page.screenshot({ path: path.join(shotDir, `picker-${width}.png`) });
     await page.close();
   });
 }
