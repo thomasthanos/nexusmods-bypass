@@ -264,6 +264,8 @@
 .nxtk-btn:hover { border-color: rgba(255, 255, 255, 0.4); }
 .nxtk-btn:active:not(:disabled) { transform: translateY(1px); box-shadow: var(--nxtk-pressed); }
 .nxtk-btn:disabled { opacity: .55; cursor: not-allowed; }
+/* The display above would show a hidden button too: the Wabbajack import stood in the panel while it was off. */
+.nxtk-btn[hidden] { display: none; }
 
 .nxtk-btn-primary {
   color: var(--nxtk-on-accent);
@@ -1695,7 +1697,6 @@ a.nxtk-settings-report { text-decoration: none; }
 .nxtk-history-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 10px; }
 .nxtk-history-stat { padding: 10px; border-radius: 10px; background: var(--nxtk-surface-high); text-align: center; font-size: 12px; }
 .nxtk-history-stat-num { display: block; font-size: 22px; font-weight: 700; color: var(--nxtk-text-bright); }
-.nxtk-history-view-modal .nxtk-btn[hidden] { display: none; }
 .nxtk-history-last { margin-bottom: 6px; color: var(--nxtk-text); }
 .nxtk-history-view-modal [data-history-resend-unsent] { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
 @media (max-width: 520px) { .nxtk-history-stats { grid-template-columns: 1fr; } }

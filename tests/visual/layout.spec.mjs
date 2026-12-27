@@ -2000,6 +2000,11 @@ for (const lang of ['de', 'ru', 'el']) {
       await page.goto('https://www.nexusmods.com/games/skyrimspecialedition/collections/abc123');
       const deck = page.locator('#nxtk-control-deck');
       await expect(deck).toBeVisible({ timeout: 30000 });
+      // Off by default, so the panel must not show it; its label is measured all the same.
+      for (const id of ['#nxtk-wj-deck-import', '#nxtk-wj-info']) {
+        await expect(deck.locator(id)).toBeHidden();
+        await deck.locator(id).evaluate((button) => { button.hidden = false; });
+      }
       // The panel cuts off what sticks out of it, so it is measured: the arrow beside "Download all mods" was gone at
       // 320 px, and the title lay under its badges. Once more with the letter spacing of WCAG 1.4.12, because how wide
       // a label is depends on the fonts of the computer.
