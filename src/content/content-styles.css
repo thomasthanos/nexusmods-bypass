@@ -250,6 +250,7 @@
   min-height: 40px;
   font: 600 13px/1.25 "SF Pro Text", "Inter", system-ui, sans-serif;
   color: var(--nxtk-text-bright);
+  text-decoration: none;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: var(--nxtk-radius-sm);
   cursor: pointer;

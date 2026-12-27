@@ -1836,6 +1836,8 @@ test('error dialog: a missing link offers Retry, Open file page and Use browser 
   const dialog = page.locator('.nxtk-modal').filter({ has: page.locator('[data-retry]') }).first();
   await expect(dialog).toBeVisible({ timeout: 15000 });
   await expect(dialog.locator('[data-open-file-page]')).toBeVisible();
+  // A link among the buttons looks like them, whatever the page does with its own links.
+  await expect(dialog.locator('[data-open-file-page]')).toHaveCSS('text-decoration-line', 'none');
   await dialog.locator('[data-switch-browser]').click();
   await expect.poll(async () => (await read('nxtk_settings')).NDC_downloadMethod).toBe(1);
   await expect(page.locator('.nxtk-notice-toast').filter({ hasText: /Switched to browser downloads/ })).toBeVisible();
