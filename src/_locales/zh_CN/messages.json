@@ -1130,16 +1130,19 @@
     "message": "用英语显示扩展，而不是浏览器语言。不会更改浏览器或 Nexus 的语言。扩展列表中的名称仍然使用浏览器语言。"
   },
   "supportEntryTitle": {
-    "message": "支持与参与"
+    "message": "支持这个项目"
+  },
+  "supportEntrySubtitle": {
+    "message": "对所有人免费，没有广告"
   },
   "supportAbout": {
-    "message": "我是 Thomas（thomasthanos）。这个扩展由我开发和维护。它免费、没有广告，源代码公开。"
+    "message": "我是 Thomas，这个扩展由我开发。它免费、没有广告，源代码公开。"
   },
   "supportBack": {
     "message": "返回"
   },
   "supportFreeTitle": {
-    "message": "参与"
+    "message": "免费提供帮助"
   },
   "supportGithub": {
     "message": "在 GitHub 上加星"

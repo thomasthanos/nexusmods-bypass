@@ -260,7 +260,7 @@
     const reportActions = `<div class="nxtk-settings-github">
       <button type="button" class="nxtk-settings-report" data-report-issue>${svgIcon('github')}<span data-report-label>${L('setReportOnGithub', 'Report a bug')}</span></button>
       <a class="nxtk-settings-report" data-suggest-idea href="${escapeHtml(NXTK.newDiscussionUrl('idea'))}" target="_blank" rel="noopener noreferrer" title="${L('setSuggestIdeaTip', 'Share an idea or ask a question in GitHub Discussions')}">${svgIcon('bulb')}<span>${L('setSuggestIdea', 'Suggest an idea')}</span></a>
-      <a class="nxtk-settings-support" href="${escapeHtml(NXTK.GITHUB_REPO_URL)}#support" target="_blank" rel="noopener noreferrer">${L('supportEntryTitle', 'Support and take part')}</a>
+      <a class="nxtk-settings-support" href="${escapeHtml(NXTK.GITHUB_REPO_URL)}#support" target="_blank" rel="noopener noreferrer">${L('supportEntryTitle', 'Support the project')}</a>
     </div>`;
     // Firefox only (issue #62): whether newer Nexus files keep Nexus's own names, which needs an optional
     // permission. The page that asks for it shows once; this row says where things stand and asks again.

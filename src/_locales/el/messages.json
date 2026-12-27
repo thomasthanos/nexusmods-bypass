@@ -1189,16 +1189,19 @@
     "message": "Εμφανίζει το extension στα αγγλικά αντί για τη γλώσσα του browser. Δεν αλλάζει τη γλώσσα του browser ή του Nexus. Το όνομα του extension στη λίστα επεκτάσεων εξακολουθεί να ακολουθεί τη γλώσσα του browser."
   },
   "supportEntryTitle": {
-    "message": "Υποστήριξη και συμμετοχή"
+    "message": "Στηρίξτε το έργο"
+  },
+  "supportEntrySubtitle": {
+    "message": "Δωρεάν για όλους, χωρίς διαφημίσεις"
   },
   "supportAbout": {
-    "message": "Με λένε Thomas (thomasthanos). Φτιάχνω και συντηρώ αυτή την επέκταση. Είναι δωρεάν, χωρίς διαφημίσεις, και ο κώδικάς της είναι δημόσιος."
+    "message": "Με λένε Thomas και φτιάχνω αυτή την επέκταση. Είναι δωρεάν, χωρίς διαφημίσεις, και ο κώδικάς της είναι δημόσιος."
   },
   "supportBack": {
     "message": "Πίσω"
   },
   "supportFreeTitle": {
-    "message": "Συμμετοχή"
+    "message": "Βοηθήστε δωρεάν"
   },
   "supportGithub": {
     "message": "Δώστε αστέρι στο GitHub"

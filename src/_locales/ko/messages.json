@@ -1130,16 +1130,19 @@
     "message": "브라우저 언어 대신 영어로 확장 프로그램을 표시합니다. 브라우저나 Nexus의 언어는 바꾸지 않습니다. 확장 프로그램 목록의 이름은 계속 브라우저 언어를 따릅니다."
   },
   "supportEntryTitle": {
-    "message": "후원 및 참여"
+    "message": "프로젝트 후원"
+  },
+  "supportEntrySubtitle": {
+    "message": "누구나 무료, 광고 없음"
   },
   "supportAbout": {
-    "message": "저는 Thomas(thomasthanos)입니다. 이 확장 프로그램을 만들고 관리합니다. 무료이고 광고가 없으며, 소스 코드는 공개되어 있습니다."
+    "message": "저는 Thomas입니다. 이 확장 프로그램을 만듭니다. 무료이고 광고가 없으며, 소스 코드는 공개되어 있습니다."
   },
   "supportBack": {
     "message": "뒤로"
   },
   "supportFreeTitle": {
-    "message": "참여하기"
+    "message": "무료로 돕기"
   },
   "supportGithub": {
     "message": "GitHub에서 별 주기"

@@ -395,14 +395,14 @@ test('popup: Report on GitHub opens a menu: a bug report, or an idea or a questi
 test('popup: Support the project opens each place to give', async () => {
   const repo = 'https://github.com/thomasthanos/nexusmods-bypass';
   const pages = [
-    ['Star on GitHub', repo],
-    ['Contribute code or translations', `${repo}/blob/main/.github/CONTRIBUTING.md`],
     ['GitHub Sponsors', 'https://github.com/sponsors/thomasthanos'],
     ['Patreon', 'https://patreon.com/ThomasT2873'],
     ['Buy Me a Coffee', 'https://buymeacoffee.com/thomasthan2'],
     ['Ko-fi', 'https://ko-fi.com/thomasth'],
     ['PayPal', 'https://www.paypal.com/paypalme/Thomasthanos'],
-    ['Revolut', 'https://revolut.me/thomas2873']
+    ['Revolut', 'https://revolut.me/thomas2873'],
+    ['Star on GitHub', repo],
+    ['Contribute code or translations', `${repo}/blob/main/.github/CONTRIBUTING.md`]
   ];
   const popup = await extensionPage(ctx, 'popup/popup.html');
   popup.on('pageerror', (error) => pageErrors.push(`popup: ${error.message}`));
@@ -414,7 +414,7 @@ test('popup: Support the project opens each place to give', async () => {
   await popup.keyboard.press('Enter');
   await expect(view).toBeVisible();
   await expect(popup.locator('#closeSupport'), 'the keyboard starts at Back').toBeFocused();
-  expect(await view.evaluate((el) => el.scrollHeight - el.clientHeight),
+  expect(await popup.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight),
     'the whole support view fits the popup, with nothing to scroll to').toBeLessThanOrEqual(0);
   await settle(popup);
   expect(ctx.pages().length, 'opening the view opens no tab').toBe(tabs);

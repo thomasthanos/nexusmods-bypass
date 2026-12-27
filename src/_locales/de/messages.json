@@ -1189,16 +1189,19 @@
     "message": "Zeigt die Erweiterung auf Englisch statt in der Browsersprache. Die Sprache des Browsers und von Nexus bleibt unverändert. Der Name in der Erweiterungsliste folgt weiterhin der Browsersprache."
   },
   "supportEntryTitle": {
-    "message": "Unterstützen und mitmachen"
+    "message": "Projekt unterstützen"
+  },
+  "supportEntrySubtitle": {
+    "message": "Kostenlos für alle, ohne Werbung"
   },
   "supportAbout": {
-    "message": "Ich bin Thomas (thomasthanos). Ich entwickle und pflege diese Erweiterung. Sie ist kostenlos, hat keine Werbung, und ihr Quellcode ist öffentlich."
+    "message": "Ich bin Thomas und entwickle diese Erweiterung. Sie ist kostenlos, hat keine Werbung, und ihr Quellcode ist öffentlich."
   },
   "supportBack": {
     "message": "Zurück"
   },
   "supportFreeTitle": {
-    "message": "Mitmachen"
+    "message": "Kostenlos helfen"
   },
   "supportGithub": {
     "message": "Auf GitHub mit Stern versehen"

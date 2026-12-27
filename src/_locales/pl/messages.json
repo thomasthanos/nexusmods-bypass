@@ -1307,16 +1307,19 @@
     "message": "Wyświetla rozszerzenie po angielsku zamiast w języku przeglądarki. Nie zmienia języka przeglądarki ani Nexus. Nazwa na liście rozszerzeń nadal odpowiada językowi przeglądarki."
   },
   "supportEntryTitle": {
-    "message": "Wesprzyj i weź udział"
+    "message": "Wesprzyj projekt"
+  },
+  "supportEntrySubtitle": {
+    "message": "Za darmo dla wszystkich, bez reklam"
   },
   "supportAbout": {
-    "message": "Jestem Thomas (thomasthanos). Tworzę i rozwijam to rozszerzenie. Jest darmowe, bez reklam, a jego kod źródłowy jest publiczny."
+    "message": "Jestem Thomas i tworzę to rozszerzenie. Jest darmowe, bez reklam, a jego kod źródłowy jest publiczny."
   },
   "supportBack": {
     "message": "Wstecz"
   },
   "supportFreeTitle": {
-    "message": "Weź udział"
+    "message": "Pomóż za darmo"
   },
   "supportGithub": {
     "message": "Daj gwiazdkę na GitHubie"

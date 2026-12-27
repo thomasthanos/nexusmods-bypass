@@ -183,7 +183,7 @@ The independent <a href="workers/diagnostics/README.md"><kbd>private diagnostics
 
 ## Support and take part
 
-Everything here is optional. It never unlocks or restricts a feature. The same links are in the toolbar popup, under **Support and take part**.
+Everything here is optional. It never unlocks or restricts a feature. The same links are in the toolbar popup, under **Support the project**.
 
 - **Take part:** <a href="https://github.com/thomasthanos/nexusmods-bypass">star the project on GitHub</a>, <a href="https://github.com/thomasthanos/nexusmods-bypass/issues/new/choose">report a problem</a>, <a href=".github/CONTRIBUTING.md">contribute code or translations</a>, or leave a review on the store you installed from: <a href="https://chromewebstore.google.com/detail/nexusmods-bypass/chfghiknjhpcncpcjopglefnckckdlpj/reviews">Chrome</a>, <a href="https://addons.mozilla.org/en-US/firefox/addon/nexusmods-bypass/reviews/">Firefox</a>, <a href="https://microsoftedge.microsoft.com/addons/detail/hcjpcnajmkanhodhpkoinodjbkeolgaa">Edge</a>.
 - **Support with money:** <a href="https://github.com/sponsors/thomasthanos">GitHub Sponsors</a>, <a href="https://patreon.com/ThomasT2873">Patreon</a>, <a href="https://buymeacoffee.com/thomasthan2">Buy Me a Coffee</a>, <a href="https://ko-fi.com/thomasth">Ko-fi</a>, <a href="https://www.paypal.com/paypalme/Thomasthanos">PayPal</a>, <a href="https://revolut.me/thomas2873">Revolut</a>.

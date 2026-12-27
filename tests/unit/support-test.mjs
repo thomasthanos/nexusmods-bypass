@@ -92,17 +92,20 @@ async function supportScreenTests() {
 
     const links = [...view.querySelectorAll('a[href]')].filter(shown);
     assert.deepEqual(links.map((a) => a.textContent.trim()), [
-      'Star on GitHub', 'Send bug report', 'Contribute code or translations', ...MONEY.map(([name]) => name)
-    ], 'taking part comes first, then money');
+      ...MONEY.map(([name]) => name), 'Star on GitHub', 'Send bug report', 'Contribute code or translations'
+    ], 'the six services, then what costs nothing');
+    const drawn = links.map((a) => a.querySelector('svg[aria-hidden="true"] path')?.getAttribute('d'));
+    assert.equal(new Set(drawn).size, links.length, 'each with a picture of its own');
     for (const a of links) {
       assert.equal(a.target, '_blank', `${a.textContent.trim()} leaves the popup alone`);
       assert.match(a.rel, /noopener/);
       assert.match(a.rel, /noreferrer/);
     }
     assert.deepEqual(MONEY.map(([name]) => links.find((a) => a.textContent.trim() === name).getAttribute('href')), MONEY.map(([, href]) => href));
-    assert.equal(links[0].getAttribute('href'), REPO);
-    assert.ok(fs.existsSync(new URL(links[1].getAttribute('href'), 'file:///src/popup/').pathname.slice(1)), 'a report starts on the page of the extension');
-    const guide = links[2].getAttribute('href').replace(`${REPO}/blob/main/`, '');
+    const free = links.slice(MONEY.length);
+    assert.equal(free[0].getAttribute('href'), REPO);
+    assert.ok(fs.existsSync(new URL(free[1].getAttribute('href'), 'file:///src/popup/').pathname.slice(1)), 'a report starts on the page of the extension');
+    const guide = free[2].getAttribute('href').replace(`${REPO}/blob/main/`, '');
     assert.ok(fs.existsSync(guide), `${guide} is in the repository`);
     const last = view.lastElementChild;
     assert.match(last.textContent, /completely optional/, 'and it ends by saying that all of it is optional');
@@ -133,6 +136,7 @@ async function reviewLinkTests() {
         continue;
       }
       assert.equal(link.textContent.trim(), `Rate on ${expected.name}`);
+      assert.ok(link.querySelector('svg'), 'and it keeps its picture');
       assert.match(link.getAttribute('href'), expected.page, 'a review goes to the store this copy came from');
     } finally { f.close(); }
   }

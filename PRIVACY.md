@@ -37,7 +37,7 @@ Settings, download history and report queues are stored in local browser extensi
 
 The extension makes only the Nexus Mods requests needed to resolve and start downloads - the same requests the browser would make when the corresponding buttons are clicked manually. Collection, mod and file details are read from Nexus Mods' documented API (`api.nexusmods.com`) with your existing Nexus session, the same way the site does; no API key is stored. Endorse and Track are sent only when you click those buttons. "Identify archives by hash" hashes your files locally and sends only the MD5 to Nexus. It does not transmit extension data to the publisher or to an analytics service, except manual reports you choose to send and technical errors after you enable automatic reporting (below).
 
-The links on the **Support and take part** screen (GitHub, GitHub Sponsors, Patreon, Buy Me a Coffee, Ko-fi, PayPal, Revolut and the review page of the store the extension came from) are ordinary links. The extension contacts none of these sites itself, and a link opens only when you click it.
+The links on the **Support the project** screen (GitHub, GitHub Sponsors, Patreon, Buy Me a Coffee, Ko-fi, PayPal, Revolut and the review page of the store the extension came from) are ordinary links. The extension contacts none of these sites itself, and a link opens only when you click it.
 
 ## Cookies
 

@@ -267,7 +267,7 @@
     const row = document.getElementById('supportReview');
     const link = row.querySelector('a');
     link.href = listing.reviewUrl;
-    link.textContent = NXTK.t('ratingCta', [listing.name], `Rate on ${listing.name}`);
+    link.querySelector('span').textContent = NXTK.t('ratingCta', [listing.name], `Rate on ${listing.name}`);
     row.hidden = !!listing.id && listing.id !== chrome.runtime.id;
   }
 

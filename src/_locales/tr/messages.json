@@ -1189,16 +1189,19 @@
     "message": "Eklentiyi tarayıcı dili yerine İngilizce gösterir. Tarayıcı veya Nexus dilini değiştirmez. Eklenti listesindeki ad yine tarayıcı dilini izler."
   },
   "supportEntryTitle": {
-    "message": "Destek ve katılım"
+    "message": "Projeye destek olun"
+  },
+  "supportEntrySubtitle": {
+    "message": "Herkese ücretsiz, reklamsız"
   },
   "supportAbout": {
-    "message": "Ben Thomas (thomasthanos). Bu eklentiyi ben geliştiriyor ve sürdürüyorum. Ücretsizdir, reklam içermez ve kaynak kodu herkese açıktır."
+    "message": "Ben Thomas, bu eklentiyi ben geliştiriyorum. Ücretsizdir, reklam içermez ve kaynak kodu herkese açıktır."
   },
   "supportBack": {
     "message": "Geri"
   },
   "supportFreeTitle": {
-    "message": "Katılım"
+    "message": "Ücretsiz yardım edin"
   },
   "supportGithub": {
     "message": "GitHub'da yıldız ver"

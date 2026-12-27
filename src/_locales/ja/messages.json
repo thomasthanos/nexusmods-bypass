@@ -1130,16 +1130,19 @@
     "message": "ブラウザーの言語ではなく英語で拡張機能を表示します。ブラウザーや Nexus の言語は変更しません。拡張機能一覧の名前は引き続きブラウザーの言語に従います。"
   },
   "supportEntryTitle": {
-    "message": "支援と参加"
+    "message": "プロジェクトを支援"
+  },
+  "supportEntrySubtitle": {
+    "message": "誰でも無料、広告なし"
   },
   "supportAbout": {
-    "message": "Thomas（thomasthanos）です。この拡張機能を開発し、保守しています。無料で広告はなく、ソースコードは公開しています。"
+    "message": "Thomas です。この拡張機能を開発しています。無料で広告はなく、ソースコードは公開しています。"
   },
   "supportBack": {
     "message": "戻る"
   },
   "supportFreeTitle": {
-    "message": "参加する"
+    "message": "無料で協力する"
   },
   "supportGithub": {
     "message": "GitHub でスターを付ける"

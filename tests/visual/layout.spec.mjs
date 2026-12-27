@@ -1987,13 +1987,21 @@ for (const lang of ['de', 'ru', 'el']) {
       expect(overflow.x, `${lang} popup scrolls horizontally`).toBeLessThanOrEqual(1);
       expect(overflow.clipped, `${lang} popup text past the edge`).toEqual([]);
       await popup.screenshot({ path: path.join(shotDir, `popup-${lang}-380.png`) });
-      // The support view: every way to give and the line under them, with nothing to scroll to.
+      // The support view: every way to give and the line under them, with nothing to scroll to. Also as a store's
+      // copy has it, with a fourth free way.
       await popup.locator('#openSupport').click();
       await expect(popup.locator('#popupSupportView')).toBeVisible();
       await settle(popup);
-      expect(await popup.locator('#popupSupportView').evaluate((view) => view.scrollHeight - view.clientHeight),
-        `${lang} support view fits the popup`).toBeLessThanOrEqual(0);
-      await popup.screenshot({ path: path.join(shotDir, `popup-support-${lang}-380.png`) });
+      for (const inStore of [false, true]) {
+        await popup.locator('#supportReview').evaluate((row, on) => { row.hidden = !on; }, inStore);
+        const fit = await popup.evaluate(() => ({
+          tooTall: document.documentElement.scrollHeight - 600,
+          cut: [...document.querySelectorAll('#popupSupportView a')].filter((a) => a.offsetParent && (a.scrollWidth > a.clientWidth || a.scrollHeight > a.clientHeight)).map((a) => a.textContent.trim())
+        }));
+        expect(fit.tooTall, `${lang} support view fits the popup`).toBeLessThanOrEqual(0);
+        expect(fit.cut, `${lang} support labels fit their cards`).toEqual([]);
+        await popup.screenshot({ path: path.join(shotDir, `popup-support-${lang}-380${inStore ? '-store' : ''}.png`) });
+      }
       await popup.locator('#closeSupport').click();
       const page = await ctx.newPage();
       await page.setViewportSize({ width: 380, height: 800 });

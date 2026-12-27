@@ -42,6 +42,10 @@ NexusMods Bypass is not affiliated with, endorsed by, sponsored by, or connected
 - <a href="https://help.nexusmods.com/article/18-terms-of-service"><kbd>Nexus Mods terms of service</kbd></a>
 - <a href="https://help.nexusmods.com/article/20-privacy-policy"><kbd>Nexus Mods privacy policy</kbd></a>
 
+## Marks of the services on the support screen
+
+The popup's support screen shows the marks of GitHub, Patreon, Buy Me a Coffee, Ko-fi, PayPal and Revolut beside the links that lead to them. The marks belong to their respective owners, none of which endorses the extension. All but GitHub's are drawn from <a href="https://simpleicons.org"><kbd>Simple Icons</kbd></a> (CC0 1.0).
+
 ## Browser platforms
 
 Chrome, Chromium, Edge, and Firefox APIs and trademarks belong to their respective owners. Compatibility with a browser does not imply endorsement.

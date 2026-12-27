@@ -1189,16 +1189,19 @@
     "message": "Affiche l’extension en anglais plutôt que dans la langue du navigateur. Ne change pas la langue du navigateur ni de Nexus. Le nom dans la liste des extensions suit toujours la langue du navigateur."
   },
   "supportEntryTitle": {
-    "message": "Soutenir et participer"
+    "message": "Soutenir le projet"
+  },
+  "supportEntrySubtitle": {
+    "message": "Gratuit pour tous, sans publicité"
   },
   "supportAbout": {
-    "message": "Je suis Thomas (thomasthanos). Je crée et maintiens cette extension. Elle est gratuite, sans publicité, et son code source est public."
+    "message": "Je suis Thomas et je crée cette extension. Elle est gratuite, sans publicité, et son code source est public."
   },
   "supportBack": {
     "message": "Retour"
   },
   "supportFreeTitle": {
-    "message": "Participer"
+    "message": "Aider gratuitement"
   },
   "supportGithub": {
     "message": "Mettre une étoile sur GitHub"

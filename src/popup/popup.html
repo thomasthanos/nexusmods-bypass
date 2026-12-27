@@ -11,7 +11,7 @@
   <div class="popup" id="nxtkPopup">
     <section class="popup-view popup-main-view is-active" id="popupMainView" aria-hidden="false">
       <div class="popup-header">
-        <svg class="popup-logo" viewBox="0 0 24 24" aria-hidden="true"><path d="M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z"/></svg>
+        <span class="popup-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z"/></svg></span>
         <h1 class="popup-title">NexusMods Bypass</h1>
         <span class="popup-version">v—</span>
       </div>
@@ -30,6 +30,7 @@
       <div class="popup-tab-panel is-active" id="panelControls" role="tabpanel" aria-labelledby="tabControls">
         <div class="popup-switches">
           <label class="popup-toggle-row">
+            <span class="popup-toggle-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 21h-1l1-7H7.5c-.88 0-.33-.75-.31-.78C8.48 10.94 10.42 7.54 13.01 3h1l-1 7h3.51c.4 0 .62.19.4.66C12.97 17.55 11 21 11 21Z"/></svg></span>
             <span class="popup-toggle-text" data-i18n="setAutoStartDownloadLabel">Start downloads automatically</span>
             <span class="nxtk-toggle">
               <input type="checkbox" data-key="AutoStartDownload">
@@ -37,6 +38,7 @@
             </span>
           </label>
           <label class="popup-toggle-row">
+            <span class="popup-toggle-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18l8.5-6L6 6v12ZM16 6v12h2V6h-2Z"/></svg></span>
             <span class="popup-toggle-text" data-i18n="setSkipRequirementsLabel">Skip requirement screens</span>
             <span class="nxtk-toggle">
               <input type="checkbox" data-key="SkipRequirements">
@@ -44,6 +46,7 @@
             </span>
           </label>
           <label class="popup-toggle-row">
+            <span class="popup-toggle-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 0 1 5 5c0 .65-.13 1.26-.36 1.83l2.92 2.92A11.8 11.8 0 0 0 22.99 12C21.27 7.61 17 4.5 12 4.5c-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7ZM2 4.27l2.28 2.28.46.46A11.8 11.8 0 0 0 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27ZM7.53 9.8l1.55 1.55a3 3 0 0 0 3.57 3.57l1.55 1.55A5 5 0 0 1 7.53 9.8Zm4.31-.78 3.15 3.15.02-.16a3 3 0 0 0-3-3l-.17.01Z"/></svg></span>
             <span class="popup-toggle-text" data-i18n="setHidePremiumUpsellsLabel">Hide ads and Premium panels</span>
             <span class="nxtk-toggle">
               <input type="checkbox" data-key="HidePremiumUpsells">
@@ -51,6 +54,7 @@
             </span>
           </label>
           <label class="popup-toggle-row">
+            <span class="popup-toggle-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12.87 15.07-2.54-2.51.03-.03A17.5 17.5 0 0 0 14.07 6H17V4h-7V2H8v2H1v2h11.17C11.5 7.92 10.44 9.75 9 11.35A15.7 15.7 0 0 1 6.69 8h-2c.73 1.63 1.73 3.17 2.98 4.56l-5.09 5.02L4 19l5-5 3.11 3.11.76-2.04ZM18.5 10h-2L12 22h2l1.12-3h4.75L21 22h2l-4.5-12Zm-2.62 7 1.62-4.33L19.12 17h-3.24Z"/></svg></span>
             <span class="popup-toggle-text" data-i18n="setForceEnglishLabel">Always use English</span>
             <span class="nxtk-toggle">
               <input type="checkbox" data-key="ForceEnglish">
@@ -60,8 +64,8 @@
         </div>
 
         <div class="popup-actions">
-          <button class="nxtk-btn nxtk-btn-primary" id="openSettings" data-i18n="btnPageSettings">All settings</button>
-          <button class="nxtk-btn" id="goToNexus" data-i18n="btnGoNexus">NexusMods</button>
+          <button class="nxtk-btn nxtk-btn-primary" id="openSettings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.14 12.94a7 7 0 0 0 .05-.94 7 7 0 0 0-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7 7 0 0 0-1.62-.94l-.36-2.54A.48.48 0 0 0 13.92 2.4h-3.84a.47.47 0 0 0-.47.41l-.36 2.54a7.4 7.4 0 0 0-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87a.47.47 0 0 0 .12.61l2.03 1.58a7.3 7.3 0 0 0 0 1.88l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54a7.4 7.4 0 0 0 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.47.47 0 0 0-.12-.61l-2.01-1.58ZM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2Z"/></svg><span data-i18n="btnPageSettings">All settings</span></button>
+          <button class="nxtk-btn" id="goToNexus"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7ZM19 19H5V5h7V3H5a2 2 0 0 0-2 2v14c0 1.1.89 2 2 2h14a2 2 0 0 0 2-2v-7h-2v7Z"/></svg><span data-i18n="btnGoNexus">NexusMods</span></button>
         </div>
 
         <div class="popup-queues" id="popupQueues" hidden>
@@ -112,14 +116,18 @@
             <li data-i18n="helpStep2">Press Mod manager download or Manual download as you normally would.</li>
             <li data-i18n="helpStep3">The extension resolves the link in the background and skips the wait, the ad panel and the requirement screens.</li>
           </ol>
-          <p data-i18n="helpSignIn">You must be signed in to your Nexus Mods account. Signed out, Nexus answers with a verification page instead of a download link.</p>
         </section>
+        <p class="popup-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4Z"/></svg><span data-i18n="helpSignIn">You must be signed in to your Nexus Mods account. Signed out, Nexus answers with a verification page instead of a download link.</span></p>
       </div>
 
       <div class="popup-status" id="popupStatus" role="status" aria-live="polite" hidden></div>
 
       <button class="popup-support-entry" id="openSupport" type="button" aria-controls="popupSupportView" aria-expanded="false">
-        <span data-i18n="supportEntryTitle">Support and take part</span>
+        <span class="popup-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35 10.55 20.03C5.4 15.36 2 12.27 2 8.5 2 5.41 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.08C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.41 22 8.5c0 3.77-3.4 6.86-8.55 11.54L12 21.35Z"/></svg></span>
+        <span class="popup-support-copy">
+          <strong data-i18n="supportEntryTitle">Support the project</strong>
+          <small data-i18n="supportEntrySubtitle">Free for everyone, with no ads</small>
+        </span>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9.29 6.71 5.3 5.29-5.3 5.29 1.42 1.42L17.41 12l-6.7-6.71-1.42 1.42Z"/></svg>
       </button>
     </section>
@@ -129,25 +137,27 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.42-1.41L7.83 13H20v-2Z"/></svg>
         <span data-i18n="supportBack">Back</span>
       </button>
-      <h1 id="supportHeading" data-i18n="supportEntryTitle">Support and take part</h1>
-      <p class="support-about" data-i18n="supportAbout">I'm Thomas (thomasthanos). I make and maintain this extension. It is free, has no ads, and its source code is public.</p>
+      <div class="support-hero">
+        <span class="popup-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21.35 10.55 20.03C5.4 15.36 2 12.27 2 8.5 2 5.41 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.08C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.41 22 8.5c0 3.77-3.4 6.86-8.55 11.54L12 21.35Z"/></svg></span>
+        <h1 id="supportHeading" data-i18n="supportEntryTitle">Support the project</h1>
+        <p data-i18n="supportAbout">I'm Thomas, and I make this extension. It is free, has no ads, and its source code is public.</p>
+      </div>
 
-      <h2 data-i18n="supportFreeTitle">Take part</h2>
-      <ul class="support-links">
-        <li><a href="https://github.com/thomasthanos/nexusmods-bypass" target="_blank" rel="noopener noreferrer" data-i18n="supportGithub">Star on GitHub</a></li>
-        <li><a href="../report-page/report.html" target="_blank" rel="noopener noreferrer" data-i18n="btnSendReport">Send bug report</a></li>
-        <li><a href="https://github.com/thomasthanos/nexusmods-bypass/blob/main/.github/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer" data-i18n="supportContribute">Contribute code or translations</a></li>
-        <li id="supportReview" hidden><a href="https://chromewebstore.google.com/detail/nexusmods-bypass/chfghiknjhpcncpcjopglefnckckdlpj/reviews" target="_blank" rel="noopener noreferrer"></a></li>
+      <ul class="support-cards" aria-label="Support with money" data-i18n-aria-label="supportMoneyTitle">
+        <li><a class="support-github" href="https://github.com/sponsors/thomasthanos" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.08.63-1.33-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.5 9.5 0 0 1 5 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></svg><span>GitHub Sponsors</span></a></li>
+        <li><a class="support-patreon" href="https://patreon.com/ThomasT2873" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22.957 7.21c-.004-3.064-2.391-5.576-5.191-6.482-3.478-1.125-8.064-.962-11.384.604C2.357 3.231 1.093 7.391 1.046 11.54c-.039 3.411.302 12.396 5.369 12.46 3.765.047 4.326-4.804 6.068-7.141 1.24-1.662 2.836-2.132 4.801-2.618 3.376-.836 5.678-3.501 5.673-7.031Z"/></svg><span>Patreon</span></a></li>
+        <li><a class="support-coffee" href="https://buymeacoffee.com/thomasthan2" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.216 6.415l-.132-.666c-.119-.598-.388-1.163-1.001-1.379-.197-.069-.42-.098-.57-.241-.152-.143-.196-.366-.231-.572-.065-.378-.125-.756-.192-1.133-.057-.325-.102-.69-.25-.987-.195-.4-.597-.634-.996-.788a5.723 5.723 0 00-.626-.194c-1-.263-2.05-.36-3.077-.416a25.834 25.834 0 00-3.7.062c-.915.083-1.88.184-2.75.5-.318.116-.646.256-.888.501-.297.302-.393.77-.177 1.146.154.267.415.456.692.58.36.162.737.284 1.123.366 1.075.238 2.189.331 3.287.37 1.218.05 2.437.01 3.65-.118.299-.033.598-.073.896-.119.352-.054.578-.513.474-.834-.124-.383-.457-.531-.834-.473-.466.074-.96.108-1.382.146-1.177.08-2.358.082-3.536.006a22.228 22.228 0 01-1.157-.107c-.086-.01-.18-.025-.258-.036-.243-.036-.484-.08-.724-.13-.111-.027-.111-.185 0-.212h.005c.277-.06.557-.108.838-.147h.002c.131-.009.263-.032.394-.048a25.076 25.076 0 013.426-.12c.674.019 1.347.067 2.017.144l.228.031c.267.04.533.088.798.145.392.085.895.113 1.07.542.055.137.08.288.111.431l.319 1.484a.237.237 0 01-.199.284h-.003c-.037.006-.075.01-.112.015a36.704 36.704 0 01-4.743.295 37.059 37.059 0 01-4.699-.304c-.14-.017-.293-.042-.417-.06-.326-.048-.649-.108-.973-.161-.393-.065-.768-.032-1.123.161-.29.16-.527.404-.675.701-.154.316-.199.66-.267 1-.069.34-.176.707-.135 1.056.087.753.613 1.365 1.37 1.502a39.69 39.69 0 0011.343.376.483.483 0 01.535.53l-.071.697-1.018 9.907c-.041.41-.047.832-.125 1.237-.122.637-.553 1.028-1.182 1.171-.577.131-1.165.2-1.756.205-.656.004-1.31-.025-1.966-.022-.699.004-1.556-.06-2.095-.58-.475-.458-.54-1.174-.605-1.793l-.731-7.013-.322-3.094c-.037-.351-.286-.695-.678-.678-.336.015-.718.3-.678.679l.228 2.185.949 9.112c.147 1.344 1.174 2.068 2.446 2.272.742.12 1.503.144 2.257.156.966.016 1.942.053 2.892-.122 1.408-.258 2.465-1.198 2.616-2.657.34-3.332.683-6.663 1.024-9.995l.215-2.087a.484.484 0 01.39-.426c.402-.078.787-.212 1.074-.518.455-.488.546-1.124.385-1.766zm-1.478.772c-.145.137-.363.201-.578.233-2.416.359-4.866.54-7.308.46-1.748-.06-3.477-.254-5.207-.498-.17-.024-.353-.055-.47-.18-.22-.236-.111-.71-.054-.995.052-.26.152-.609.463-.646.484-.057 1.046.148 1.526.22.577.088 1.156.159 1.737.212 2.48.226 5.002.19 7.472-.14.45-.06.899-.13 1.345-.21.399-.072.84-.206 1.08.206.166.281.188.657.162.974a.544.544 0 01-.169.364zm-6.159 3.9c-.862.37-1.84.788-3.109.788a5.884 5.884 0 01-1.569-.217l.877 9.004c.065.78.717 1.38 1.5 1.38 0 0 1.243.065 1.658.065.447 0 1.786-.065 1.786-.065.783 0 1.434-.6 1.499-1.38l.94-9.95a3.996 3.996 0 00-1.322-.238c-.826 0-1.491.284-2.26.613z"/></svg><span>Buy Me a Coffee</span></a></li>
+        <li><a class="support-kofi" href="https://ko-fi.com/thomasth" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.351 2.715c-2.7 0-4.986.025-6.83.26C2.078 3.285 0 5.154 0 8.61c0 3.506.182 6.13 1.585 8.493 1.584 2.701 4.233 4.182 7.662 4.182h.83c4.209 0 6.494-2.234 7.637-4a9.5 9.5 0 0 0 1.091-2.338C21.792 14.688 24 12.22 24 9.208v-.415c0-3.247-2.13-5.507-5.792-5.87-1.558-.156-2.65-.208-6.857-.208m0 1.947c4.208 0 5.09.052 6.571.182 2.624.311 4.13 1.584 4.13 4v.39c0 2.156-1.792 3.844-3.87 3.844h-.935l-.156.649c-.208 1.013-.597 1.818-1.039 2.546-.909 1.428-2.545 3.064-5.922 3.064h-.805c-2.571 0-4.831-.883-6.078-3.195-1.09-2-1.298-4.155-1.298-7.506 0-2.181.857-3.402 3.012-3.714 1.533-.233 3.559-.26 6.39-.26m6.547 2.287c-.416 0-.65.234-.65.546v2.935c0 .311.234.545.65.545 1.324 0 2.051-.754 2.051-2s-.727-2.026-2.052-2.026m-10.39.182c-1.818 0-3.013 1.48-3.013 3.142 0 1.533.858 2.857 1.949 3.897.727.701 1.87 1.429 2.649 1.896a1.47 1.47 0 0 0 1.507 0c.78-.467 1.922-1.195 2.623-1.896 1.117-1.039 1.974-2.364 1.974-3.897 0-1.662-1.247-3.142-3.039-3.142-1.065 0-1.792.545-2.338 1.298-.493-.753-1.246-1.298-2.312-1.298"/></svg><span>Ko-fi</span></a></li>
+        <li><a class="support-paypal" href="https://www.paypal.com/paypalme/Thomasthanos" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.607 4.653H8.941L6.645 19.251H1.82L4.862 0h7.995c3.754 0 6.375 2.294 6.473 5.513-.648-.478-2.105-.86-3.722-.86m6.57 5.546c0 3.41-3.01 6.853-6.958 6.853h-2.493L11.595 24H6.74l1.845-11.538h3.592c4.208 0 7.346-3.634 7.153-6.949a5.24 5.24 0 0 1 2.848 4.686M9.653 5.546h6.408c.907 0 1.942.222 2.363.541-.195 2.741-2.655 5.483-6.441 5.483H8.714Z"/></svg><span>PayPal</span></a></li>
+        <li><a class="support-revolut" href="https://revolut.me/thomas2873" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.9133 6.9566C20.9133 3.1208 17.7898 0 13.9503 0H2.424v3.8605h10.9782c1.7376 0 3.177 1.3651 3.2087 3.043.016.84-.2994 1.633-.8878 2.2324-.5886.5998-1.375.9303-2.2144.9303H9.2322a.2756.2756 0 0 0-.2755.2752v3.431c0 .0585.018.1142.052.1612L16.2646 24h5.3114l-7.2727-10.094c3.6625-.1838 6.61-3.2612 6.61-6.9494zM6.8943 5.9229H2.424V24h4.4704z"/></svg><span>Revolut</span></a></li>
       </ul>
 
-      <h2 data-i18n="supportMoneyTitle">Support with money</h2>
-      <ul class="support-links support-money">
-        <li><a href="https://github.com/sponsors/thomasthanos" target="_blank" rel="noopener noreferrer">GitHub Sponsors</a></li>
-        <li><a href="https://patreon.com/ThomasT2873" target="_blank" rel="noopener noreferrer">Patreon</a></li>
-        <li><a href="https://buymeacoffee.com/thomasthan2" target="_blank" rel="noopener noreferrer">Buy Me a Coffee</a></li>
-        <li><a href="https://ko-fi.com/thomasth" target="_blank" rel="noopener noreferrer">Ko-fi</a></li>
-        <li><a href="https://www.paypal.com/paypalme/Thomasthanos" target="_blank" rel="noopener noreferrer">PayPal</a></li>
-        <li><a href="https://revolut.me/thomas2873" target="_blank" rel="noopener noreferrer">Revolut</a></li>
+      <h2 data-i18n="supportFreeTitle">Help for free</h2>
+      <ul class="support-free">
+        <li><a href="https://github.com/thomasthanos/nexusmods-bypass" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27Z"/></svg><span data-i18n="supportGithub">Star on GitHub</span></a></li>
+        <li><a href="../report-page/report.html" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg><span data-i18n="btnSendReport">Send bug report</span></a></li>
+        <li><a href="https://github.com/thomasthanos/nexusmods-bypass/blob/main/.github/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.4 16.6 4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4Zm5.2 0 4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4Z"/></svg><span data-i18n="supportContribute">Contribute code or translations</span></a></li>
+        <li id="supportReview" hidden><a href="https://chromewebstore.google.com/detail/nexusmods-bypass/chfghiknjhpcncpcjopglefnckckdlpj/reviews" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2ZM7 9h10v2H7V9Zm7 5H7v-2h7v2Zm3-6H7V6h10v2Z"/></svg><span></span></a></li>
       </ul>
 
       <p class="support-promise" data-i18n="supportPromise">Support is completely optional. It never unlocks or restricts features.</p>

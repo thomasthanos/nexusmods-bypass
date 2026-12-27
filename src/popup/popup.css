@@ -20,7 +20,8 @@ html { scrollbar-width: thin; }
 body { overflow-x: hidden; }
 [hidden] { display: none !important; }
 
-.popup { padding: 14px 16px 8px; }
+/* A warm light from above, painted once: no blur and nothing that moves. */
+.popup { padding: 14px 16px 8px; background: radial-gradient(130% 210px at 85% -50px, rgba(217, 143, 64, .22), transparent) no-repeat; }
 
 .popup-view.is-active, .popup-tab-panel.is-active { animation: popup-appear 0.16s ease both; }
 @keyframes popup-appear {
@@ -31,12 +32,23 @@ body { overflow-x: hidden; }
 .popup-header {
   display: flex;
   align-items: center;
-  gap: 9px;
-  margin-bottom: 12px;
+  gap: 11px;
+  margin-bottom: 13px;
 }
-.popup-logo { width: 22px; height: 22px; flex: none; fill: var(--nxtk-accent); }
-.popup-title { flex: 1; min-width: 0; color: var(--nxtk-text-bright); font-size: 15px; font-weight: 700; }
-.popup-version { flex: none; color: var(--nxtk-text-dim); font-size: 11.5px; }
+/* The amber tile: the logo in the header, the heart where support is. */
+.popup-badge {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--nxtk-raised-accent);
+  box-shadow: var(--nxtk-raised-accent-edge), 0 3px 12px rgba(217, 143, 64, .3);
+}
+.popup-badge svg { width: 20px; height: 20px; fill: var(--nxtk-on-accent); }
+.popup-title { flex: 1; min-width: 0; color: var(--nxtk-text-bright); font-size: 16px; font-weight: 700; }
+.popup-version { flex: none; padding: 3px 9px; border: 1px solid rgba(217, 143, 64, .4); border-radius: 999px; background: var(--nxtk-accent-soft); color: var(--nxtk-accent-hover); font-size: 11.5px; font-weight: 600; }
 
 .popup-tabs {
   display: grid;
@@ -81,21 +93,34 @@ body { overflow-x: hidden; }
 .popup-toggle-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 42px;
-  padding: 8px 12px;
+  gap: 11px;
+  min-height: 46px;
+  padding: 8px 12px 8px 10px;
   cursor: pointer;
 }
 .popup-toggle-row + .popup-toggle-row { border-top: 1px solid var(--nxtk-border); }
 .popup-toggle-row:hover { background: var(--nxtk-surface-high); }
 .popup-toggle-text { flex: 1; min-width: 0; line-height: 1.35; }
+/* It lights up with its switch. */
+.popup-toggle-icon {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, .06);
+  color: var(--nxtk-text-dim);
+  transition: color .15s ease, background-color .15s ease;
+}
+.popup-toggle-icon svg { width: 17px; height: 17px; fill: currentColor; }
+.popup-toggle-row:has(input:checked) .popup-toggle-icon { background: var(--nxtk-accent-soft); color: var(--nxtk-accent-hover); }
 
 .popup-actions, .popup-help-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .popup-actions { margin-top: 12px; }
 .popup-help-actions { display: grid; gap: 8px; margin-bottom: 12px; }
 /* Two in a row: less space at the sides, so that their labels keep to one line in a wide font too. */
-.popup-help-row .nxtk-btn { gap: 6px; padding-inline: 8px; }
+:is(.popup-actions, .popup-help-row) .nxtk-btn { gap: 6px; padding-inline: 8px; }
 
 /* "Report on GitHub" opens a menu of the issue forms (bug, feature request, question). */
 .popup-menu-wrap { position: relative; display: grid; min-width: 0; }
@@ -170,27 +195,30 @@ body { overflow-x: hidden; }
 .popup-queue-progress { font-size: 11.5px; line-height: 1.35; color: var(--nxtk-text-dim); }
 .popup-queue-row .nxtk-btn { flex: none; min-height: 30px; padding: 4px 12px; font-size: 12px; }
 
-/* The one way in to the support screen. It is quiet on purpose: the extension never asks. */
+/* The one way in to the support screen. It opens nothing by itself: the extension never asks. */
 .popup-support-entry {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 11px;
   width: 100%;
-  min-height: 38px;
-  margin-top: 8px;
-  padding: 8px 10px 8px 12px;
-  border: 0;
-  border-radius: var(--nxtk-radius-xs);
-  background: none;
-  color: var(--nxtk-text-dim);
+  min-height: 52px;
+  margin: 12px 0 8px;
+  padding: 8px 12px 8px 9px;
+  border: 1px solid rgba(217, 143, 64, .34);
+  border-radius: var(--nxtk-radius);
+  background: linear-gradient(100deg, rgba(217, 143, 64, .2), rgba(217, 143, 64, .05) 60%), var(--nxtk-surface);
+  color: var(--nxtk-text);
   font: inherit;
-  font-size: 12.5px;
   text-align: left;
   cursor: pointer;
+  transition: border-color .15s ease;
 }
-.popup-support-entry:hover { color: var(--nxtk-text-bright); background: var(--nxtk-surface); }
-.popup-support-entry svg { width: 16px; height: 16px; flex: none; fill: currentColor; }
+.popup-support-entry:hover { border-color: rgba(240, 180, 101, .75); }
+.popup-support-copy { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.popup-support-copy strong { color: var(--nxtk-text-bright); font-size: 13px; line-height: 1.3; }
+.popup-support-copy small { color: var(--nxtk-text-dim); font-size: 12px; line-height: 1.35; }
+.popup-support-entry > svg { width: 17px; height: 17px; flex: none; fill: var(--nxtk-accent-hover); transition: transform .15s ease; }
+.popup-support-entry:hover > svg { transform: translateX(2px); }
 
 .support-back {
   display: inline-flex;
@@ -211,54 +239,87 @@ body { overflow-x: hidden; }
 .support-back:hover { color: var(--nxtk-text-bright); background: var(--nxtk-surface); }
 .support-back svg { width: 17px; height: 17px; fill: currentColor; }
 
-.popup-support-view h1 { margin: 6px 0 5px; color: var(--nxtk-text-bright); font-size: 17px; line-height: 1.25; }
-.popup-support-view h2 { margin: 14px 2px 6px; color: var(--nxtk-text-dim); font-size: 12px; font-weight: 600; }
-.support-about { font-size: 12.5px; line-height: 1.5; }
-.support-promise { margin: 12px 2px 6px; color: var(--nxtk-text-dim); font-size: 12px; line-height: 1.45; }
+.support-hero { display: grid; justify-items: center; margin-top: -14px; text-align: center; }
+.support-hero .popup-badge { width: 56px; height: 56px; border-radius: 17px; box-shadow: var(--nxtk-raised-accent-edge), 0 0 0 6px rgba(217, 143, 64, .1), 0 0 30px rgba(217, 143, 64, .4); }
+.support-hero .popup-badge svg { width: 28px; height: 28px; }
+.support-hero h1 { margin-top: 13px; color: var(--nxtk-text-bright); font-size: 18px; line-height: 1.25; }
+.support-hero p { max-width: 320px; margin-top: 4px; font-size: 12.5px; line-height: 1.45; text-wrap: balance; }
 
-/* One flat panel; the gap shows the panel's own colour as a line between the links. */
-.support-links {
-  display: grid;
-  gap: 1px;
-  overflow: hidden;
-  border: 1px solid var(--nxtk-border);
-  border-radius: var(--nxtk-radius);
-  background: var(--nxtk-border);
-  list-style: none;
-}
-.support-money { grid-template-columns: 1fr 1fr; }
-.support-links a {
+.support-cards, .support-free { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; list-style: none; }
+.support-cards { margin-top: 14px; }
+:is(.support-cards, .support-free) a {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   height: 100%;
-  min-height: 36px;
-  padding: 8px 12px;
+  min-height: 48px;
+  padding: 8px 10px;
+  border: 1px solid var(--nxtk-border);
+  border-radius: var(--nxtk-radius);
   background: var(--nxtk-surface);
-  color: var(--nxtk-text);
+  color: var(--nxtk-text-bright);
   font-size: 12.5px;
-  line-height: 1.3;
+  font-weight: 600;
+  line-height: 1.25;
   text-decoration: none;
+  transition: border-color .15s ease, background-color .15s ease;
 }
-.support-links a:hover { background: var(--nxtk-surface-high); color: var(--nxtk-text-bright); }
-.support-links a:focus-visible, .popup-support-entry:focus-visible { outline-offset: -2px; }
-.support-links a::after {
-  content: "";
-  width: 13px;
-  height: 13px;
+:is(.support-cards, .support-free) span { min-width: 0; }
+/* Each service in its own colour: --brand is the tile of its mark and, on hover, the light on the card. */
+.support-cards svg {
+  width: 32px;
+  height: 32px;
   flex: none;
-  background: currentColor;
-  opacity: .6;
-  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M14 3v2h3.6l-9.8 9.8 1.4 1.4L19 6.4V10h2V3h-7ZM5 5h6V3H5a2 2 0 0 0-2 2v14c0 1.1.9 2 2 2h14a2 2 0 0 0 2-2v-6h-2v6H5V5Z'/></svg>") center / contain no-repeat;
+  padding: 7px;
+  border-radius: 9px;
+  fill: var(--mark, #fff);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .16), transparent 55%), var(--brand);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .24), 0 3px 8px rgba(0, 0, 0, .35);
 }
+.support-cards a:hover { border-color: color-mix(in srgb, var(--brand) 60%, #fff 25%); background: color-mix(in srgb, var(--brand) 16%, var(--nxtk-surface)); }
+.support-github { --brand: #3d444d; }
+.support-patreon { --brand: #f1465a; }
+.support-coffee { --brand: #ffdd00; --mark: #1d1409; }
+.support-kofi { --brand: #ff6433; }
+.support-paypal { --brand: #0a5fc4; }
+.support-revolut { --brand: #6a45e0; }
 
-.popup-help { padding: 12px 14px; font-size: 12px; line-height: 1.5; }
-.popup-help h2 { margin-bottom: 8px; color: var(--nxtk-text-bright); font-size: 13px; font-weight: 600; }
-.popup-help ol { padding-left: 17px; color: var(--nxtk-text-dim); }
-.popup-help li + li { margin-top: 4px; }
-.popup-help li::marker { color: var(--nxtk-accent-hover); font-weight: 700; }
-.popup-help p { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--nxtk-border); }
+.popup-support-view h2 { display: flex; align-items: center; gap: 10px; margin: 14px 0 8px; color: var(--nxtk-text-dim); font-size: 12px; font-weight: 600; }
+.popup-support-view h2::before, .popup-support-view h2::after { content: ""; flex: 1; height: 1px; background: var(--nxtk-border); }
+/* Three in a row; two by two with the store's reviews. */
+.support-free:not(:has(#supportReview:not([hidden]))) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.support-free:not(:has(#supportReview:not([hidden]))) a { flex-direction: column; justify-content: center; gap: 6px; padding-inline: 6px; text-align: center; }
+.support-free a { min-height: 42px; color: var(--nxtk-text); font-size: 12px; }
+.support-free a:hover { border-color: rgba(240, 180, 101, .6); background: var(--nxtk-surface-high); color: var(--nxtk-text-bright); }
+.support-free svg { width: 18px; height: 18px; flex: none; fill: var(--nxtk-accent-hover); }
+.support-promise { margin: 12px 2px 6px; color: var(--nxtk-text-dim); font-size: 12px; line-height: 1.4; text-align: center; text-wrap: balance; }
+
+.popup-help { padding: 11px 14px; font-size: 12.5px; line-height: 1.45; }
+.popup-help h2 { margin-bottom: 10px; color: var(--nxtk-text-bright); font-size: 13px; font-weight: 600; }
+.popup-help ol { counter-reset: step; list-style: none; }
+.popup-help li { counter-increment: step; position: relative; min-height: 24px; padding: 2px 0 0 34px; }
+.popup-help li + li { margin-top: 7px; }
+.popup-help li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 1px solid rgba(240, 180, 101, .45);
+  border-radius: 50%;
+  background: var(--nxtk-accent-soft);
+  color: var(--nxtk-accent-hover);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+/* The line from one step to the next. */
+.popup-help li:not(:last-child)::after { content: ""; position: absolute; top: 27px; bottom: -4px; left: 11.5px; width: 1px; background: rgba(240, 180, 101, .28); }
+.popup-note { display: flex; align-items: flex-start; gap: 10px; margin-top: 8px; padding: 9px 12px; border: 1px solid rgba(124, 200, 255, .24); border-radius: var(--nxtk-radius); background: rgba(124, 200, 255, .07); font-size: 12px; line-height: 1.45; }
+.popup-note svg { width: 18px; height: 18px; flex: none; fill: var(--nxtk-info); }
 
 .nxtk-tooltip {
   position: fixed;
@@ -295,4 +356,6 @@ body { overflow-x: hidden; }
 
 @media (forced-colors: active) {
   .popup-tab[aria-selected="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  :is(.popup-badge, .support-free, .popup-support-entry, .popup-note) svg { fill: currentColor; }
+  .popup-badge { color: CanvasText; border: 1px solid; }
 }

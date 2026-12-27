@@ -1488,17 +1488,20 @@
     "description": "Setting description."
   },
   "supportEntryTitle": {
-    "message": "Support and take part"
+    "message": "Support the project"
+  },
+  "supportEntrySubtitle": {
+    "message": "Free for everyone, with no ads"
   },
   "supportAbout": {
-    "message": "I'm Thomas (thomasthanos). I make and maintain this extension. It is free, has no ads, and its source code is public.",
-    "description": "Support screen, under the title. Thomas is the author; keep the name and the account name as they are. The source code can be read by everybody, but the licence is not an open-source licence: do not write \"open source\"."
+    "message": "I'm Thomas, and I make this extension. It is free, has no ads, and its source code is public.",
+    "description": "Support screen, under the title. Thomas is the author; keep the name as it is. The source code can be read by everybody, but the licence is not an open-source licence: do not write \"open source\"."
   },
   "supportBack": {
     "message": "Back"
   },
   "supportFreeTitle": {
-    "message": "Take part"
+    "message": "Help for free"
   },
   "supportGithub": {
     "message": "Star on GitHub"
