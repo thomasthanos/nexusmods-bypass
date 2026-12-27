@@ -77,6 +77,9 @@ html, body {
 
 .popup-view {
   max-height: var(--popup-view-max-h);
+  /* Room for the focus ring of what touches the edge, which the scrolling box would cut off. */
+  margin: 0 -5px;
+  padding: 0 5px 5px;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
@@ -142,10 +145,7 @@ html, body {
 .popup-title {
   font-size: 15px;
   font-weight: 700;
-  background: linear-gradient(135deg, #fff, var(--nxtk-accent-hover));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
+  color: var(--nxtk-text-bright);
   letter-spacing: -0.01em;
   user-select: none;
   -webkit-user-select: none;
@@ -246,9 +246,7 @@ html, body {
 }
 
 .popup-tab:focus-visible {
-  outline: 2px solid var(--nxtk-accent);
   outline-offset: -2px;
-  box-shadow: none;
 }
 
 .popup-tab-panel[hidden] { display: none; }
@@ -287,8 +285,7 @@ html, body {
   margin-bottom: 0;
 }
 
-.popup-toggle-row:hover,
-.popup-toggle-row:focus-within {
+.popup-toggle-row:hover {
   background: rgba(217, 143, 64, 0.09);
   box-shadow: inset 0 0 0 1px rgba(217, 143, 64, 0.26);
 }
@@ -359,9 +356,8 @@ html, body {
 .popup-menu [role="menuitem"]:focus-visible {
   background: rgba(217, 143, 64, .14);
   color: var(--nxtk-text-bright);
-  outline: none;
 }
-.popup-menu [role="menuitem"]:focus-visible { box-shadow: inset 0 0 0 1px rgba(217, 143, 64, .6); }
+.popup-menu [role="menuitem"]:focus-visible { outline-offset: -2px; }
 .popup-menu-title { font-size: 12.5px; font-weight: 600; line-height: 1.25; }
 .popup-menu-desc { font-size: 11px; line-height: 1.35; color: var(--nxtk-text-dim); }
 /* Between the bug report (an issue) and the items that open GitHub Discussions. */
@@ -427,12 +423,6 @@ html, body {
     inset 0 1px 3px rgba(0, 0, 0, .26),
     inset 0 -1px 0 rgba(255, 255, 255, .08),
     0 1px 2px rgba(0, 0, 0, .2);
-}
-.popup-help-primary:focus-visible,
-.popup-help-secondary:focus-visible,
-.popup-actions .popup-btn:focus-visible {
-  outline: 2px solid var(--nxtk-accent);
-  outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
   .popup-help-primary, .popup-help-secondary, .popup-actions .popup-btn { transition: none; }

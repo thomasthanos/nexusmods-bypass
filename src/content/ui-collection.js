@@ -1150,20 +1150,16 @@
       </div>
 
       <div class="nxtk-progress-area" id="nxtk-progress-area">
-        <div class="nxtk-progress-head">
-          <div class="nxtk-panel-label">${L('deckProgress', 'Progress')}</div>
-          <span class="nxtk-badge nxtk-badge-outline">${L('deckAdaptivePacing', 'Adaptive Pacing')}</span>
+        <div class="nxtk-progress-head" aria-hidden="true">
+          <span class="nxtk-progress-status" id="nxtk-status-text">${L('statusDownloading', 'Downloading...')}</span>
+          <span id="nxtk-count">0/0</span>
+          <span class="nxtk-progress-pct" id="nxtk-pct">0%</span>
         </div>
         <div class="nxtk-progress-row">
           <div class="nxtk-progress-bar-wrap" id="nxtk-progress-bar" role="progressbar"
                aria-label="${L('ariaProgress', 'Collection download progress')}"
                aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="">
             <div class="nxtk-progress-fill" id="nxtk-progress-fill"></div>
-            <div class="nxtk-progress-labels" aria-hidden="true">
-              <span class="nxtk-progress-pct" id="nxtk-pct">0%</span>
-              <span class="nxtk-progress-status" id="nxtk-status-text">${L('statusDownloading', 'Downloading...')}</span>
-              <span class="nxtk-progress-count" id="nxtk-count">0/0</span>
-            </div>
           </div>
           <div class="nxtk-progress-controls">
             <button class="nxtk-btn nxtk-btn-icon" id="nxtk-play-pause" title="${L('tipPauseResume', 'Pause/Resume')}" aria-label="${L('ariaPause', 'Pause download')}">${svgIcon('pause')}</button>

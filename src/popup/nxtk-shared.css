@@ -3,6 +3,8 @@
   --nxtk-accent: #d98f40;
   --nxtk-accent-hover: #ecaa5a;
   --nxtk-accent-dim: #b87a30;
+  --nxtk-on-accent: #1d1409;
+  --nxtk-focus: #f4c47e;
   --nxtk-accent-soft: rgba(217, 143, 64, 0.18);
   --nxtk-accent-border: rgba(217, 143, 64, 0.45);
   --nxtk-accent-glow: 0 0 24px rgba(217, 143, 64, 0.35);
@@ -67,7 +69,7 @@
   --nxtk-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
 
   --nxtk-text: #ececf3;
-  --nxtk-text-dim: #8a8a99;
+  --nxtk-text-dim: #a9abba;
   --nxtk-text-muted: rgba(236, 234, 242, 0.62);
   --nxtk-text-bright: #ffffff;
 
@@ -180,7 +182,7 @@
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.18), transparent 50%),
     linear-gradient(135deg, var(--nxtk-accent-hover), var(--nxtk-accent-dim));
-  color: #fff;
+  color: var(--nxtk-on-accent);
   box-shadow:
     inset 0 1.2px 0 rgba(255, 255, 255, 0.55),
     inset 0 -1px 0 rgba(0, 0, 0, 0.4),
@@ -247,7 +249,7 @@
 
 .nxtk-badge-accent {
   background: linear-gradient(135deg, var(--nxtk-accent-hover), var(--nxtk-accent-dim));
-  color: #fff;
+  color: var(--nxtk-on-accent);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.4),
     inset 0 -1px 0 rgba(0, 0, 0, 0.3),
@@ -272,11 +274,16 @@
   flex-shrink: 0;
 }
 
+/* The input lies over its track, so the browser's own scrolling and touch help find it where the switch is. */
 .nxtk-toggle input {
-  opacity: 0;
-  width: 0;
-  height: 0;
   position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .nxtk-toggle-track {
@@ -381,8 +388,9 @@ html { scrollbar-width: thin; scrollbar-color: rgba(217, 143, 64, 0.45) transpar
 ::-webkit-scrollbar-thumb:hover { background-color: rgba(236, 170, 90, 0.6); }
 ::-webkit-scrollbar-corner { background: transparent; }
 
-:is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--nxtk-accent-hover);
+:is(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+.nxtk-toggle input:focus-visible + .nxtk-toggle-track {
+  outline: 2px solid var(--nxtk-focus);
   outline-offset: 2px;
 }
 .nxtk-btn { transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .08s ease, box-shadow .15s ease; }
@@ -410,7 +418,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--nxtk-accent); 
 textarea, input[type="text"], input[type="email"], input[type="search"] { transition: border-color .15s ease, box-shadow .15s ease; }
 textarea:hover, input[type="text"]:hover, input[type="email"]:hover, input[type="search"]:hover { border-color: rgba(217, 143, 64, 0.35); }
 textarea:focus-visible, input[type="text"]:focus-visible, input[type="email"]:focus-visible, input[type="search"]:focus-visible {
-  border-color: var(--nxtk-accent); box-shadow: 0 0 0 3px rgba(217, 143, 64, 0.2); outline: none;
+  border-color: var(--nxtk-accent);
 }
 
 @media (prefers-reduced-motion: reduce) {
