@@ -1052,9 +1052,6 @@
     const deckHeading = ndc.external
       ? escapeHtml(String(ndc.displayName || modlistLabel).slice(0, 80))
       : L('deckTitle', 'Collection Downloader');
-    const deckBadge = ndc.external
-      ? escapeHtml(modlistLabel)
-      : L('deckReadyQueue', 'Ready Queue');
     const deckSubtitle = ndc.external
       ? L('dlgWabbajackLead', 'Queue every Nexus file a modlist needs.')
       : L('deckSubtitle', 'Queue full collections, import finished downloads, and tune download pacing from one control surface.');
@@ -1075,14 +1072,14 @@
           <div class="nxtk-deck-kicker">NexusMods Bypass</div>
           <div class="nxtk-deck-title">
             <span class="nxtk-deck-title-main">${svgIcon('download')} ${deckHeading} <span class="nxtk-badge nxtk-badge-accent" id="nxtk-total-mods"></span></span>
-            <span class="nxtk-badge nxtk-badge-outline">${deckBadge}</span>
+            ${ndc.external ? `<span class="nxtk-badge nxtk-badge-outline">${escapeHtml(modlistLabel)}</span>` : ''}
           </div>
           <div class="nxtk-deck-subtitle">${deckSubtitle}</div>
         </div>
       </div>
 
       <div class="nxtk-deck-panels">
-        <div class="nxtk-panel nxtk-panel-compact" id="nxtk-download-method-panel">
+        <div class="nxtk-panel" id="nxtk-download-method-panel">
           <div class="nxtk-panel-label">${L('deckDownloadMethod', 'Download Method')}</div>
           <div class="nxtk-radio-group">${vortexMethodRow}
             <label class="nxtk-radio-label">

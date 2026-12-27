@@ -224,36 +224,6 @@ window.NexusExt = window.NexusExt || {};
     });
   }
 
-  function applyGlassLayers(el) {
-    if (!el || el.dataset.nxtkGlass === '1') return;
-    el.dataset.nxtkGlass = '1';
-
-    const specular = document.createElement('span');
-    specular.className = 'nxtk-glass-specular';
-    specular.setAttribute('aria-hidden', 'true');
-
-    const sheen = document.createElement('span');
-    sheen.className = 'nxtk-glass-sheen';
-    sheen.setAttribute('aria-hidden', 'true');
-
-    el.insertBefore(sheen, el.firstChild);
-    el.insertBefore(specular, el.firstChild);
-  }
-
-  function decorateGlass(root) {
-    if (!root) return root;
-    const selectors = [
-      '.nxtk-deck',
-      '.nxtk-settings-fab'
-    ];
-    selectors.forEach((sel) => {
-      const matches = root.matches?.(sel) ? [root] : [];
-      root.querySelectorAll?.(sel).forEach((el) => matches.push(el));
-      matches.forEach(applyGlassLayers);
-    });
-    return root;
-  }
-
   function prepareToolkitSurface(root) {
     if (!root) return root;
 
@@ -265,8 +235,6 @@ window.NexusExt = window.NexusExt || {};
     root.querySelectorAll('.nxtk-btn, .nxtk-selector-item, .nxtk-dropdown-item, .nxtk-history-option, .nxtk-modal-close, .nxtk-radio-label, .nxtk-mod-item').forEach((el) => {
       el.draggable = false;
     });
-
-    decorateGlass(root);
 
     return root;
   }
@@ -428,7 +396,6 @@ window.NexusExt = window.NexusExt || {};
     anchor.className = 'nxtk-fab-anchor';
     anchor.setAttribute('aria-hidden', 'true');
     host.append(anchor, fab);
-    applyGlassLayers(fab);
     watchFabOverlap(fab);
   }
 
