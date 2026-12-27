@@ -825,6 +825,20 @@ test('popup controls and help: raised actions, compact layout, sentence case, to
   }
 });
 
+// The browser gives a popup at most 600 px, which is 400 of the page's own at 150 % zoom. The rest was cut off.
+test('popup at 150 % zoom: what does not fit can be scrolled to', async () => {
+  const worker = await serviceWorker(context);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 380, height: 400 });
+  await page.goto(`chrome-extension://${new URL(worker.url()).host}/popup/popup.html`);
+  await page.locator('#tabHelp').click();
+  await settle(page);
+  await page.mouse.move(190, 300);
+  await page.mouse.wheel(0, 900);
+  await expect(page.locator('#openSupport')).toBeInViewport({ ratio: 1 });
+  await page.close();
+});
+
 test('popup raised actions retain keyboard focus and reduced-motion press feedback', async () => {
   const worker = await serviceWorker(context);
   const page = await context.newPage();

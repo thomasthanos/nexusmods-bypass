@@ -463,6 +463,7 @@
 
     const stop = document.createElement('button');
     stop.type = 'button';
+    stop.className = 'nxtk-btn';
     stop.textContent = NXTK.t('tipStop', null, 'Stop');
     stop.addEventListener('click', async () => {
       stop.disabled = true;
@@ -482,11 +483,8 @@
     const tabs = document.querySelectorAll('.popup-tab');
     const panels = document.querySelectorAll('.popup-tab-panel');
 
-    document.querySelector('.popup-tabs')?.setAttribute('data-tab', tabId);
-
     tabs.forEach(t => {
       const active = t.id === tabId;
-      t.classList.toggle('is-active', active);
       t.setAttribute('aria-selected', String(active));
       t.tabIndex = active ? 0 : -1;
       if (active && focus) t.focus({ preventScroll: true });
