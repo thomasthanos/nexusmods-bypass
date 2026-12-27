@@ -5,6 +5,26 @@ import { openPage, until, wait, fixture, generatorAnswer, MOD_PAGE } from './hel
 
 const uid = (game, file) => game * 2 ** 32 + file;
 
+// A file's page with Nexus's download card on it, as its web component draws it: everything in a shadow root.
+const CARD_FILE = `${MOD_PAGE}?tab=files&file_id=900001`;
+const FREE_CARDS = '<div id="upsell-cards"><div><p>Slow download. Wait more.</p><button type="button">Slow download</button></div></div>';
+async function openCard(inside, { name = 'HeavyRain Greek V1.0.1', large = false, settings = {}, ...page } = {}) {
+  const opened = openPage({ url: CARD_FILE, settings, ...page });
+  opened.d.querySelector('mod-file-download').remove();
+  opened.d.querySelector('.download-card').remove();
+  // Nexus asks "standard or resumable" only where the browser can write to a file it picks.
+  if (large) opened.w.showSaveFilePicker = () => Promise.reject(new Error('not in tests'));
+  const host = opened.d.createElement('mod-file-download');
+  const attributes = { 'file-id': '900001', filename: name, filesize: large ? '1.5GB' : '12MB', 'filesize-bytes': String(large ? 1.5 * 1024 ** 3 : 12e6),
+    'is-managed-download-enabled': 'true', 'is-nmm-download': 'false', 'user-is-logged-in': 'true', 'timeout-seconds': '5' };
+  for (const [key, value] of Object.entries(attributes)) host.setAttribute(key, value);
+  host.attachShadow({ mode: 'open' }).innerHTML = `<div id="download-section"><div class="file-row"><span>${name}</span><span> (${attributes.filesize})</span></div>${inside}</div>`;
+  opened.d.getElementById('section').append(host);
+  await opened.w.NexusExt.NNW.init();
+  await wait(60);
+  return Object.assign(opened, { host, shadow: host.shadowRoot, section: host.shadowRoot.getElementById('download-section') });
+}
+
 // --- A click is taken only for a file of this mod ------------------------------------------------------------
 // A link in a description to another game's file was asked for under this page's game number, so Nexus sent the
 // file of this game that has the same number. A link to another site with a file_id in it never opened.
@@ -215,6 +235,17 @@ const uid = (game, file) => game * 2 ** 32 + file;
   assert.notEqual(lost.text, 'Manual download', 'a failure is named on the button too');
   const lostIcon = await press(button('btn', ICON), { answer: () => ({ status: 404 }) });
   assert.deepEqual([lostIcon.text, lostIcon.icon], ['', true], 'and never in place of an icon');
+}
+
+// --- What a file is called says nothing about its download -----------------------------------------------------
+// The state of Nexus's panel was read from every line of the card, the file's own name with them: a large file
+// called "Preparing for Winter" showed a download that never ran, and was not started by itself.
+for (const name of ['Preparing for Winter', 'Reconnecting Whiterun', 'Download complete pack', 'Whiterun - Download Paused fix']) {
+  const page = await openCard(FREE_CARDS, { name, large: true });
+  assert.equal(page.shadow.querySelector('.nxtk-rd'), null, `"${name}": no download is shown before one runs`);
+  page.section.insertAdjacentHTML('beforeend', '<div class="space-y-6"><div class="rounded"><p>Downloading: <strong>8%</strong></p></div></div>');
+  await until(() => page.shadow.querySelector('.nxtk-rd')?.dataset.state === 'downloading', `"${name}": the real one is`);
+  page.close();
 }
 
 console.log('Nexus page behavior OK');

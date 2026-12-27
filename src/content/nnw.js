@@ -427,8 +427,9 @@ window.NexusExt = window.NexusExt || {};
   }
   function nexusPanelOf(host) {
     const section = host?.shadowRoot?.querySelector('#download-section');
+    const fileRow = section && nexusFileRowOf(host);
     for (const child of section?.children || []) {
-      if (child.hasAttribute(RD_UI_ATTR)) continue;
+      if (child === fileRow || child.hasAttribute(RD_UI_ATTR)) continue;
       const read = readNexusPanel(child);
       if (read.state) return { panel: child, ...read };
     }
