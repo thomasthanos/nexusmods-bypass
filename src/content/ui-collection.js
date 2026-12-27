@@ -734,7 +734,7 @@
 
   // End-of-run card: sent / skipped (with reasons) / failed, the account the links were for, a note about
   // the whole run (summary.note), and Retry failed, Copy list, Open failed pages.
-  const MAX_PAGES_OPENED = 10;
+  const PAGES_AT_ONCE = 10;
   function showRunSummary(summary, { onRetryFailed = null, onAddCollection = null } = {}) {
     const { method = 'vortex', sent = [], skipped = [], failed = [], offNexus = [], account = '', note: runNote = '' } = summary || {};
     const downloaded = method === 'browser';
@@ -812,8 +812,10 @@
           copyButton.textContent = NXTK.t('summaryCopyFailed', null, 'Copy failed');
         }
       });
-      modal.querySelector('[data-summary-open]')?.addEventListener('click', () => {
-        for (const url of failedPages.slice(0, MAX_PAGES_OPENED)) window.open(url, '_blank', 'noopener');
+      modal.querySelector('[data-summary-open]')?.addEventListener('click', ({ currentTarget: open }) => {
+        // The next click opens the next ones.
+        for (const url of failedPages.splice(0, PAGES_AT_ONCE)) window.open(url, '_blank', 'noopener');
+        open.disabled = !failedPages.length;
       });
       modal.querySelector('[data-summary-collection]')?.addEventListener('click', () => onAddCollection());
       modal.querySelector('[data-summary-retry]')?.addEventListener('click', () => {

@@ -460,6 +460,23 @@ async function countdownWaitsTests() {
   } finally { f.close(); }
 }
 
+// U25: "Open failed pages" opened the first ten and said nothing of the others; a second click opened the same ten again.
+async function openFailedPagesTests() {
+  const f = browserPage();
+  try {
+    f.load(...COLLECTION_SCRIPTS);
+    const failed = Array.from({ length: 12 }, (_, i) => ({ name: `Mod ${i}`, pageUrl: `https://www.nexusmods.com/skyrimspecialedition/mods/${i + 1}` }));
+    f.w.NexusExt.UI.showRunSummary({ method: 'browser', sent: [], skipped: [], failed });
+    const open = f.d.querySelector('[data-summary-open]');
+    open.click();
+    assert.equal(f.tabs.length, 10);
+    assert.equal(open.disabled, false, 'two are left');
+    open.click();
+    assert.deepEqual(f.tabs, failed.map((mod) => mod.pageUrl), 'the second click opens the rest, each page once');
+    assert.equal(open.disabled, true, 'and then there is nothing left to open');
+  } finally { f.close(); }
+}
+
 await bulkChoicesFollowTheSearchTests();
 await historyViewTests();
 await dialogKeyboardTests();
@@ -468,5 +485,6 @@ await modListKeyboardTests();
 await deckSaysWhatHappensTests();
 await countdownWaitsTests();
 await ownLanguageTests();
+await openFailedPagesTests();
 console.log('collection panel and its dialogs: OK');
 process.exit(0);
