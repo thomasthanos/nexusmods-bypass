@@ -61,9 +61,14 @@
     Warhammer40kDarktide: game('warhammer40kdarktide', 4943),
     Kotor2: game('kotor2', 198),
     VtMB: game('vampirebloodlines', 437),
+    VtMB2: game('vtmbloodlines2', 8298),
     KingdomComeDeliverance2: game('kingdomcomedeliverance2', 7286),
     DragonsDogma2: game('dragonsdogma2', 6234),
-    NieRAutomata: game('nierautomata', 1950)
+    NieRAutomata: game('nierautomata', 1950),
+    AmericanMcGeesAlice: game('americanmcgeesalice', 3368),
+    AliceMadnessReturns: game('alicemadnessreturns', 3533),
+    DuneAwakening: game('duneawakening', 7828),
+    DaysGone: game('daysgone', 3803)
   });
 
   // Wabbajack writes its Game enum names, but a hand-edited or older modlist can differ in case.
