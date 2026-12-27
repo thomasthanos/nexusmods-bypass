@@ -434,7 +434,8 @@ const netFail = () => ({ ok: false, status: 0, text: '', error: { code: 'network
     if (graphql) {
       const schema = graphql.buildClientSchema(JSON.parse(fs.readFileSync('tests/fixtures/nexus-v2-schema.json', 'utf8')));
       for (const [name, query] of Object.entries(NexusApi.QUERIES)) {
-        const errors = graphql.validate(schema, graphql.parse(query));
+        // Nor any field Nexus is about to remove: with one that is gone the whole query is refused.
+        const errors = graphql.validate(schema, graphql.parse(query), [...graphql.specifiedRules, graphql.NoDeprecatedCustomRule]);
         assert.deepEqual(errors.map((e) => e.message), [], `${name} matches the schema`);
       }
     }

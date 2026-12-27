@@ -43,7 +43,7 @@ window.NexusExt = window.NexusExt || {};
     game: Infinity
   });
 
-  const MOD_FILE_FIELDS = 'fileId, name, uri, size, version, date, mod { adult, modId, name, version, game { domainName, id, name } }';
+  const MOD_FILE_FIELDS = 'fileId, name, uri, size, version, date, mod { modId, name, version, game { domainName, id, name } }';
 
   // Every query the extension sends. tools/schema-watch.mjs validates these against the live schema.
   const QUERIES = Object.freeze({
