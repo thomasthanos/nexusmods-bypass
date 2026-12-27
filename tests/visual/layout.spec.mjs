@@ -272,7 +272,10 @@ test('archived files: every file gets its own download buttons, also one drawn l
     const url = `${mod}?tab=files&category=archived`;
     await page.route(url, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: fixture('mod-files-archived.html') }));
     await page.goto(url);
-    const hrefs = (id) => page.locator(`#file-expander-header-${id} + dd .accordion-downloads a`).evaluateAll((links) => links.map((a) => a.href));
+    // The parts of its box that show: what Nexus put there is hidden, not taken away.
+    const hrefs = (id) => page.locator(`#file-expander-header-${id} + dd .accordion-downloads > *`).evaluateAll((parts) => parts
+      .filter((part) => getComputedStyle(part).display !== 'none')
+      .flatMap((part) => (part.tagName === 'A' ? [part] : [...part.querySelectorAll('a')])).map((a) => a.href));
     const buttons = (id) => [`${mod}?tab=files&file_id=${id}&nmm=1`, `${mod}?tab=files&file_id=${id}`];
     for (const id of ['301', '202', '101', '55', '92']) {
       await expect.poll(() => hrefs(id), { timeout: 15000, message: `archived file ${id} has its own buttons` }).toEqual(buttons(id));
@@ -864,6 +867,20 @@ test('popup controls and help: raised actions, compact layout, sentence case, to
   }
 });
 
+// The browser gives a popup at most 600 px, which is 400 of the page's own at 150 % zoom. The rest was cut off.
+test('popup at 150 % zoom: what does not fit can be scrolled to', async () => {
+  const worker = await serviceWorker(context);
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 380, height: 400 });
+  await page.goto(`chrome-extension://${new URL(worker.url()).host}/popup/popup.html`);
+  await page.locator('#tabHelp').click();
+  await settle(page);
+  await page.mouse.move(190, 300);
+  await page.mouse.wheel(0, 900);
+  await expect(page.locator('#openSupport')).toBeInViewport({ ratio: 1 });
+  await page.close();
+});
+
 test('popup raised actions retain keyboard focus and reduced-motion press feedback', async () => {
   const worker = await serviceWorker(context);
   const page = await context.newPage();
@@ -952,97 +969,6 @@ test('Vortex button without href skips the requirements modal and says it is sen
     return event.defaultPrevented;
   });
   expect(blocked, 'the overlay guard leaves Nexus dialogs alone').toBe(false);
-  await page.close();
-});
-
-// The "N files downloaded" ask under a finished run was one row that could not wrap: in a narrow deck
-// the links and buttons kept their width and the text was squeezed to one letter per line, with
-// "Later" and × pushed off the edge (screenshot, 2026-10-18). Built with the same elements and
-// classes as ui-collection.js, so the real stylesheet lays it out.
-test('rating ask under the deck wraps instead of squeezing its text', async () => {
-  for (const [width, height] of [[360, 800], [560, 900], [1280, 800]]) {
-    const page = await openPage('https://www.nexusmods.com/games/skyrimspecialedition/collections/abc123', width, height, 1);
-    const deck = page.locator('#nxtk-control-deck');
-    await expect(deck).toBeVisible({ timeout: 30000 });
-    const layout = await deck.evaluate((el) => {
-      const row = document.createElement('div');
-      row.className = 'nxtk-deck-ask';
-      const stars = document.createElement('span');
-      stars.className = 'nxtk-deck-ask-stars';
-      stars.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14"></svg>'.repeat(5);
-      const copy = document.createElement('span');
-      copy.className = 'nxtk-deck-ask-copy';
-      copy.textContent = '100 files downloaded. A short review helps other modders find this.';
-      const actions = document.createElement('span');
-      actions.className = 'nxtk-deck-ask-actions';
-      for (const [cls, text] of [['nxtk-deck-ask-cta', 'Rate on Chrome Web Store'], ['nxtk-deck-ask-alt', 'Star on GitHub']]) {
-        const link = document.createElement('a');
-        link.className = cls;
-        link.href = '#';
-        link.textContent = text;
-        actions.append(link);
-      }
-      const later = document.createElement('button');
-      later.className = 'nxtk-deck-ask-later';
-      later.textContent = 'Later';
-      const dismiss = document.createElement('button');
-      dismiss.className = 'nxtk-deck-ask-dismiss';
-      dismiss.textContent = '×';
-      row.append(stars, copy, actions, later, dismiss);
-      el.append(row);
-      const box = (node) => node.getBoundingClientRect();
-      const r = box(row);
-      const d = box(el);
-      const lineHeight = parseFloat(getComputedStyle(copy).lineHeight) || 16;
-      return {
-        copyWidth: box(copy).width,
-        copyLines: Math.round(box(copy).height / lineHeight),
-        rowWidth: r.width,
-        inRow: [stars, copy, actions, later, dismiss].every((n) => box(n).left >= r.left - 1 && box(n).right <= r.right + 1),
-        inDeck: r.left >= d.left - 1 && r.right <= d.right + 1
-      };
-    });
-    const tag = `${width}x${height}`;
-    expect(layout.copyWidth, `${tag}: the text keeps a readable width`).toBeGreaterThanOrEqual(Math.min(200, layout.rowWidth * 0.6));
-    expect(layout.copyLines, `${tag}: the text takes a few lines, not one per letter`).toBeLessThanOrEqual(4);
-    expect(layout.inRow, `${tag}: links and buttons stay inside the row`).toBe(true);
-    expect(layout.inDeck, `${tag}: the row stays inside the deck`).toBe(true);
-    await deck.locator('.nxtk-deck-ask').screenshot({ path: path.join(shotDir, `rating-ask-${tag}.png`) });
-    await page.close();
-  }
-});
-
-// The popup asks in the same row shape, 380px wide: its text was squeezed the same way.
-test('rating ask in the popup wraps instead of squeezing its text', async () => {
-  const worker = await serviceWorker(context);
-  const page = await context.newPage();
-  await page.setViewportSize({ width: 380, height: 600 });
-  await page.goto(`chrome-extension://${new URL(worker.url()).host}/popup/popup.html`);
-  await settle(page);
-  const layout = await page.evaluate(() => {
-    const box = document.getElementById('popupRating');
-    document.getElementById('ratingStars').innerHTML = '<svg viewBox="0 0 24 24" width="13" height="13"></svg>'.repeat(5);
-    document.getElementById('ratingCopy').textContent = '100 files downloaded. A short review helps other modders find this.';
-    document.getElementById('ratingLink').textContent = 'Rate on Chrome Web Store';
-    document.getElementById('ratingStarLink').textContent = 'Star on GitHub';
-    box.hidden = false;
-    const rect = (node) => node.getBoundingClientRect();
-    const r = rect(box);
-    const copy = document.getElementById('ratingCopy');
-    const lineHeight = parseFloat(getComputedStyle(copy).lineHeight) || 16;
-    return {
-      copyWidth: rect(copy).width,
-      copyLines: Math.round(rect(copy).height / lineHeight),
-      rowWidth: r.width,
-      inRow: [...box.children].every((n) => rect(n).left >= r.left - 1 && rect(n).right <= r.right + 1),
-      overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth
-    };
-  });
-  expect(layout.copyWidth, 'the text keeps a readable width').toBeGreaterThanOrEqual(Math.min(200, layout.rowWidth * 0.6));
-  expect(layout.copyLines, 'the text takes a few lines, not one per letter').toBeLessThanOrEqual(4);
-  expect(layout.inRow, 'links and buttons stay inside the box').toBe(true);
-  expect(layout.overflowX, 'the popup does not scroll sideways').toBeLessThanOrEqual(1);
-  await page.locator('#popupRating').screenshot({ path: path.join(shotDir, 'rating-ask-popup.png') });
   await page.close();
 });
 
@@ -1824,6 +1750,13 @@ test('welcome page: setup saves choices and Test Vortex asks when it cannot tell
   const dialog = page.locator('.vortex-dialog');
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText(/harmless test link/);
+  // It is a dialog by name, the keyboard is in it, Escape closes it and gives the keyboard back.
+  await expect(page.getByRole('dialog', { name: 'Test Vortex Connection' })).toBeVisible();
+  await expect(page.locator('#vortexDialogOpen')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator('#setupTestVortex')).toBeFocused();
+  await page.locator('#setupTestVortex').click();
   await page.locator('#vortexDialogCancel').click();
   await expect(dialog).toHaveCount(0);
   expect((await read('nxtk_vortex_open')).confirmed).toBe(false);
@@ -1847,6 +1780,7 @@ test('welcome page: setup saves choices and Test Vortex asks when it cannot tell
   await expect(page).toHaveURL(/#nxtk-vortex-test$/);
   await expect(page.locator('#vortexAskYes'), 'no sign either way: the dialog asks').toBeVisible();
   await expect(dialog).toContainText(/Did Vortex open/);
+  await expect(page.locator('#vortexAskYes'), 'the keyboard goes on to the question').toBeFocused();
   await page.locator('#vortexAskYes').click();
   await expect(page.locator('#setupStatus')).toContainText(/all set/);
   expect((await read('nxtk_vortex_open')).confirmed).toBe(true);
@@ -1951,7 +1885,7 @@ test('collection: Download history view shows sent / downloaded / missing and cl
   const modal = page.locator('#nxtk-history-view-modal');
   await expect(modal).toBeVisible({ timeout: 10000 });
   await expect(modal).toContainText(/Sent to Vortex/);
-  await expect(modal).toContainText(/Not downloaded yet/);
+  await expect(modal).toContainText(/Remaining/);
   await expect(modal.locator('[data-history-resend]')).toBeEnabled();
   await assertFits(page, '#nxtk-history-view-modal', 'history view');
   await page.close();
@@ -1997,6 +1931,22 @@ test('collection: skip-sent history action hides when redundant and fits localiz
     await expect(skipSent).toBeDisabled();
     await expect(skipSent).toContainText('(40)');
     await expect(modal.locator('[data-history-resend]')).toBeEnabled();
+
+    // Undo, for as long as the dialog is open: the two sent files are back.
+    await expect(modal.locator('[data-history-clear]')).toHaveText('Undo');
+    await modal.locator('[data-history-clear]').click();
+    await expect(modal.locator('#nxtk-hv-sent')).toHaveText('2');
+    await modal.locator('[data-close]').click();
+
+    // A finished run is a date and a number of files, with nothing left to send again.
+    await worker.evaluate(() => globalThis.chrome.storage.local.set({ nxtk_ndc_history: {
+      skyrimspecialedition: { historyskip: { all: [], lastComplete: { at: Date.UTC(2026, 11, 24, 18, 5), type: 'all', method: 'browser', count: 40 } } }
+    } }));
+    await openHistory();
+    await expect(modal.locator('#nxtk-hv-downloaded')).toHaveText('40');
+    await expect(modal.locator('.nxtk-history-last')).toHaveText(/Last complete run: .*2026.* Files: 40/);
+    await expect(modal.locator('[data-history-resend]')).toBeHidden();
+    await assertFits(page, '#nxtk-history-view-modal', 'history of a finished run');
   } finally {
     await page?.close();
     await worker.evaluate(previous => previous === undefined

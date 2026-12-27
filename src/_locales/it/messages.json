@@ -20,17 +20,8 @@
   "appDesc": {
     "message": "Avvia da solo i download di Nexus Mods, mette in coda intere collezioni su Vortex o nel browser e salta i file che hai già."
   },
-  "toggleAutoStart": {
-    "message": "Avvia i download automaticamente"
-  },
   "setAutoCloseTabLabel": {
     "message": "Chiudi la scheda Nexus aggiuntiva"
-  },
-  "toggleSkipReq": {
-    "message": "Salta le schermate dei requisiti"
-  },
-  "toggleHideUpsells": {
-    "message": "Nascondi pubblicità e pannelli Premium"
   },
   "setHandleArchivedFilesLabel": {
     "message": "Pulsanti per le vecchie versioni"
@@ -40,19 +31,10 @@
     "description": "Settings toggle label: open the Requirements section on a mod page."
   },
   "btnPageSettings": {
-    "message": "Impostazioni pagina"
+    "message": "Tutte le impostazioni"
   },
   "btnGoNexus": {
     "message": "NexusMods"
-  },
-  "popupFooter": {
-    "message": "Assistente di download per Nexus Mods e Vortex"
-  },
-  "ratingStarCta": {
-    "message": "Metti una stella su GitHub"
-  },
-  "ratingPromptCount": {
-    "message": "$1 file scaricati. Una breve recensione aiuta altri modder a trovarlo."
   },
   "ratingCta": {
     "message": "Valuta su $1"
@@ -68,9 +50,6 @@
   },
   "dlgWhatDoesThisMean": {
     "message": "Che cosa significa?"
-  },
-  "ratingDismiss": {
-    "message": "Chiudi"
   },
   "welcomeTitle": {
     "message": "NexusMods Bypass è pronto!"
@@ -380,14 +359,8 @@
   "deckUpdateCollectionHint": {
     "message": "Confronta le revisioni"
   },
-  "deckProgress": {
-    "message": "Avanzamento download"
-  },
   "deckTimeLeft": {
     "message": "Circa $1 rimanenti"
-  },
-  "deckAdaptivePacing": {
-    "message": "Ritmo adattivo"
   },
   "deckLogs": {
     "message": "Log"
@@ -424,6 +397,9 @@
   },
   "logDownloadPartial": {
     "message": "Download completato con errori. Riprovando verranno saltati i file già riusciti."
+  },
+  "logSentPartial": {
+    "message": "Alcuni file non sono stati inviati a Vortex. Se riavvii, Vortex salta quelli che ha già."
   },
   "logDownloadStopped": {
     "message": "Download interrotto."
@@ -548,6 +524,12 @@
   },
   "setRestoreConfirm": {
     "message": "Ripristinare le impostazioni predefinite e ricaricare questa pagina Nexus?"
+  },
+  "setRestoreConfirmRun": {
+    "message": "Ripristinare le impostazioni predefinite? I download in corso su questa pagina continuano."
+  },
+  "setChangedFromDefault": {
+    "message": "Diverso dal valore predefinito"
   },
   "unitSeconds": {
     "message": "Secondi"
@@ -1058,7 +1040,7 @@
     }
   },
   "popupCantOpenPageSettings": {
-    "message": "Impossibile aprire le impostazioni della pagina: $1",
+    "message": "Impossibile aprire le impostazioni: $1",
     "placeholders": {
       "a": {
         "content": "$1"
@@ -1215,31 +1197,13 @@
     "message": "Mostra l’estensione in inglese invece della lingua del browser. Non cambia la lingua del browser o di Nexus. Il nome nell’elenco delle estensioni segue ancora la lingua del browser."
   },
   "supportEntryTitle": {
-    "message": "Sostieni il progetto"
+    "message": "Sostieni e partecipa"
   },
-  "supportEntrySubtitle": {
-    "message": "Indipendente, privato e senza pubblicità"
-  },
-  "supportBackAria": {
-    "message": "Torna ai controlli rapidi"
+  "supportAbout": {
+    "message": "Sono Thomas (thomasthanos). Creo e mantengo questa estensione. È gratuita, senza pubblicità, e il suo codice sorgente è pubblico."
   },
   "supportBack": {
     "message": "Indietro"
-  },
-  "supportBadge": {
-    "message": "Sostenuto dalla community"
-  },
-  "supportKicker": {
-    "message": "Creato per la community"
-  },
-  "supportTitle": {
-    "message": "Mantieni NexusMods Bypass indipendente"
-  },
-  "supportDescription": {
-    "message": "Se l’estensione ti ha fatto risparmiare tempo, puoi contribuire a finanziare manutenzione, compatibilità con i browser e miglioramenti futuri."
-  },
-  "supportValuesAria": {
-    "message": "Impegni del progetto"
   },
   "supportValuePrivate": {
     "message": "Privato"
@@ -1251,19 +1215,16 @@
     "message": "Sempre gratuito"
   },
   "supportFreeTitle": {
-    "message": "Puoi aiutare anche gratis"
+    "message": "Partecipa"
   },
   "supportGithub": {
     "message": "Metti una stella su GitHub"
   },
-  "supportCopy": {
-    "message": "Copia il link del progetto"
+  "supportContribute": {
+    "message": "Contribuisci con codice o traduzioni"
   },
-  "supportCopied": {
-    "message": "Link del progetto copiato negli appunti."
-  },
-  "supportCopyFailed": {
-    "message": "Non è stato possibile copiare il link del progetto."
+  "supportMoneyTitle": {
+    "message": "Sostegno economico"
   },
   "supportPromise": {
     "message": "Il sostegno è del tutto facoltativo. Non sblocca né limita mai alcuna funzione."
@@ -1609,12 +1570,6 @@
   "rpCopied": {
     "message": "Segnalazione copiata negli appunti."
   },
-  "ratingPromptRuns": {
-    "message": "$1 collezioni scaricate. Se ti ha fatto risparmiare tempo, una breve recensione o una stella su GitHub aiuta molto."
-  },
-  "ratingLater": {
-    "message": "Più tardi"
-  },
   "setUseOfficialApiLabel": {
     "message": "Accesso ufficiale Nexus (API)"
   },
@@ -1856,7 +1811,7 @@
     "message": "Live"
   },
   "dbOff": {
-    "message": "I log di debug sono disattivati. Attiva \"Debug logs\" nelle impostazioni della pagina."
+    "message": "I log di debug sono disattivati. Attivali per registrare ciò che fa l’estensione."
   },
   "dbLevel": {
     "message": "Livello"
@@ -2253,14 +2208,20 @@
   "historyViewDownloaded": {
     "message": "Scaricati"
   },
-  "historyViewMissing": {
-    "message": "Non ancora scaricati"
+  "historyViewLeft": {
+    "message": "Rimanenti"
+  },
+  "historyViewLastRun": {
+    "message": "Ultima esecuzione completa: $1. File: $2"
   },
   "historyViewHelp": {
-    "message": "I file «Inviati a Vortex» non vengono saltati: il browser non può sapere se Vortex li ha ricevuti. Reinviarli è sicuro, Vortex salta quelli che ha già."
+    "message": "Il browser non può vedere se Vortex ha ricevuto i file inviati. Inviarli di nuovo è sicuro: Vortex salta quelli che ha già."
   },
   "historyViewClear": {
     "message": "Cancella cronologia"
+  },
+  "historyViewUndo": {
+    "message": "Ripristina"
   },
   "historyViewResend": {
     "message": "Reinvia mancanti ($1)",
@@ -2269,6 +2230,9 @@
         "content": "$1"
       }
     }
+  },
+  "historyViewSendAll": {
+    "message": "Invia tutti ($1)"
   },
   "historyViewResendUnsent": {
     "message": "Salta inviati, invia il resto ($1)",

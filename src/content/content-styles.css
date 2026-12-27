@@ -3,6 +3,9 @@
   --nxtk-accent: #d98f40;
   --nxtk-accent-hover: #ecaa5a;
   --nxtk-accent-dim: #b87a30;
+  /* Text on the accent colour: white on it is under 3:1. */
+  --nxtk-on-accent: #1d1409;
+  --nxtk-focus: #f4c47e;
   --nxtk-accent-soft: rgba(217, 143, 64, 0.18);
   --nxtk-accent-glow: 0 0 24px rgba(217, 143, 64, 0.35);
   --nxtk-accent-glow-strong: 0 0 40px rgba(217, 143, 64, 0.55);
@@ -26,7 +29,7 @@
   --nxtk-rim-accent: rgba(217, 143, 64, 0.5);
 
   --nxtk-text: #eceaf2;
-  --nxtk-text-dim: #8a8a9a;
+  --nxtk-text-dim: #a9abba;
   --nxtk-text-bright: #f8f8fc;
   --nxtk-text-muted: rgba(236, 234, 242, 0.62);
 
@@ -199,11 +202,11 @@
   cursor: pointer;
   font: 600 12px/1 "SF Pro Display", "Inter", system-ui, -apple-system, sans-serif;
   letter-spacing: 0.2px;
-  color: var(--nxtk-text-bright);
+  color: var(--nxtk-on-accent);
   /* About 98 % opaque, so no backdrop blur: it could not be seen through the fill, and a fixed button's blur
      is drawn again on every frame of a scroll. */
   background:
-    linear-gradient(135deg, rgba(217, 143, 64, 0.85), rgba(184, 122, 48, 0.92)),
+    linear-gradient(135deg, var(--nxtk-accent-hover), var(--nxtk-accent)),
     var(--nxtk-glass-tint-strong);
   box-shadow: var(--nxtk-rim-strong);
   transition: var(--nxtk-transition);
@@ -212,7 +215,6 @@
 .nxtk-settings-fab svg {
   width: 16px; height: 16px; flex: none;
   fill: currentColor;
-  filter: drop-shadow(0 1px 2px rgba(0,0,0,.4));
 }
 .nxtk-settings-fab:hover {
   transform: translateY(-3px) scale(1.03);
@@ -222,7 +224,6 @@
   animation: nxtk-rim-pulse 2.4s var(--nxtk-ease) infinite;
 }
 .nxtk-settings-fab:active { transform: translateY(-1px) scale(1); }
-.nxtk-settings-fab:focus-visible { outline: 2px solid var(--nxtk-accent); outline-offset: 3px; }
 /* Narrow viewports (and 125-150 % zoom on common screens): icon only, label on hover or focus. */
 @media (max-width: 1500px) {
   .nxtk-settings-fab { bottom: 18px; right: 18px; padding: 11px; }
@@ -428,8 +429,8 @@
   white-space: nowrap;
 }
 .nxtk-badge-accent {
-  color: #fff;
-  background: linear-gradient(135deg, var(--nxtk-accent), var(--nxtk-accent-dim));
+  color: var(--nxtk-on-accent);
+  background: linear-gradient(135deg, var(--nxtk-accent-hover), var(--nxtk-accent));
   box-shadow: 0 4px 12px -2px rgba(217,143,64,.5), inset 0 1px 0 rgba(255,255,255,.3);
 }
 .nxtk-badge-outline {
@@ -463,10 +464,6 @@
   margin: -1px; padding: 0; border: 0;
   overflow: hidden; clip-path: inset(50%);
   white-space: nowrap;
-}
-.nxtk-radio-label:focus-within {
-  border-color: rgba(217, 143, 64, 0.5);
-  box-shadow: inset 0 0 0 1px rgba(217, 143, 64, 0.5);
 }
 .nxtk-radio-label svg {
   width: 22px; height: 22px;
@@ -537,11 +534,11 @@
 .nxtk-btn:active { transform: translateY(0); filter: brightness(.92); }
 
 .nxtk-btn-primary {
-  color: #fff;
+  color: var(--nxtk-on-accent);
   border: 1px solid var(--nxtk-accent-border);
   background:
     linear-gradient(180deg, rgba(255,255,255,.18), rgba(255,255,255,.02)),
-    linear-gradient(135deg, var(--nxtk-accent), var(--nxtk-accent-dim));
+    linear-gradient(135deg, var(--nxtk-accent-hover), var(--nxtk-accent));
   box-shadow:
     inset 0 1.5px 0 rgba(255,255,255,.45),
     inset 0 -1.5px 0 rgba(0,0,0,.3),
@@ -559,6 +556,8 @@
     0 0 0 1px var(--nxtk-accent-border),
     var(--nxtk-accent-glow-strong);
 }
+
+.nxtk-btn-primary .nxtk-badge-outline { color: inherit; background: rgba(29, 20, 9, .14); border-color: rgba(29, 20, 9, .4); }
 
 .nxtk-btn-secondary {
   background:
@@ -756,16 +755,19 @@
 .nxtk-progress-area > * { position: relative; z-index: 1; }
 .nxtk-progress-area.nxtk-active { display: block; animation: nxtk-fadeIn .35s var(--nxtk-ease); }
 
+/* Above the bar, not on it: no one text colour is readable on both its filled and its empty part. */
 .nxtk-progress-head {
-  display: flex; justify-content: space-between; align-items: center;
-  margin-bottom: 14px;
+  display: flex; align-items: baseline; gap: 14px;
+  margin-bottom: 10px;
+  font-size: 13px; font-variant-numeric: tabular-nums;
+  color: var(--nxtk-text-dim);
 }
 .nxtk-progress-row { display: flex; gap: 14px; align-items: center; }
 
 .nxtk-progress-bar-wrap {
   position: relative;
   flex: 1;
-  height: 38px;
+  height: 14px;
   border-radius: var(--nxtk-radius-pill);
   background: rgba(0,0,0,.35);
   border: 1px solid var(--nxtk-border);
@@ -794,36 +796,18 @@
   will-change: transform;
   pointer-events: none;
 }
-.nxtk-progress-labels {
-  position: absolute; inset: 0;
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 8px;
-  padding: 0 16px;
-  font-size: 12.5px; font-weight: 600;
-  color: var(--nxtk-text-bright);
-  text-shadow: 0 1px 2px rgba(0,0,0,.6);
-  pointer-events: none;
-}
-.nxtk-progress-pct    { min-width: 50px; flex: none; }
-.nxtk-progress-count  { min-width: 60px; flex: none; text-align: right; }
-.nxtk-progress-status {
-  color: var(--nxtk-text);
-  flex: 1 1 auto;
-  min-width: 0;
-  text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+.nxtk-progress-pct { min-width: 6ch; text-align: right; font-weight: 600; color: var(--nxtk-text-bright); }
+.nxtk-progress-status { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-weight: 600; color: var(--nxtk-text-bright); }
 
 .nxtk-progress-controls { display: flex; gap: 8px; }
 
+.nxtk-paused-why { margin-top: 8px; font-size: 13px; line-height: 1.45; color: var(--nxtk-text); overflow-wrap: anywhere; }
+.nxtk-paused-why[hidden] { display: none; }
 .nxtk-progress-eta {
   margin-top: 10px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   color: var(--nxtk-text-dim);
-  opacity: .85;
 }
 .nxtk-progress-eta[hidden] { display: none; }
 
@@ -858,92 +842,6 @@
   position: relative;
   z-index: 2;
   margin-top: 22px;
-}
-/* One row when there is room. In a narrow deck the links and buttons wrap to a second line: as a row
-   that could not wrap, they kept their width and squeezed the text to one letter per line. */
-.nxtk-deck-ask {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  margin-top: 16px;
-  padding-top: 12px;
-  border-top: 1px solid var(--nxtk-border);
-}
-.nxtk-deck-ask-stars {
-  flex: 0 0 auto;
-  display: inline-flex;
-  gap: 2px;
-}
-.nxtk-deck-ask-stars svg {
-  fill: var(--nxtk-text-dim);
-  transition: fill .18s var(--nxtk-ease), transform .18s var(--nxtk-ease);
-}
-.nxtk-deck-ask-copy {
-  flex: 1 1 220px;
-  min-width: 0;
-  font-size: 11.5px;
-  color: var(--nxtk-text-muted);
-}
-.nxtk-deck-ask-actions {
-  flex: 0 1 auto;
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  font-size: 11.5px;
-}
-.nxtk-deck-ask-cta,
-.nxtk-deck-ask-alt {
-  text-decoration: none;
-  white-space: nowrap;
-}
-.nxtk-deck-ask-cta { font-weight: 600; color: var(--nxtk-accent); }
-.nxtk-deck-ask-alt { color: var(--nxtk-text-dim); }
-.nxtk-deck-ask-cta:hover,
-.nxtk-deck-ask-cta:focus-visible { color: var(--nxtk-accent-hover); text-decoration: underline; }
-.nxtk-deck-ask-alt:hover,
-.nxtk-deck-ask-alt:focus-visible { color: var(--nxtk-text-bright); text-decoration: underline; }
-.nxtk-deck-ask:hover .nxtk-deck-ask-stars svg,
-.nxtk-deck-ask:focus-within .nxtk-deck-ask-stars svg {
-  fill: var(--nxtk-accent);
-}
-@media (prefers-reduced-motion: reduce) {
-  .nxtk-deck-ask-stars svg { transition: none; }
-}
-.nxtk-deck-ask-dismiss {
-  flex: 0 0 auto;
-  padding: 0 6px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--nxtk-text-dim);
-  font-size: 15px;
-  line-height: 20px;
-  cursor: pointer;
-}
-.nxtk-deck-ask-later {
-  flex: 0 0 auto;
-  /* On a line of their own, "Later" and × keep to the right. */
-  margin-left: auto;
-  min-height: 28px;
-  padding: 2px 10px;
-  border: 1px solid var(--nxtk-border);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--nxtk-text-muted);
-  font: inherit;
-  font-size: 12.5px;
-  cursor: pointer;
-}
-.nxtk-deck-ask-later:hover,
-.nxtk-deck-ask-later:focus-visible,
-.nxtk-deck-ask-dismiss:hover,
-.nxtk-deck-ask-dismiss:focus-visible {
-  color: var(--nxtk-text-bright);
-  background: var(--nxtk-surface-high);
 }
 .nxtk-deck.nxtk-dropdown-active .nxtk-log-wrap {
   z-index: 1;
@@ -1106,15 +1004,10 @@
   text-align: center;
 }
 .nxtk-settings-support {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
   color: var(--nxtk-text-muted);
-  font-size: 11.5px;
+  font-size: 12px;
 }
+.nxtk-settings-support:hover { color: var(--nxtk-text-bright); }
 .nxtk-settings-report {
   display: inline-flex;
   align-items: center;
@@ -1264,7 +1157,6 @@ a.nxtk-settings-report { text-decoration: none; }
   background: rgba(0,0,0,.4);
   border: 1px solid var(--nxtk-border);
   border-radius: var(--nxtk-radius-xs);
-  outline: none;
   text-align: right;
   transition: var(--nxtk-transition-fast);
 }
@@ -1277,10 +1169,6 @@ a.nxtk-settings-report { text-decoration: none; }
   min-width: 8ch;
   padding-inline: 7px;
   text-align: left;
-}
-.nxtk-setting-field input:focus {
-  border-color: var(--nxtk-accent-border);
-  box-shadow: 0 0 0 3px var(--nxtk-accent-soft);
 }
 .nxtk-setting-field input[type="number"] {
   appearance: textfield;
@@ -1375,7 +1263,8 @@ a.nxtk-settings-report { text-decoration: none; }
   width: 42px; height: 24px;
   flex-shrink: 0;
 }
-.nxtk-toggle input { opacity: 0; width: 0; height: 0; }
+/* The input lies over its track, so the browser's own scrolling and touch help find it where the switch is. */
+.nxtk-toggle input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .nxtk-toggle-track {
   position: absolute; inset: 0;
   background: rgba(255,255,255,.08);
@@ -1436,7 +1325,8 @@ a.nxtk-settings-report { text-decoration: none; }
 #nxtk-settings-modal .nxtk-settings-category-picker { display: none; }
 #nxtk-settings-modal .nxtk-modal-scroll {
   flex: 1; min-width: 0; min-height: 0; max-height: none; overflow-y: auto;
-  margin: 0; padding: 0 10px 8px 0; scrollbar-gutter: stable; overscroll-behavior: contain;
+  /* Room for the focus ring of what touches the edge. */
+  margin: 0 0 0 -8px; padding: 5px 10px 8px 8px; scroll-padding: 8px; scrollbar-gutter: stable; overscroll-behavior: contain;
 }
 #nxtk-settings-modal .nxtk-settings-section { min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; }
 #nxtk-settings-modal .nxtk-settings-section::before { display: none; }
@@ -1463,6 +1353,8 @@ a.nxtk-settings-report { text-decoration: none; }
   gap: 2px;
 }
 #nxtk-settings-modal .nxtk-setting-title-row { align-items: center; gap: 4px; }
+/* Beside a setting that is not as it came. */
+#nxtk-settings-modal .nxtk-setting-changed { flex: 0 0 auto; width: 7px; height: 7px; margin-left: 3px; border-radius: 50%; background: var(--nxtk-accent-hover); }
 #nxtk-settings-modal .nxtk-setting-title {
   min-width: 0;
   font-size: 14px;
@@ -1510,20 +1402,10 @@ a.nxtk-settings-report { text-decoration: none; }
   overflow-wrap: anywhere;
 }
 #nxtk-settings-modal [hidden] { display: none !important; }
-#nxtk-settings-modal .nxtk-toggle { width: 42px; height: 24px; }
-#nxtk-settings-modal .nxtk-toggle input {
-  position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0;
-  opacity: 0; cursor: pointer;
-}
 #nxtk-settings-modal .nxtk-toggle input:checked + .nxtk-toggle-track { box-shadow: inset 0 1px 2px rgba(0,0,0,.2); }
-#nxtk-settings-modal button:focus-visible,
-#nxtk-settings-modal summary:focus-visible,
-#nxtk-settings-modal select:focus-visible,
-#nxtk-settings-modal [role="tabpanel"]:focus-visible,
-#nxtk-settings-modal .nxtk-toggle input:focus-visible + .nxtk-toggle-track {
-  outline: 2px solid var(--nxtk-accent-hover);
-  outline-offset: 3px;
-}
+/* The panel is longer than the box it scrolls in, so its ring goes around the box. */
+#nxtk-settings-modal .nxtk-modal-scroll:has(> [role="tabpanel"]:focus-visible) { outline: 2px solid var(--nxtk-focus); outline-offset: -2px; border-radius: 8px; }
+#nxtk-settings-modal [role="tabpanel"]:focus-visible { outline: none; }
 #nxtk-settings-modal .nxtk-setting-row-field .nxtk-setting-label { align-items: flex-start; flex-wrap: wrap; }
 /* Put the field on its own line before its label loses room for text and help. */
 #nxtk-settings-modal .nxtk-setting-row-field .nxtk-setting-copy { flex: 1 1 160px; min-width: 0; }
@@ -1862,7 +1744,6 @@ a.nxtk-settings-report { text-decoration: none; }
   background: rgba(0,0,0,.4);
   border: 1px solid var(--nxtk-border);
   border-radius: var(--nxtk-radius-sm);
-  outline: none;
   transition: var(--nxtk-transition-fast);
   box-shadow: inset 0 1px 2px rgba(0,0,0,.4);
 }
@@ -1891,10 +1772,6 @@ a.nxtk-settings-report { text-decoration: none; }
 .nxtk-sort-custom-select .nxtk-custom-select-check svg {
   width: 14px;
   height: 14px;
-}
-.nxtk-search-input:focus, .nxtk-sort-select:focus, .nxtk-select:focus {
-  border-color: var(--nxtk-accent-border);
-  box-shadow: inset 0 1px 2px rgba(0,0,0,.4), 0 0 0 3px var(--nxtk-accent-soft);
 }
 
 .nxtk-mod-list-header,
@@ -2316,7 +2193,7 @@ a.nxtk-settings-report { text-decoration: none; }
 .nxtk-close-toast-copy { min-width: 0; flex: 1 1 180px; }
 
 /* Official-API extras (2.10): update badge, endorse/track buttons, newer-revision link. */
-.nxtk-ml-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.nxtk-ml-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; overflow: visible; }
 .nxtk-ml-name-text { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nxtk-ml-extra { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .nxtk-ml-extra:empty { display: none; }
@@ -2357,11 +2234,8 @@ a.nxtk-settings-report { text-decoration: none; }
 .nxtk-mini-btn:hover { border-color: var(--nxtk-border-strong); }
 .nxtk-mini-btn.nxtk-on { color: var(--nxtk-accent-hover); border-color: var(--nxtk-accent-border); background: var(--nxtk-accent-soft); }
 .nxtk-mini-btn:disabled { opacity: .5; cursor: progress; }
-.nxtk-badge-new {
-  color: #fff; text-decoration: none;
-  background: linear-gradient(135deg, #3aa66b, #2a7d50);
-}
-.nxtk-badge-new:hover { filter: brightness(1.1); }
+.nxtk-badge-new { color: var(--nxtk-success); text-decoration: none; background: var(--nxtk-success-soft); border: 1px solid currentColor; }
+.nxtk-badge-new:hover { text-decoration: underline; }
 .nxtk-wj-hash-results { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; max-height: 30vh; overflow-y: auto; font-size: 12px; }
 .nxtk-wj-hash-row { display: flex; flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
 .nxtk-wj-hash-name { font-family: "SF Mono", Menlo, monospace; overflow-wrap: anywhere; color: var(--nxtk-text-dim); }
@@ -2385,11 +2259,15 @@ a.nxtk-settings-report { text-decoration: none; }
 [class^="nxtk-"]::-webkit-scrollbar-thumb:hover, [class*=" nxtk-"]::-webkit-scrollbar-thumb:hover { background-color: rgba(236, 170, 90, 0.6); }
 [class^="nxtk-"]::-webkit-scrollbar-corner, [class*=" nxtk-"]::-webkit-scrollbar-corner { background: transparent; }
 
-:is(.nxtk-btn, .nxtk-dropdown-item, .nxtk-selector-item, .nxtk-custom-select-trigger, .nxtk-modal-close,
-    .nxtk-history-option, .nxtk-search-input, .nxtk-form-input, [class*=" nxtk-"] input, [class*=" nxtk-"] textarea):focus-visible {
-  outline: 2px solid var(--nxtk-accent-hover);
+/* The dialog itself takes the keyboard when it opens; the ring belongs to the controls in it. */
+.nxtk-modal:focus { outline: none; }
+/* One ring for whatever has the keyboard in the extension's own UI, and nowhere else on the page. */
+:is(.nxtk-deck, .nxtk-modal, .nxtk-dropdown-menu, .nxtk-close-toast) :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+.nxtk-settings-fab:focus-visible,
+.nxtk-radio-label:has(input:focus-visible),
+.nxtk-toggle input:focus-visible + .nxtk-toggle-track {
+  outline: 2px solid var(--nxtk-focus);
   outline-offset: 2px;
-  box-shadow: 0 0 0 4px rgba(217, 143, 64, 0.22);
 }
 .nxtk-custom-select-trigger {
   transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
@@ -2399,7 +2277,8 @@ a.nxtk-settings-report { text-decoration: none; }
 .nxtk-custom-select-trigger svg { transition: transform .18s ease; }
 .nxtk-custom-select-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
 .nxtk-custom-select-menu { max-height: min(320px, 60vh); overflow-y: auto; overscroll-behavior: contain; }
-.nxtk-custom-select-item:focus-visible { background: var(--nxtk-accent-soft); outline-offset: -2px; }
+/* Inside a list that cuts off what stands out of it. */
+:is(.nxtk-dropdown-menu, .nxtk-mod-list) :is(.nxtk-dropdown-item, .nxtk-selector-item, .nxtk-mod-item):focus-visible { background: var(--nxtk-accent-soft); outline-offset: -2px; }
 .nxtk-custom-select-item[aria-selected="true"] { color: var(--nxtk-accent-hover); }
 .nxtk-btn { transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .08s ease, box-shadow .15s ease; }
 .nxtk-btn:active:not(:disabled), .nxtk-dropdown-item:active, .nxtk-history-option:active { transform: translateY(1px) scale(.99); }
@@ -2437,7 +2316,8 @@ a.nxtk-settings-report { text-decoration: none; }
 .nxtk-history-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 6px 0 10px; }
 .nxtk-history-stat { padding: 10px; border-radius: 10px; background: rgba(255,255,255,0.05); text-align: center; font-size: 12px; }
 .nxtk-history-stat-num { display: block; font-size: 22px; font-weight: 700; color: var(--nxtk-accent); }
-.nxtk-history-view-modal [data-history-resend-unsent][hidden] { display: none; }
+.nxtk-history-view-modal .nxtk-btn[hidden] { display: none; }
+.nxtk-history-last { margin-bottom: 6px; color: var(--nxtk-text); }
 .nxtk-history-view-modal [data-history-resend-unsent] { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.35; }
 @media (max-width: 520px) { .nxtk-history-stats { grid-template-columns: 1fr; } }
 
@@ -2446,7 +2326,5 @@ a.nxtk-settings-report { text-decoration: none; }
 .nxtk-report-invitation .nxtk-close-toast-copy { flex-basis: 100%; }
 .nxtk-report-invitation .nxtk-close-toast-copy span { white-space: normal; line-height: 1.5; }
 .nxtk-report-invitation button { min-height: 44px; }
-.nxtk-report-invitation .nxtk-btn-primary { color: #17120c; text-shadow: none; }
-.nxtk-report-invitation button:focus-visible, .nxtk-report-invitation a:focus-visible { outline: 3px solid #f8f8fc; outline-offset: 3px; }
 .nxtk-report-invitation .nxtk-report-invitation-privacy { display: inline-flex; align-items: center; min-height: 28px; color: var(--nxtk-text); text-decoration: underline; margin-top: 6px; }
 .nxtk-report-invitation-feedback:not(:empty) { color: var(--nxtk-error, #ffb4ab); margin-top: 8px; }

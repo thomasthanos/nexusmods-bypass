@@ -1,11 +1,6 @@
 (function () {
   'use strict';
 
-  const PROJECT_URL = NXTK.GITHUB_REPO_URL;
-  const GITHUB_SPONSOR_URL = 'https://github.com/sponsors/thomasthanos';
-  const PATREON_URL = 'https://www.patreon.com/cw/ThomasT2873';
-  const PAYPAL_URL = 'https://paypal.me/Thomasthanos';
-  const REVOLUT_URL = 'https://revolut.me/thomas2873';
   let supportViewOpen = false;
 
   function getRuntimeError() {
@@ -256,7 +251,19 @@
 
   function applyI18n() {
     NXTK.applyI18nTo(document);
+    fillReviewLink();
     tooltipController?.syncTitles();
+  }
+
+  // A review can only be left on the store this copy came from. An unpacked copy has an id of its own and came
+  // from none, so it is offered none.
+  function fillReviewLink() {
+    const listing = NXTK.getStoreListing();
+    const row = document.getElementById('supportReview');
+    const link = row.querySelector('a');
+    link.href = listing.reviewUrl;
+    link.textContent = NXTK.t('ratingCta', [listing.name], `Rate on ${listing.name}`);
+    row.hidden = !!listing.id && listing.id !== chrome.runtime.id;
   }
 
   function syncDocumentLanguage(forceEnglish) {
@@ -266,15 +273,6 @@
     } catch (_) {
     }
   }
-
-  function showSupportStatus(message, type = 'info') {
-    const status = document.getElementById('supportStatus');
-    if (!status) return;
-    status.textContent = message;
-    status.classList.toggle('support-status-error', type === 'error');
-    status.hidden = !message;
-  }
-
 
   function setSupportView(open) {
     const main = document.getElementById('popupMainView');
@@ -312,44 +310,6 @@
       if (!supportViewOpen) main.classList.add('is-active');
     });
     trigger.focus({ preventScroll: true });
-  }
-
-
-  function maybeShowRatingPrompt() {
-    NXTK.prepareRatingPrompt().then((prompt) => {
-      const box = document.getElementById('popupRating');
-      if (!prompt || !box) return;
-      NXTK.markRatingAsked(prompt.milestone);
-
-      const link = document.getElementById('ratingLink');
-      if (link) {
-        link.href = prompt.listing.reviewUrl;
-        link.textContent = prompt.reviewText;
-      }
-      // Decoration: the rating is left on the store page, so the stars are hidden from assistive
-      // tech in the markup and the link's own text says where it leads.
-      const stars = document.getElementById('ratingStars');
-      if (stars) stars.innerHTML = NXTK.ratingStarsMarkup(13);
-      const copy = document.getElementById('ratingCopy');
-      if (copy) copy.textContent = prompt.copy;
-      const starLink = document.getElementById('ratingStarLink');
-      if (starLink) {
-        starLink.href = prompt.starUrl;
-        starLink.textContent = prompt.starText;
-      }
-
-      box.hidden = false;
-      // Following either link is an answer; dismissing clears this milestone only.
-      const settle = () => {
-        box.hidden = true;
-        NXTK.markRatingSettled();
-      };
-      document.getElementById('ratingDismiss')?.addEventListener('click', () => {
-        box.hidden = true;
-      });
-      link?.addEventListener('click', settle);
-      starLink?.addEventListener('click', settle);
-    }).catch(() => undefined);
   }
 
   // A bug report opens the bug form with the diagnostic report in it; a report too long for the link
@@ -483,7 +443,7 @@
     const counted = NXTK.tPlural('progressOfTotal', job.total,
       `${job.index} of ${job.total} mods`, [String(job.index), String(job.total)]);
     const text = job.status === 'paused'
-      ? `${counted} · ${NXTK.t('statusPaused', null, 'Paused')}`
+      ? `${counted} · ${NXTK.pausedReasonText(job.pausedFor) || NXTK.t('statusPaused', null, 'Paused')}`
       : counted;
     const progress = row.querySelector('.popup-queue-progress');
     if (progress.textContent !== text) progress.textContent = text;
@@ -503,6 +463,7 @@
 
     const stop = document.createElement('button');
     stop.type = 'button';
+    stop.className = 'nxtk-btn';
     stop.textContent = NXTK.t('tipStop', null, 'Stop');
     stop.addEventListener('click', async () => {
       stop.disabled = true;
@@ -522,11 +483,8 @@
     const tabs = document.querySelectorAll('.popup-tab');
     const panels = document.querySelectorAll('.popup-tab-panel');
 
-    document.querySelector('.popup-tabs')?.setAttribute('data-tab', tabId);
-
     tabs.forEach(t => {
       const active = t.id === tabId;
-      t.classList.toggle('is-active', active);
       t.setAttribute('aria-selected', String(active));
       t.tabIndex = active ? 0 : -1;
       if (active && focus) t.focus({ preventScroll: true });
@@ -572,8 +530,21 @@
 
     const savedCfg = { ...cfg };
     const settingRevisions = new Map();
+    // Settings whose newest choice here is not saved yet.
+    const unsaved = new Set();
     let settingWrites = Promise.resolve();
-    document.querySelectorAll('[data-key]').forEach(input => {
+    const switches = document.querySelectorAll('[data-key]');
+    const showValue = (input) => {
+      const { key } = input.dataset;
+      cfg[key] = savedCfg[key];
+      input.checked = !!cfg[key];
+      if (key === 'ForceEnglish') {
+        NXTK.setForceEnglish(cfg[key]);
+        applyI18n();
+        syncDocumentLanguage(cfg[key]);
+      }
+    };
+    switches.forEach(input => {
       const key = input.dataset.key;
       if (key in cfg) input.checked = !!cfg[key];
 
@@ -581,20 +552,25 @@
         const value = input.checked;
         const revision = (settingRevisions.get(key) || 0) + 1;
         settingRevisions.set(key, revision);
+        unsaved.add(key);
         cfg[key] = value;
         // Save in click order. An older reply must not undo a newer visible choice,
         // and a failed final write returns to the last value actually saved.
         settingWrites = settingWrites.then(async () => {
           if (await saveSetting(key, value)) savedCfg[key] = value;
           if (settingRevisions.get(key) !== revision) return;
-          cfg[key] = savedCfg[key];
-          input.checked = !!cfg[key];
-          if (key === 'ForceEnglish') {
-            NXTK.setForceEnglish(cfg[key]);
-            applyI18n();
-            syncDocumentLanguage(cfg[key]);
-          }
+          unsaved.delete(key);
+          showValue(input);
         });
+      });
+    });
+    // The same settings can be changed on a Nexus page while the popup is open.
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'local' || !changes[NXTK.SETTINGS_KEY]) return;
+      Object.assign(savedCfg, NXTK.DEFAULTS, changes[NXTK.SETTINGS_KEY].newValue);
+      switches.forEach((input) => {
+        const { key } = input.dataset;
+        if (cfg[key] !== savedCfg[key] && !unsaved.has(key)) showValue(input);
       });
     });
 
@@ -606,7 +582,7 @@
         chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
           const error = getRuntimeError();
           if (error) {
-            showStatus(NXTK.t('popupCantOpenPageSettings', [String(error)], `Could not open page settings: ${error}`), 'error', { diagnostic: `Page settings open failed: ${error}` });
+            showStatus(NXTK.t('popupCantOpenPageSettings', [String(error)], `Could not open the settings: ${error}`), 'error', { diagnostic: `Page settings open failed: ${error}` });
             return;
           }
           const tab = tabs[0];
@@ -626,7 +602,7 @@
           }
         });
       } catch (error) {
-        showStatus(NXTK.t('popupCantOpenPageSettings', [String(error?.message || 'extension error')], `Could not open page settings: ${error?.message || 'extension error'}`), 'error', { diagnostic: `Page settings open failed: ${error?.message || 'extension error'}` });
+        showStatus(NXTK.t('popupCantOpenPageSettings', [String(error?.message || 'extension error')], `Could not open the settings: ${error?.message || 'extension error'}`), 'error', { diagnostic: `Page settings open failed: ${error?.message || 'extension error'}` });
       }
     });
 
@@ -634,33 +610,13 @@
       createTab('https://www.nexusmods.com');
     });
 
-    document.getElementById('openSupport').addEventListener('click', () => {
-      showSupportStatus('');
-      setSupportView(true);
-    });
-
-    document.getElementById('closeSupport').addEventListener('click', () => {
-      setSupportView(false);
-    });
+    document.getElementById('openSupport').addEventListener('click', () => setSupportView(true));
+    document.getElementById('closeSupport').addEventListener('click', () => setSupportView(false));
 
     document.addEventListener('keydown', (event) => {
       if (event.key !== 'Escape' || !supportViewOpen) return;
       event.preventDefault();
       setSupportView(false);
-    });
-
-    document.getElementById('supportGithub').addEventListener('click', () => {
-      createTab(PROJECT_URL);
-    });
-
-    document.getElementById('supportCopy').addEventListener('click', async () => {
-      const copied = await NXTK.copyText(PROJECT_URL);
-      showSupportStatus(
-        copied
-          ? NXTK.t('supportCopied', null, 'Project link copied to your clipboard.')
-          : NXTK.t('supportCopyFailed', null, 'The project link could not be copied.'),
-        copied ? 'info' : 'error'
-      );
     });
 
     document.getElementById('sendReport')?.addEventListener('click', () => {
@@ -674,12 +630,6 @@
 
     setupGithubMenu();
 
-    document.getElementById('supportGithubSponsor')?.addEventListener('click', () => createTab(GITHUB_SPONSOR_URL));
-    document.getElementById('supportPatreon')?.addEventListener('click', () => createTab(PATREON_URL));
-    document.getElementById('supportPaypal')?.addEventListener('click', () => createTab(PAYPAL_URL));
-    document.getElementById('supportRevolut')?.addEventListener('click', () => createTab(REVOLUT_URL));
-
-    maybeShowRatingPrompt();
     refreshQueues();
     setInterval(refreshQueues, QUEUE_REFRESH_MS);
   }

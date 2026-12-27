@@ -20,17 +20,8 @@
   "appDesc": {
     "message": "Сам запускает загрузки с Nexus Mods, ставит целые коллекции в очередь в Vortex или браузер и пропускает уже скачанные файлы."
   },
-  "toggleAutoStart": {
-    "message": "Автоматически начинать загрузки"
-  },
   "setAutoCloseTabLabel": {
     "message": "Закрывать дополнительную вкладку Nexus"
-  },
-  "toggleSkipReq": {
-    "message": "Пропускать экраны требований"
-  },
-  "toggleHideUpsells": {
-    "message": "Скрывать рекламу и премиум-баннеры"
   },
   "setHandleArchivedFilesLabel": {
     "message": "Кнопки для старых версий файлов"
@@ -40,19 +31,10 @@
     "description": "Settings toggle label: open the Requirements section on a mod page."
   },
   "btnPageSettings": {
-    "message": "Настройки страницы"
+    "message": "Все настройки"
   },
   "btnGoNexus": {
     "message": "NexusMods"
-  },
-  "popupFooter": {
-    "message": "Помощник загрузок для Nexus Mods и Vortex"
-  },
-  "ratingStarCta": {
-    "message": "Поставить звезду на GitHub"
-  },
-  "ratingPromptCount": {
-    "message": "Загружено файлов: $1. Короткий отзыв поможет другим моддерам найти расширение."
   },
   "ratingCta": {
     "message": "Оценить в $1"
@@ -68,9 +50,6 @@
   },
   "dlgWhatDoesThisMean": {
     "message": "Что это значит?"
-  },
-  "ratingDismiss": {
-    "message": "Скрыть"
   },
   "welcomeTitle": {
     "message": "NexusMods Bypass готов!"
@@ -380,14 +359,8 @@
   "deckUpdateCollectionHint": {
     "message": "Сравнить ревизии"
   },
-  "deckProgress": {
-    "message": "Ход загрузки"
-  },
   "deckTimeLeft": {
     "message": "Осталось около $1"
-  },
-  "deckAdaptivePacing": {
-    "message": "Адаптивный темп"
   },
   "deckLogs": {
     "message": "Журнал"
@@ -424,6 +397,9 @@
   },
   "logDownloadPartial": {
     "message": "Загрузка завершена с ошибками. При повторе успешные файлы будут пропущены."
+  },
+  "logSentPartial": {
+    "message": "Некоторые файлы не отправлены в Vortex. При повторном запуске Vortex пропустит файлы, которые у него уже есть."
   },
   "logDownloadStopped": {
     "message": "Загрузка остановлена."
@@ -688,6 +664,12 @@
   },
   "setRestoreConfirm": {
     "message": "Восстановить настройки по умолчанию и обновить страницу Nexus?"
+  },
+  "setRestoreConfirmRun": {
+    "message": "Восстановить настройки по умолчанию? Загрузки, идущие на этой странице, продолжатся."
+  },
+  "setChangedFromDefault": {
+    "message": "Изменено, не по умолчанию"
   },
   "unitSeconds": {
     "message": "Секунды"
@@ -1230,7 +1212,7 @@
     }
   },
   "popupCantOpenPageSettings": {
-    "message": "Не удалось открыть настройки страницы: $1",
+    "message": "Не удалось открыть настройки: $1",
     "placeholders": {
       "a": {
         "content": "$1"
@@ -1333,31 +1315,13 @@
     "message": "Показывает расширение на английском вместо языка браузера. Не меняет язык браузера или Nexus. Название в списке расширений по-прежнему соответствует языку браузера."
   },
   "supportEntryTitle": {
-    "message": "Поддержать проект"
+    "message": "Поддержка и участие"
   },
-  "supportEntrySubtitle": {
-    "message": "Независимое, приватное, без рекламы"
-  },
-  "supportBackAria": {
-    "message": "Назад к быстрым настройкам"
+  "supportAbout": {
+    "message": "Я Thomas (thomasthanos). Я создаю и поддерживаю это расширение. Оно бесплатное, без рекламы, а его исходный код опубликован."
   },
   "supportBack": {
     "message": "Назад"
-  },
-  "supportBadge": {
-    "message": "При поддержке сообщества"
-  },
-  "supportKicker": {
-    "message": "Создано для сообщества"
-  },
-  "supportTitle": {
-    "message": "Сохраните независимость NexusMods Bypass"
-  },
-  "supportDescription": {
-    "message": "Если расширение сэкономило вам время, вы можете помочь оплатить поддержку, совместимость с браузерами и будущие улучшения."
-  },
-  "supportValuesAria": {
-    "message": "Обязательства проекта"
   },
   "supportValuePrivate": {
     "message": "Приватно"
@@ -1369,19 +1333,16 @@
     "message": "Всегда бесплатно"
   },
   "supportFreeTitle": {
-    "message": "Помочь можно и бесплатно"
+    "message": "Участие"
   },
   "supportGithub": {
     "message": "Поставить звезду на GitHub"
   },
-  "supportCopy": {
-    "message": "Скопировать ссылку на проект"
+  "supportContribute": {
+    "message": "Помочь с кодом или переводом"
   },
-  "supportCopied": {
-    "message": "Ссылка на проект скопирована в буфер обмена."
-  },
-  "supportCopyFailed": {
-    "message": "Не удалось скопировать ссылку на проект."
+  "supportMoneyTitle": {
+    "message": "Финансовая поддержка"
   },
   "supportPromise": {
     "message": "Поддержка полностью добровольна. Она никогда не открывает и не ограничивает функции."
@@ -1777,12 +1738,6 @@
   "rpCopied": {
     "message": "Отчёт скопирован в буфер обмена."
   },
-  "ratingPromptRuns": {
-    "message": "Загружено коллекций: $1. Если это сэкономило вам время, короткий отзыв или звезда на GitHub очень помогут."
-  },
-  "ratingLater": {
-    "message": "Позже"
-  },
   "setUseOfficialApiLabel": {
     "message": "Официальный доступ к Nexus (API)"
   },
@@ -2024,7 +1979,7 @@
     "message": "В реальном времени"
   },
   "dbOff": {
-    "message": "Журналы отладки выключены. Включите «Debug logs» в настройках страницы."
+    "message": "Журналы отладки выключены. Включите их, чтобы записывать действия расширения."
   },
   "dbLevel": {
     "message": "Уровень"
@@ -2421,14 +2376,20 @@
   "historyViewDownloaded": {
     "message": "Скачано"
   },
-  "historyViewMissing": {
-    "message": "Ещё не скачано"
+  "historyViewLeft": {
+    "message": "Осталось"
+  },
+  "historyViewLastRun": {
+    "message": "Последний полный запуск: $1. Файлов: $2"
   },
   "historyViewHelp": {
-    "message": "Файлы «Отправлено в Vortex» не пропускаются: браузер не видит, получил ли их Vortex. Повторная отправка безопасна, Vortex пропускает уже имеющиеся файлы."
+    "message": "Браузер не видит, получил ли Vortex отправленные файлы. Отправить их ещё раз безопасно: Vortex пропускает то, что у него уже есть."
   },
   "historyViewClear": {
     "message": "Очистить историю"
+  },
+  "historyViewUndo": {
+    "message": "Вернуть"
   },
   "historyViewResend": {
     "message": "Отправить недостающие ($1)",
@@ -2437,6 +2398,9 @@
         "content": "$1"
       }
     }
+  },
+  "historyViewSendAll": {
+    "message": "Отправить все ($1)"
   },
   "historyViewResendUnsent": {
     "message": "Пропустить отправленные, отправить остальные ($1)",

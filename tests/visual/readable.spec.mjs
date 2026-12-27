@@ -1,0 +1,261 @@
+// What every surface owes the person looking at it: text that stands out from what is really behind it, a mark on
+// the control the keyboard is at, no movement for those who asked for none, and controls that survive forced colours.
+/* global chrome, getComputedStyle, window, NodeFilter, innerWidth, createImageBitmap, OffscreenCanvas */
+import { test, expect } from '@playwright/test';
+import { closeExtension, extensionId, launchExtension, resetStorage, settle } from './helpers.mjs';
+
+const COLLECTION_URL = 'https://www.nexusmods.com/games/skyrimspecialedition/collections/abc123';
+
+let ctx;
+let id;
+test.beforeAll(async () => { ctx = await launchExtension(); id = await extensionId(ctx); });
+test.afterAll(async () => { await closeExtension(ctx); });
+test.beforeEach(async () => { await resetStorage(ctx, { nxtk_settings: { AutoErrorReports: false, WabbajackImport: true } }); });
+test.afterEach(async () => { for (const open of ctx.pages()) await open.close(); });
+
+async function openPage(url, { width = 1280, height = 1800, init } = {}) {
+  const page = await ctx.newPage();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  if (init) await page.addInitScript(init);
+  await page.setViewportSize({ width, height });
+  await page.goto(url.startsWith('http') ? url : `chrome-extension://${id}/${url}`);
+  await settle(page);
+  return page;
+}
+async function collectionPage(size) {
+  const page = await openPage(COLLECTION_URL, size);
+  await expect(page.locator('#nxtk-control-deck')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('#nxtk-all-count')).toHaveText(/40/);
+  return page;
+}
+// The popup with one download running and one that paused itself. Its worker has none in a test.
+const popupWithQueue = () => {
+  const real = chrome.runtime.sendMessage.bind(chrome.runtime);
+  const job = (jobId, label, rest) => ({ jobId, label, index: 12, total: 40, status: 'running', ...rest });
+  chrome.runtime.sendMessage = (message, callback) => (message?.type === 'NDC_QUEUE_LIST'
+    ? callback?.({ ok: true, value: [job('a', 'A collection'), job('b', 'Another one', { status: 'paused', pausedFor: 'rate_limited' })] })
+    : real(message, callback));
+};
+
+// The texts in `scope` that are hard to read. The page is pictured once with every text made see-through; then each
+// text's own colour is compared with all the pixels it stands on, so gradients, layers and opacity count as seen.
+async function hardToRead(page, scope) {
+  await settle(page);
+  const texts = await page.evaluate((selector) => {
+    const found = [];
+    const add = (el, text, rects) => {
+      if (!text.trim() || el.closest('[inert], :disabled, .nxtk-sr-only') || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
+      const cs = getComputedStyle(el);
+      let alpha = 1;
+      for (let up = el; up; up = up.parentElement) alpha *= Number(getComputedStyle(up).opacity);
+      const size = parseFloat(cs.fontSize);
+      for (const rect of rects) {
+        let [left, top, right, bottom] = [Math.max(0, rect.left), Math.max(0, rect.top), Math.min(window.innerWidth, rect.right), Math.min(window.innerHeight, rect.bottom)];
+        for (let up = el.parentElement; up; up = up.parentElement) {
+          if (getComputedStyle(up).overflow === 'visible' || up === document.body || up === document.documentElement) continue;
+          const box = up.getBoundingClientRect();
+          [left, top, right, bottom] = [Math.max(left, box.left), Math.max(top, box.top), Math.min(right, box.right), Math.min(bottom, box.bottom)];
+        }
+        if (right - left < 3 || bottom - top < 6) continue;
+        found.push({ text: text.trim().slice(0, 60), color: cs.webkitTextFillColor, alpha, size, bold: Number(cs.fontWeight) >= 700, left, top, width: right - left, height: bottom - top });
+      }
+    };
+    for (const root of document.querySelectorAll(selector)) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        add(node.parentElement, node.textContent, range.getClientRects());
+      }
+      root.querySelectorAll('input:not([type="checkbox"], [type="radio"]), select').forEach((el) => add(el, el.value, [el.getBoundingClientRect()]));
+    }
+    const style = document.createElement('style');
+    style.id = 'see-through';
+    style.textContent = '*, *::before, *::after, *::placeholder { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; transition: none !important; animation: none !important; }';
+    document.head.append(style);
+    return found;
+  }, scope);
+  expect(texts.length, `${scope} has text`).toBeGreaterThan(0);
+  const picture = (await page.screenshot()).toString('base64');
+  return page.evaluate(async ({ picture: png, texts: list }) => {
+    document.getElementById('see-through').remove();
+    const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+    const g = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d', { willReadFrequently: true });
+    g.drawImage(bitmap, 0, 0);
+    const scale = bitmap.width / innerWidth;
+    const light = (rgb) => rgb.reduce((sum, value, i) => {
+      const c = value / 255;
+      return sum + [0.2126, 0.7152, 0.0722][i] * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    }, 0);
+    const bad = [];
+    for (const entry of list) {
+      const [r, green, b, a = 1] = entry.color.match(/[\d.]+/g).map(Number);
+      const alpha = a * entry.alpha;
+      const { data } = g.getImageData(Math.floor(entry.left * scale), Math.floor(entry.top * scale), Math.max(1, Math.floor(entry.width * scale)), Math.max(1, Math.floor(entry.height * scale)));
+      let worst = 21;
+      for (let i = 0; i < data.length; i += 12) {
+        const behind = [data[i], data[i + 1], data[i + 2]];
+        const text = [r, green, b].map((value, at) => value * alpha + behind[at] * (1 - alpha));
+        const [one, two] = [light(text), light(behind)];
+        worst = Math.min(worst, (Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05));
+      }
+      const need = entry.size >= 24 || (entry.size >= 18.66 && entry.bold) ? 3 : 4.5;
+      if (worst < need) bad.push(`${worst.toFixed(2)}:1 "${entry.text}" (${entry.size}px)`);
+    }
+    return [...new Set(bad)];
+  }, { picture, texts });
+}
+
+// Goes once around a page or a dialog with Tab and names the stops that do not show it: no line around the control
+// (or around what stands for it, such as the track of a switch), or a line that is cut off. `within` ends the round
+// where the focus leaves that part.
+async function unmarkedStops(page, { max = 90, within = 'body' } = {}) {
+  const bad = [];
+  let stops = 0;
+  await page.evaluate(() => { window.firstStop = null; });
+  for (; stops < max; stops += 1) {
+    await page.keyboard.press('Tab');
+    await settle(page);
+    const at = await page.evaluate((part) => {
+      const el = document.activeElement;
+      if (!el?.closest(part) || el === document.body || el === window.firstStop) return 'around';
+      window.firstStop ??= el;
+      window.stopsSeen ??= new WeakSet();
+      if (window.stopsSeen.has(el)) return 'seen';
+      window.stopsSeen.add(el);
+      const name = `${el.id || el.dataset.key || el.dataset.setting || el.className || el.tagName} "${(el.getAttribute('aria-label') || el.textContent || el.value || '').trim().slice(0, 30)}"`;
+      const mark = [el, el.nextElementSibling, el.closest('label'), el.closest('.nxtk-modal-scroll')].find((node) => {
+        const cs = node && getComputedStyle(node);
+        return cs && cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) >= 2 && node.checkVisibility({ opacityProperty: true }) && node.getBoundingClientRect().width > 8;
+      });
+      if (!mark) return { name };
+      const cs = getComputedStyle(mark);
+      const box = mark.getBoundingClientRect();
+      const off = parseFloat(cs.outlineOffset) + parseFloat(cs.outlineWidth) / 2;
+      const [x, y] = [box.left + box.width / 2, box.top + box.height / 2];
+      return {
+        name, color: cs.outlineColor, wraps: mark.getClientRects().length > 1,
+        points: [[x, box.top - off], [x, box.bottom + off], [box.left - off, y], [box.right + off, y]]
+      };
+    }, within);
+    if (at === 'around') break;
+    if (at !== 'seen' && !at.points) bad.push(`${at.name}: no mark`);
+    if (!at.points || at.wraps) continue;
+    const picture = (await page.screenshot()).toString('base64');
+    const seen = await page.evaluate(async ({ picture: png, points, color }) => {
+      const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(png), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+      const g = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d', { willReadFrequently: true });
+      g.drawImage(bitmap, 0, 0);
+      const want = color.match(/[\d.]+/g).map(Number);
+      return points.map(([x, y]) => {
+        const { data } = g.getImageData(Math.floor(x) - 1, Math.floor(y) - 1, 3, 3);
+        for (let i = 0; i < data.length; i += 4) {
+          if (Math.abs(data[i] - want[0]) + Math.abs(data[i + 1] - want[1]) + Math.abs(data[i + 2] - want[2]) < 60) return true;
+        }
+        return false;
+      });
+    }, { picture, ...at });
+    if (seen.includes(false)) bad.push(`${at.name}: cut off (top, bottom, left, right: ${seen})`);
+  }
+  expect(stops, 'Tab reaches the controls').toBeGreaterThan(1);
+  return bad;
+}
+
+test('popup: every text stands out, and the keyboard shows where it is', async () => {
+  const page = await openPage('popup/popup.html', { width: 380, height: 640, init: popupWithQueue });
+  await expect(page.locator('.popup-queue-row')).toHaveCount(2);
+  expect.soft(await hardToRead(page, '#popupMainView')).toEqual([]);
+  expect.soft(await unmarkedStops(page)).toEqual([]);
+  await page.locator('#tabHelp').click();
+  expect.soft(await hardToRead(page, '#popupMainView')).toEqual([]);
+  expect.soft(await unmarkedStops(page)).toEqual([]);
+  await page.locator('#reportBug').click();
+  await expect(page.locator('#githubReportMenu')).toBeVisible();
+  expect.soft(await hardToRead(page, '#githubReportMenu')).toEqual([]);
+  await page.keyboard.press('Escape');
+  await page.locator('#openSupport').click();
+  expect.soft(await hardToRead(page, '#popupSupportView')).toEqual([]);
+  expect.soft(await unmarkedStops(page)).toEqual([]);
+});
+
+test('welcome page: every text stands out, and the keyboard shows where it is', async () => {
+  const page = await openPage('onboarding/welcome.html', { width: 1000, height: 1600 });
+  expect.soft(await hardToRead(page, '.wrap')).toEqual([]);
+  for (const method of ['browser', 'vortex']) {
+    await page.locator(`input[name="method"][value="${method}"]`).check();
+    expect.soft(await hardToRead(page, '#setup')).toEqual([]);
+    expect.soft(await unmarkedStops(page)).toEqual([]);
+  }
+  await page.locator('#setupTestVortex').click();
+  expect.soft(await hardToRead(page, '.vortex-dialog')).toEqual([]);
+});
+
+test('collection panel: every text stands out, and the keyboard shows where it is', async () => {
+  const page = await collectionPage();
+  const deck = page.locator('#nxtk-control-deck');
+  await page.locator('#nxtk-settings-fab').focus(); // which shows its label
+  expect.soft(await hardToRead(page, '#nxtk-control-deck, #nxtk-settings-fab')).toEqual([]);
+  // A run half way: the labels stand on the filled and on the empty part of the bar.
+  await deck.evaluate((el) => {
+    el.querySelector('#nxtk-progress-area').classList.add('nxtk-active');
+    el.querySelector('#nxtk-progress-area').dataset.runState = 'running';
+    el.querySelector('#nxtk-progress-fill').style.width = '52%';
+    const eta = el.querySelector('#nxtk-eta');
+    eta.hidden = false;
+    eta.textContent = 'About 12 min left';
+    const why = el.querySelector('#nxtk-paused-why');
+    if (why) { why.hidden = false; why.textContent = 'Paused: a reason.'; }
+  });
+  expect.soft(await hardToRead(page, '#nxtk-progress-area')).toEqual([]);
+  await deck.locator('#nxtk-dl-all').focus();
+  await page.keyboard.press('Shift+Tab');
+  expect.soft(await unmarkedStops(page, { max: 8 })).toEqual([]);
+  await deck.locator('#nxtk-menu-toggle').click();
+  await expect(page.locator('#nxtk-dl-menu')).toHaveClass(/nxtk-open/);
+  expect.soft(await hardToRead(page, '#nxtk-dl-menu')).toEqual([]);
+});
+
+test('settings: every text stands out, and the keyboard shows where it is', async () => {
+  const page = await collectionPage({ width: 1280, height: 900 });
+  await page.locator('#nxtk-settings-fab').click();
+  const dialog = page.locator('#nxtk-settings-modal');
+  await expect(dialog.locator('.nxtk-modal')).toBeVisible();
+  for (const name of ['basics', 'downloads', 'collections', 'appearance', 'diagnostics', 'advanced']) {
+    await dialog.locator(`[data-settings-tab="${name}"]`).click();
+    await dialog.locator(`[data-settings-group="${name}"]`).evaluate((panel) => {
+      panel.querySelectorAll('details').forEach((details) => { details.open = true; });
+      panel.querySelector('[data-setting-help]')?.click();
+    });
+    expect.soft(await hardToRead(page, '#nxtk-settings-modal'), name).toEqual([]);
+    await dialog.locator(`[data-settings-tab="${name}"]`).focus();
+    // Once around the whole dialog, then only through what each group adds.
+    expect.soft(await unmarkedStops(page, name === 'basics' ? {} : { within: `[data-settings-group="${name}"]` }), name).toEqual([]);
+  }
+});
+
+test('dialogs of the collection panel: every text stands out, and the keyboard shows where it is', async () => {
+  const page = await collectionPage({ width: 1280, height: 900 });
+  const fromMenu = async (item) => {
+    await page.locator('#nxtk-menu-toggle').click();
+    await page.locator(item).click();
+  };
+  await fromMenu('#nxtk-select-mods');
+  const picker = page.locator('#nxtk-select-modal');
+  await expect(picker.locator('.nxtk-mod-item').first()).toBeVisible();
+  await picker.locator('.nxtk-mod-item').nth(1).click();
+  expect.soft(await hardToRead(page, '#nxtk-select-modal')).toEqual([]);
+  expect.soft(await unmarkedStops(page)).toEqual([]);
+  await picker.locator('#nxtk-sel-opts-toggle').click();
+  expect.soft(await hardToRead(page, '#nxtk-sel-opts-menu')).toEqual([]);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  for (const [item, dialog] of [['#nxtk-history-view', '#nxtk-history-view-modal'], ['#nxtk-update-collection', '#nxtk-update-modal']]) {
+    await fromMenu(item);
+    await expect(page.locator(`${dialog} .nxtk-modal-title`)).toBeVisible();
+    await expect(page.locator(`${dialog} .nxtk-spinner:not(.nxtk-hidden)`)).toHaveCount(0);
+    expect.soft(await hardToRead(page, dialog), dialog).toEqual([]);
+    expect.soft(await unmarkedStops(page), dialog).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(page.locator(dialog)).toHaveCount(0);
+  }
+});

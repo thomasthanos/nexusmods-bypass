@@ -20,17 +20,8 @@
   "appDesc": {
     "message": "自动开始 Nexus Mods 下载，将整个合集排入 Vortex 或浏览器队列，并跳过你已有的文件。"
   },
-  "toggleAutoStart": {
-    "message": "自动开始下载"
-  },
   "setAutoCloseTabLabel": {
     "message": "关闭额外的 Nexus 标签页"
-  },
-  "toggleSkipReq": {
-    "message": "跳过前置要求页面"
-  },
-  "toggleHideUpsells": {
-    "message": "隐藏广告和高级版推广"
   },
   "setHandleArchivedFilesLabel": {
     "message": "旧版文件的下载按钮"
@@ -40,19 +31,10 @@
     "description": "Settings toggle label: open the Requirements section on a mod page."
   },
   "btnPageSettings": {
-    "message": "页面设置"
+    "message": "全部设置"
   },
   "btnGoNexus": {
     "message": "NexusMods"
-  },
-  "popupFooter": {
-    "message": "Nexus Mods 与 Vortex 下载助手"
-  },
-  "ratingStarCta": {
-    "message": "在 GitHub 上加星"
-  },
-  "ratingPromptCount": {
-    "message": "已下载 $1 个文件。一条简短的评价能帮其他模组玩家找到它。"
   },
   "ratingCta": {
     "message": "在 $1 评分"
@@ -68,9 +50,6 @@
   },
   "dlgWhatDoesThisMean": {
     "message": "这是什么意思？"
-  },
-  "ratingDismiss": {
-    "message": "关闭"
   },
   "welcomeTitle": {
     "message": "NexusMods Bypass 已就绪！"
@@ -380,14 +359,8 @@
   "deckUpdateCollectionHint": {
     "message": "比较版本"
   },
-  "deckProgress": {
-    "message": "下载进度"
-  },
   "deckTimeLeft": {
     "message": "大约还需 $1"
-  },
-  "deckAdaptivePacing": {
-    "message": "自适应节奏"
   },
   "deckLogs": {
     "message": "日志"
@@ -424,6 +397,9 @@
   },
   "logDownloadPartial": {
     "message": "下载完成，但存在错误。重试时将跳过已成功的文件。"
+  },
+  "logSentPartial": {
+    "message": "部分文件未发送到 Vortex。再次运行时，Vortex 会跳过已有的文件。"
   },
   "logDownloadStopped": {
     "message": "下载已停止。"
@@ -583,6 +559,12 @@
   },
   "setRestoreConfirm": {
     "message": "恢复默认设置并刷新此 Nexus 页面？"
+  },
+  "setRestoreConfirmRun": {
+    "message": "恢复默认设置？此页面上正在进行的下载会继续。"
+  },
+  "setChangedFromDefault": {
+    "message": "已更改，非默认值"
   },
   "unitSeconds": {
     "message": "秒"
@@ -1101,7 +1083,7 @@
     }
   },
   "popupCantOpenPageSettings": {
-    "message": "无法打开页面设置：$1",
+    "message": "无法打开设置：$1",
     "placeholders": {
       "a": {
         "content": "$1"
@@ -1156,31 +1138,13 @@
     "message": "用英语显示扩展，而不是浏览器语言。不会更改浏览器或 Nexus 的语言。扩展列表中的名称仍然使用浏览器语言。"
   },
   "supportEntryTitle": {
-    "message": "支持这个项目"
+    "message": "支持与参与"
   },
-  "supportEntrySubtitle": {
-    "message": "独立、私密、无广告"
-  },
-  "supportBackAria": {
-    "message": "返回快速设置"
+  "supportAbout": {
+    "message": "我是 Thomas（thomasthanos）。这个扩展由我开发和维护。它免费、没有广告，源代码公开。"
   },
   "supportBack": {
     "message": "返回"
-  },
-  "supportBadge": {
-    "message": "由社区支持"
-  },
-  "supportKicker": {
-    "message": "为社区打造"
-  },
-  "supportTitle": {
-    "message": "让 NexusMods Bypass 保持独立"
-  },
-  "supportDescription": {
-    "message": "如果这个扩展为你节省了时间，你可以帮助资助维护、浏览器兼容性和未来的改进。"
-  },
-  "supportValuesAria": {
-    "message": "项目承诺"
   },
   "supportValuePrivate": {
     "message": "私密"
@@ -1192,19 +1156,16 @@
     "message": "永久免费"
   },
   "supportFreeTitle": {
-    "message": "你也可以免费提供帮助"
+    "message": "参与"
   },
   "supportGithub": {
     "message": "在 GitHub 上加星"
   },
-  "supportCopy": {
-    "message": "复制项目链接"
+  "supportContribute": {
+    "message": "贡献代码或翻译"
   },
-  "supportCopied": {
-    "message": "项目链接已复制到剪贴板。"
-  },
-  "supportCopyFailed": {
-    "message": "无法复制项目链接。"
+  "supportMoneyTitle": {
+    "message": "资金支持"
   },
   "supportPromise": {
     "message": "支持完全是自愿的。它从不解锁或限制任何功能。"
@@ -1525,12 +1486,6 @@
   "rpCopied": {
     "message": "报告已复制到剪贴板。"
   },
-  "ratingPromptRuns": {
-    "message": "已下载 $1 个合集。如果它帮你节省了时间，一条简短评价或 GitHub 星标会很有帮助。"
-  },
-  "ratingLater": {
-    "message": "稍后"
-  },
   "setUseOfficialApiLabel": {
     "message": "使用 Nexus 官方 API"
   },
@@ -1772,7 +1727,7 @@
     "message": "实时"
   },
   "dbOff": {
-    "message": "调试日志已关闭。请在页面设置中开启“Debug logs”。"
+    "message": "调试日志已关闭。开启后会记录扩展的操作。"
   },
   "dbLevel": {
     "message": "级别"
@@ -2169,14 +2124,20 @@
   "historyViewDownloaded": {
     "message": "已下载"
   },
-  "historyViewMissing": {
-    "message": "尚未下载"
+  "historyViewLeft": {
+    "message": "剩余"
+  },
+  "historyViewLastRun": {
+    "message": "上次完整运行：$1。文件：$2"
   },
   "historyViewHelp": {
-    "message": "“已发送到 Vortex”的文件不会被跳过:浏览器无法得知 Vortex 是否收到。重新发送是安全的,Vortex 会跳过已有的文件。"
+    "message": "浏览器看不到 Vortex 是否收到了发送的文件。再次发送是安全的：Vortex 会跳过已有的文件。"
   },
   "historyViewClear": {
     "message": "清除历史"
+  },
+  "historyViewUndo": {
+    "message": "撤销"
   },
   "historyViewResend": {
     "message": "重新发送缺失项($1)",
@@ -2185,6 +2146,9 @@
         "content": "$1"
       }
     }
+  },
+  "historyViewSendAll": {
+    "message": "全部发送 ($1)"
   },
   "historyViewResendUnsent": {
     "message": "跳过已发送，发送其余 ($1)",

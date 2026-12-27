@@ -20,17 +20,8 @@
   "appDesc": {
     "message": "Nexus Mods indirmelerini kendiliğinden başlatır, koleksiyonları Vortex'e veya tarayıcıya sıralar ve zaten olan dosyaları atlar."
   },
-  "toggleAutoStart": {
-    "message": "İndirmeleri otomatik başlat"
-  },
   "setAutoCloseTabLabel": {
     "message": "Ek Nexus sekmesini kapat"
-  },
-  "toggleSkipReq": {
-    "message": "Gereksinim ekranlarını atla"
-  },
-  "toggleHideUpsells": {
-    "message": "Reklamları ve Premium panellerini gizle"
   },
   "setHandleArchivedFilesLabel": {
     "message": "Eski dosya sürümleri için düğmeler"
@@ -40,19 +31,10 @@
     "description": "Settings toggle label: open the Requirements section on a mod page."
   },
   "btnPageSettings": {
-    "message": "Sayfa ayarları"
+    "message": "Tüm ayarlar"
   },
   "btnGoNexus": {
     "message": "NexusMods"
-  },
-  "popupFooter": {
-    "message": "Nexus Mods ve Vortex için indirme yardımcısı"
-  },
-  "ratingStarCta": {
-    "message": "GitHub'da yıldız ver"
-  },
-  "ratingPromptCount": {
-    "message": "$1 dosya indirildi. Kısa bir değerlendirme diğer modcuların bulmasına yardım eder."
   },
   "ratingCta": {
     "message": "$1 üzerinde puan ver"
@@ -68,9 +50,6 @@
   },
   "dlgWhatDoesThisMean": {
     "message": "Bu ne anlama geliyor?"
-  },
-  "ratingDismiss": {
-    "message": "Kapat"
   },
   "welcomeTitle": {
     "message": "NexusMods Bypass hazır!"
@@ -380,14 +359,8 @@
   "deckUpdateCollectionHint": {
     "message": "Sürümleri karşılaştır"
   },
-  "deckProgress": {
-    "message": "İndirme ilerlemesi"
-  },
   "deckTimeLeft": {
     "message": "Yaklaşık $1 kaldı"
-  },
-  "deckAdaptivePacing": {
-    "message": "Uyarlanabilir hız"
   },
   "deckLogs": {
     "message": "Günlükler"
@@ -424,6 +397,9 @@
   },
   "logDownloadPartial": {
     "message": "İndirme hatalarla tamamlandı. Tekrar denerseniz başarılı dosyalar atlanır."
+  },
+  "logSentPartial": {
+    "message": "Bazı dosyalar Vortex'e gönderilmedi. Yeniden başlatırsanız Vortex zaten sahip olduğu dosyaları atlar."
   },
   "logDownloadStopped": {
     "message": "İndirme durduruldu."
@@ -548,6 +524,12 @@
   },
   "setRestoreConfirm": {
     "message": "Varsayılan ayarlar geri yüklensin ve bu Nexus sayfası yenilensin mi?"
+  },
+  "setRestoreConfirmRun": {
+    "message": "Varsayılan ayarlar geri yüklensin mi? Bu sayfada süren indirmeler devam eder."
+  },
+  "setChangedFromDefault": {
+    "message": "Varsayılandan farklı"
   },
   "unitSeconds": {
     "message": "Saniye"
@@ -1058,7 +1040,7 @@
     }
   },
   "popupCantOpenPageSettings": {
-    "message": "Sayfa ayarları açılamadı: $1",
+    "message": "Ayarlar açılamadı: $1",
     "placeholders": {
       "a": {
         "content": "$1"
@@ -1215,31 +1197,13 @@
     "message": "Eklentiyi tarayıcı dili yerine İngilizce gösterir. Tarayıcı veya Nexus dilini değiştirmez. Eklenti listesindeki ad yine tarayıcı dilini izler."
   },
   "supportEntryTitle": {
-    "message": "Projeye destek ol"
+    "message": "Destek ve katılım"
   },
-  "supportEntrySubtitle": {
-    "message": "Bağımsız, gizli ve reklamsız"
-  },
-  "supportBackAria": {
-    "message": "Hızlı ayarlara dön"
+  "supportAbout": {
+    "message": "Ben Thomas (thomasthanos). Bu eklentiyi ben geliştiriyor ve sürdürüyorum. Ücretsizdir, reklam içermez ve kaynak kodu herkese açıktır."
   },
   "supportBack": {
     "message": "Geri"
-  },
-  "supportBadge": {
-    "message": "Toplulukça destekleniyor"
-  },
-  "supportKicker": {
-    "message": "Topluluk için yapıldı"
-  },
-  "supportTitle": {
-    "message": "NexusMods Bypass'ı bağımsız tutun"
-  },
-  "supportDescription": {
-    "message": "Eklenti size zaman kazandırdıysa bakım, tarayıcı uyumluluğu ve gelecekteki geliştirmelerin finansmanına katkıda bulunabilirsiniz."
-  },
-  "supportValuesAria": {
-    "message": "Proje taahhütleri"
   },
   "supportValuePrivate": {
     "message": "Gizli"
@@ -1251,19 +1215,16 @@
     "message": "Her zaman ücretsiz"
   },
   "supportFreeTitle": {
-    "message": "Ücretsiz olarak da yardım edebilirsiniz"
+    "message": "Katılım"
   },
   "supportGithub": {
     "message": "GitHub'da yıldız ver"
   },
-  "supportCopy": {
-    "message": "Proje bağlantısını kopyala"
+  "supportContribute": {
+    "message": "Kod veya çeviriyle katkıda bulunun"
   },
-  "supportCopied": {
-    "message": "Proje bağlantısı panoya kopyalandı."
-  },
-  "supportCopyFailed": {
-    "message": "Proje bağlantısı kopyalanamadı."
+  "supportMoneyTitle": {
+    "message": "Maddi destek"
   },
   "supportPromise": {
     "message": "Destek tamamen isteğe bağlıdır. Hiçbir zaman özellik açmaz veya kısıtlamaz."
@@ -1609,12 +1570,6 @@
   "rpCopied": {
     "message": "Rapor panoya kopyalandı."
   },
-  "ratingPromptRuns": {
-    "message": "$1 koleksiyon indirildi. Zaman kazandırdıysa kısa bir değerlendirme ya da GitHub yıldızı çok yardımcı olur."
-  },
-  "ratingLater": {
-    "message": "Sonra"
-  },
   "setUseOfficialApiLabel": {
     "message": "Resmi Nexus bağlantısı (API)"
   },
@@ -1856,7 +1811,7 @@
     "message": "Canlı"
   },
   "dbOff": {
-    "message": "Hata ayıklama günlükleri kapalı. Sayfa ayarlarında \"Debug logs\" seçeneğini açın."
+    "message": "Hata ayıklama günlükleri kapalı. Uzantının ne yaptığını kaydetmek için açın."
   },
   "dbLevel": {
     "message": "Seviye"
@@ -2253,14 +2208,20 @@
   "historyViewDownloaded": {
     "message": "İndirildi"
   },
-  "historyViewMissing": {
-    "message": "Henüz indirilmedi"
+  "historyViewLeft": {
+    "message": "Kalan"
+  },
+  "historyViewLastRun": {
+    "message": "Son tam çalışma: $1. Dosya: $2"
   },
   "historyViewHelp": {
-    "message": "\"Vortex'e gönderildi\" dosyaları atlanmaz: tarayıcı Vortex'in onları alıp almadığını göremez. Yeniden göndermek güvenlidir, Vortex zaten olanları atlar."
+    "message": "Tarayıcı, gönderilen dosyaları Vortex'in alıp almadığını göremez. Yeniden göndermek güvenlidir: Vortex zaten olanları atlar."
   },
   "historyViewClear": {
     "message": "Geçmişi temizle"
+  },
+  "historyViewUndo": {
+    "message": "Geri al"
   },
   "historyViewResend": {
     "message": "Eksikleri yeniden gönder ($1)",
@@ -2269,6 +2230,9 @@
         "content": "$1"
       }
     }
+  },
+  "historyViewSendAll": {
+    "message": "Tümünü gönder ($1)"
   },
   "historyViewResendUnsent": {
     "message": "Gönderilenleri atla, kalanları gönder ($1)",

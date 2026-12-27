@@ -1,424 +1,137 @@
+/* What the extension's own pages are built from (popup, welcome, the two permission pages): colours, one button,
+   one switch, one focus ring. content/content-styles.css has the same values for what is shown on Nexus. */
 :root {
-  --nxtk-bg-deep: #0b0c14;
-  --nxtk-accent: #d98f40;
-  --nxtk-accent-hover: #ecaa5a;
-  --nxtk-accent-dim: #b87a30;
-  --nxtk-accent-soft: rgba(217, 143, 64, 0.18);
-  --nxtk-accent-border: rgba(217, 143, 64, 0.45);
-  --nxtk-accent-glow: 0 0 24px rgba(217, 143, 64, 0.35);
-  --nxtk-accent-glow-strong: 0 0 40px rgba(217, 143, 64, 0.55);
+  color-scheme: dark;
 
-  --nxtk-glass-tint: rgba(18, 20, 32, 0.78);
-  --nxtk-glass-tint-strong: rgba(14, 16, 26, 0.88);
-  --nxtk-glass-tint-soft: rgba(28, 30, 44, 0.62);
-  --nxtk-glass-blur: blur(32px) saturate(180%) contrast(1.05);
-  --nxtk-glass-blur-strong: blur(44px) saturate(200%) contrast(1.08);
+  --nxtk-bg-deep: #0e1018;
+  --nxtk-surface: #171a25;
+  --nxtk-surface-high: #1f2331;
+  --nxtk-border: rgba(255, 255, 255, 0.1);
+  --nxtk-border-strong: rgba(255, 255, 255, 0.38);
 
-  --nxtk-rim-light: rgba(255, 255, 255, 0.55);
-  --nxtk-rim-light-soft: rgba(255, 255, 255, 0.22);
-  --nxtk-rim-dark: rgba(0, 0, 0, 0.55);
-  --nxtk-rim-hairline: rgba(255, 255, 255, 0.08);
-
-  --nxtk-rim:
-    inset 0 1.2px 0 var(--nxtk-rim-light),
-    inset 0 -1px 0 var(--nxtk-rim-dark),
-    inset 1px 0 0 var(--nxtk-rim-light-soft),
-    inset -1px 0 0 rgba(0, 0, 0, 0.35),
-    inset 0 0 0 1px var(--nxtk-rim-hairline),
-    0 22px 60px rgba(0, 0, 0, 0.55),
-    0 4px 14px rgba(0, 0, 0, 0.4),
-    0 0 0 1px rgba(217, 143, 64, 0.22);
-
-  --nxtk-rim-strong:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.7),
-    inset 0 -1.2px 0 rgba(0, 0, 0, 0.65),
-    inset 1px 0 0 rgba(255, 255, 255, 0.28),
-    inset -1px 0 0 rgba(0, 0, 0, 0.4),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
-    0 28px 80px rgba(0, 0, 0, 0.65),
-    0 6px 18px rgba(0, 0, 0, 0.45),
-    0 0 0 1px rgba(217, 143, 64, 0.3),
-    0 0 30px rgba(217, 143, 64, 0.18);
-
-  --nxtk-specular: linear-gradient(
-    135deg,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(255, 255, 255, 0.06) 18%,
-    transparent 38%,
-    transparent 62%,
-    rgba(255, 255, 255, 0.04) 82%,
-    rgba(255, 255, 255, 0.14) 100%
-  );
-
-  --nxtk-sheen: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.14) 0%,
-    rgba(255, 255, 255, 0.04) 30%,
-    transparent 55%
-  );
-
-  --nxtk-noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.06 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-
-  --nxtk-surface: var(--nxtk-glass-tint);
-  --nxtk-surface-high: var(--nxtk-glass-tint-strong);
-  --nxtk-border: rgba(217, 143, 64, 0.22);
-  --nxtk-border-strong: rgba(217, 143, 64, 0.45);
-  --nxtk-glass-border: rgba(255, 255, 255, 0.08);
-  --nxtk-glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-
-  --nxtk-text: #ececf3;
-  --nxtk-text-dim: #8a8a99;
-  --nxtk-text-muted: rgba(236, 234, 242, 0.62);
+  --nxtk-text: #eceaf2;
+  --nxtk-text-dim: #a9abba;
   --nxtk-text-bright: #ffffff;
 
-  --nxtk-danger: #ff5c5c;
-  --nxtk-success: #4ddb78;
-  --nxtk-info: #58b8ea;
+  --nxtk-accent: #d98f40;
+  --nxtk-accent-hover: #f0b465;
+  --nxtk-accent-soft: rgba(217, 143, 64, 0.16);
+  --nxtk-on-accent: #1d1409;
+  --nxtk-focus: #f4c47e;
 
-  --nxtk-radius: 22px;
-  --nxtk-radius-md: 16px;
-  --nxtk-radius-sm: 12px;
+  --nxtk-danger: #ff9a94;
+  --nxtk-success: #5fdc8a;
+  --nxtk-info: #7cc8ff;
+
+  /* Depth is one light from above: a bright top edge, a dark lower one and a short shadow. */
+  --nxtk-raised: linear-gradient(180deg, #2c2f3f, #1c1f2c);
+  --nxtk-raised-edge: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -1px 0 rgba(0, 0, 0, 0.4);
+  --nxtk-raised-accent: linear-gradient(180deg, #f4c47e, #dfa04e 44%, #bc7a30);
+  --nxtk-raised-accent-edge: inset 0 1px 0 rgba(255, 255, 255, 0.6), inset 0 -1px 0 rgba(82, 43, 6, 0.4);
+  --nxtk-raised-shadow: 0 2px 0 rgba(0, 0, 0, 0.28), 0 4px 10px rgba(0, 0, 0, 0.28);
+  --nxtk-pressed: inset 0 1px 3px rgba(0, 0, 0, 0.35), 0 1px 2px rgba(0, 0, 0, 0.2);
+
+  --nxtk-radius: 12px;
+  --nxtk-radius-sm: 10px;
   --nxtk-radius-xs: 8px;
-  --nxtk-radius-pill: 999px;
-
-  --nxtk-ease: cubic-bezier(0.32, 0.72, 0, 1);
-  --nxtk-transition: all 0.32s cubic-bezier(0.32, 0.72, 0.24, 1);
-  --nxtk-transition-fast: all 0.18s cubic-bezier(0.32, 0.72, 0.24, 1);
-
-  --nxtk-shadow-ambient: 0 12px 40px rgba(0, 0, 0, 0.5);
-  --nxtk-shadow-elevated: 0 28px 70px rgba(0, 0, 0, 0.6), 0 8px 20px rgba(0, 0, 0, 0.35);
 }
 
 .nxtk-btn {
-  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 11px 20px;
-  border: none;
-  border-radius: var(--nxtk-radius-pill);
-  font-family: -apple-system, "SF Pro Display", "Inter", system-ui, sans-serif;
-  font-size: 12px;
+  min-height: 36px;
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--nxtk-radius-sm);
+  font: inherit;
+  font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  color: var(--nxtk-text-bright);
+  background: var(--nxtk-raised);
+  box-shadow: var(--nxtk-raised-edge), var(--nxtk-raised-shadow);
   cursor: pointer;
-  transition: var(--nxtk-transition);
-  white-space: nowrap;
-  line-height: 1;
-  isolation: isolate;
-  overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
-  color: var(--nxtk-text-bright);
-  background: var(--nxtk-glass-tint);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.4),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
-    0 6px 18px rgba(0, 0, 0, 0.4),
-    0 0 0 1px rgba(217, 143, 64, 0.18);
-  backdrop-filter: var(--nxtk-glass-blur);
-  -webkit-backdrop-filter: var(--nxtk-glass-blur);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
-
-.nxtk-btn::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--nxtk-specular);
-  mix-blend-mode: overlay;
-  pointer-events: none;
-  opacity: 0.9;
-  z-index: 1;
-}
-
-.nxtk-btn::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: radial-gradient(
-    140% 80% at 50% -20%,
-    rgba(255, 255, 255, 0.28),
-    transparent 55%
-  );
-  pointer-events: none;
-  z-index: 2;
-}
-
-.nxtk-btn > * {
-  position: relative;
-  z-index: 3;
-}
-
-.nxtk-btn:hover {
-  transform: translateY(-1px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.5),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-    0 10px 26px rgba(0, 0, 0, 0.5),
-    0 0 0 1px rgba(217, 143, 64, 0.32),
-    var(--nxtk-accent-glow);
-}
-
-.nxtk-btn:active {
-  transform: translateY(1px) scale(0.985);
-  transition: var(--nxtk-transition-fast);
-}
-
-.nxtk-btn svg {
-  width: 15px;
-  height: 15px;
-  fill: currentColor;
-  flex-shrink: 0;
-}
+.nxtk-btn:hover { border-color: rgba(255, 255, 255, 0.4); }
+.nxtk-btn:active:not(:disabled) { transform: translateY(1px); box-shadow: var(--nxtk-pressed); }
+.nxtk-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.nxtk-btn svg { width: 1.2em; height: 1.2em; flex: none; fill: currentColor; }
 
 .nxtk-btn-primary {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.18), transparent 50%),
-    linear-gradient(135deg, var(--nxtk-accent-hover), var(--nxtk-accent-dim));
-  color: #fff;
-  box-shadow:
-    inset 0 1.2px 0 rgba(255, 255, 255, 0.55),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.4),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.12),
-    0 8px 22px rgba(217, 143, 64, 0.35),
-    0 2px 6px rgba(0, 0, 0, 0.35);
+  color: var(--nxtk-on-accent);
+  border-color: rgba(248, 205, 144, 0.55);
+  background: var(--nxtk-raised-accent);
+  box-shadow: var(--nxtk-raised-accent-edge), var(--nxtk-raised-shadow);
 }
-
-.nxtk-btn-primary:hover {
-  box-shadow:
-    inset 0 1.2px 0 rgba(255, 255, 255, 0.7),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.4),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.2),
-    0 12px 32px rgba(217, 143, 64, 0.5),
-    var(--nxtk-accent-glow-strong);
-}
-
-.nxtk-btn-secondary {
-  background: var(--nxtk-glass-tint);
-  color: var(--nxtk-text);
-}
-
-.nxtk-btn-secondary:hover {
-  background: var(--nxtk-glass-tint-strong);
-  color: var(--nxtk-text-bright);
-}
-
-.nxtk-btn-ghost {
-  background: transparent;
-  color: var(--nxtk-text-dim);
-  padding: 8px;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-.nxtk-btn-ghost::before,
-.nxtk-btn-ghost::after { display: none; }
-
-.nxtk-btn-ghost:hover {
-  color: var(--nxtk-accent);
-  background: rgba(217, 143, 64, 0.1);
-  box-shadow: inset 0 0 0 1px rgba(217, 143, 64, 0.2);
-}
-
-.nxtk-btn-icon {
-  padding: 9px;
-  min-width: 36px;
-  min-height: 36px;
-  border-radius: 50%;
-}
-
-.nxtk-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 11px;
-  border-radius: var(--nxtk-radius-pill);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  position: relative;
-  isolation: isolate;
-}
-
-.nxtk-badge-accent {
-  background: linear-gradient(135deg, var(--nxtk-accent-hover), var(--nxtk-accent-dim));
-  color: #fff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.4),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
-    0 2px 6px rgba(217, 143, 64, 0.3);
-}
-
-.nxtk-badge-outline {
-  background: var(--nxtk-glass-tint);
-  color: var(--nxtk-accent);
-  box-shadow:
-    inset 0 0 0 1px rgba(217, 143, 64, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.1);
-  backdrop-filter: var(--nxtk-glass-blur);
-  -webkit-backdrop-filter: var(--nxtk-glass-blur);
-}
+.nxtk-btn-primary:hover { border-color: #ffe9c8; }
 
 .nxtk-toggle {
   position: relative;
-  display: inline-block;
-  width: 42px;
+  flex: none;
+  width: 40px;
   height: 24px;
-  flex-shrink: 0;
 }
 
+/* The input lies over its track, so the browser's own scrolling and touch help find it where the switch is. */
 .nxtk-toggle input {
-  opacity: 0;
-  width: 0;
-  height: 0;
   position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 
 .nxtk-toggle-track {
   position: absolute;
   inset: 0;
-  border-radius: var(--nxtk-radius-pill);
-  cursor: pointer;
-  background: rgba(20, 22, 32, 0.7);
-  box-shadow:
-    inset 0 1px 2px rgba(0, 0, 0, 0.5),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.06);
-  transition: var(--nxtk-transition);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--nxtk-border-strong);
+  border-radius: 999px;
+  background: var(--nxtk-bg-deep);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
-
 .nxtk-toggle-track::after {
   content: "";
   position: absolute;
-  width: 18px;
-  height: 18px;
-  left: 3px;
   top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
-  background:
-    radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.95), rgba(220, 220, 230, 0.6) 60%, rgba(180, 180, 200, 0.4));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.2),
-    0 2px 6px rgba(0, 0, 0, 0.5),
-    0 0 0 0.5px rgba(0, 0, 0, 0.2);
-  transition: var(--nxtk-transition);
+  background: #d3d5e0;
+  transition: transform 0.15s ease, background-color 0.15s ease;
 }
+.nxtk-toggle input:checked + .nxtk-toggle-track { border-color: var(--nxtk-accent-hover); background: var(--nxtk-accent); }
+.nxtk-toggle input:checked + .nxtk-toggle-track::after { transform: translateX(16px); background: var(--nxtk-on-accent); }
 
-.nxtk-toggle input:checked + .nxtk-toggle-track {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.2), transparent 55%),
-    linear-gradient(135deg, var(--nxtk-accent-hover), var(--nxtk-accent-dim));
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.3),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
-    0 0 16px rgba(217, 143, 64, 0.45);
-}
-
-.nxtk-toggle input:checked + .nxtk-toggle-track::after {
-  transform: translateX(18px);
-  background:
-    radial-gradient(circle at 30% 25%, #ffffff, #f4f4f8 60%, #e4e4ec);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 3px 8px rgba(0, 0, 0, 0.35),
-    0 0 0 0.5px rgba(0, 0, 0, 0.15);
-}
-
-@keyframes nxtk-slideUp {
-  from { opacity: 0; transform: translateY(20px) scale(0.96); filter: blur(8px); }
-  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
-}
-
-@keyframes nxtk-fadeIn {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes nxtk-float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
-}
-
-@keyframes nxtk-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.65; }
-}
-
-@keyframes nxtk-spin { to { transform: rotate(360deg); } }
-
-@keyframes nxtk-shimmer {
-  from { background-position: -200% 0; }
-  to { background-position: 200% 0; }
-}
-
-@keyframes nxtk-glow-breathe {
-  0%, 100% { box-shadow: 0 0 24px rgba(217, 143, 64, 0.25); }
-  50% { box-shadow: 0 0 36px rgba(217, 143, 64, 0.45); }
-}
-
-.nxtk-stagger-1 { animation: nxtk-fadeIn 0.5s cubic-bezier(0.32, 0.72, 0.24, 1) 0.05s both; }
-.nxtk-stagger-2 { animation: nxtk-fadeIn 0.5s cubic-bezier(0.32, 0.72, 0.24, 1) 0.10s both; }
-.nxtk-stagger-3 { animation: nxtk-fadeIn 0.5s cubic-bezier(0.32, 0.72, 0.24, 1) 0.16s both; }
-.nxtk-stagger-4 { animation: nxtk-fadeIn 0.5s cubic-bezier(0.32, 0.72, 0.24, 1) 0.22s both; }
-.nxtk-stagger-5 { animation: nxtk-fadeIn 0.5s cubic-bezier(0.32, 0.72, 0.24, 1) 0.28s both; }
-.nxtk-stagger-6 { animation: nxtk-fadeIn 0.5s cubic-bezier(0.32, 0.72, 0.24, 1) 0.34s both; }
-
-/* ---- 2.10.2 polish shared by the popup, settings and report pages. ---- */
-html { scrollbar-width: thin; scrollbar-color: rgba(217, 143, 64, 0.45) transparent; }
-* { scrollbar-width: thin; scrollbar-color: rgba(217, 143, 64, 0.45) rgba(255, 255, 255, 0.03); }
-::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); border-radius: 8px; }
-::-webkit-scrollbar-thumb { background: rgba(217, 143, 64, 0.38); border: 2px solid transparent; background-clip: padding-box; border-radius: 8px; }
-::-webkit-scrollbar-thumb:hover { background-color: rgba(236, 170, 90, 0.6); }
-::-webkit-scrollbar-corner { background: transparent; }
-
-:is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-  outline: 2px solid var(--nxtk-accent-hover);
+:is(a, button, input, select, textarea, summary, [tabindex]):focus-visible,
+.nxtk-toggle input:focus-visible + .nxtk-toggle-track {
+  outline: 2px solid var(--nxtk-focus);
   outline-offset: 2px;
-}
-.nxtk-btn { transition: background-color .15s ease, border-color .15s ease, color .15s ease, transform .08s ease, box-shadow .15s ease; }
-.nxtk-btn:active:not(:disabled) { transform: translateY(1px) scale(.99); }
-.nxtk-btn:disabled { opacity: .55; cursor: not-allowed; }
-
-/* Native selects, themed (keyboard and screen readers keep the browser's own behaviour). */
-select {
-  appearance: none;
-  -webkit-appearance: none;
-  padding: 8px 34px 8px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(27, 28, 37, 0.9) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1l5 5 5-5' fill='none' stroke='%23ecaa5a' stroke-width='2'/></svg>") no-repeat right 12px center;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-  transition: border-color .15s ease, box-shadow .15s ease;
-}
-select:hover { border-color: rgba(217, 143, 64, 0.45); }
-select:focus-visible { border-color: var(--nxtk-accent); box-shadow: 0 0 0 3px rgba(217, 143, 64, 0.2); }
-select option { background: #1b1c25; color: #ececf3; }
-
-input[type="checkbox"], input[type="radio"] { accent-color: var(--nxtk-accent); }
-textarea, input[type="text"], input[type="email"], input[type="search"] { transition: border-color .15s ease, box-shadow .15s ease; }
-textarea:hover, input[type="text"]:hover, input[type="email"]:hover, input[type="search"]:hover { border-color: rgba(217, 143, 64, 0.35); }
-textarea:focus-visible, input[type="text"]:focus-visible, input[type="email"]:focus-visible, input[type="search"]:focus-visible {
-  border-color: var(--nxtk-accent); box-shadow: 0 0 0 3px rgba(217, 143, 64, 0.2); outline: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    transition-duration: .01ms !important;
-    animation-duration: .01ms !important;
-    animation-iteration-count: 1 !important;
+    animation: none !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
   .nxtk-btn:active:not(:disabled) { transform: none; }
+}
+
+/* Forced colours take the fills a switch is drawn with, and then on looks like off. */
+@media (forced-colors: active) {
+  .nxtk-toggle-track { forced-color-adjust: none; border-color: ButtonText; background: ButtonFace; }
+  .nxtk-toggle-track::after { background: ButtonText; }
+  .nxtk-toggle input:checked + .nxtk-toggle-track { border-color: Highlight; background: Highlight; }
+  .nxtk-toggle input:checked + .nxtk-toggle-track::after { background: HighlightText; }
 }

@@ -345,6 +345,13 @@ async function anUpdateCleansWhatIsStored() {
   assert.doesNotMatch(JSON.stringify([line, entry]), /Jane/);
   assert.deepEqual([line.at, line.level, line.run], [at, 'warn', 'A-7K2F']);
   assert.deepEqual([entry.at, entry.lastAt, entry.count, entry.code, entry.status], [at, at + 5, 3, 'request_failed', 500]);
+  // What 4.1.8 counted for its questions about a rating goes too; the number of downloads stays.
+  for (const [key, value] of [['nxtk_rating_state', { cleared: 25 }], ['nxtk_rating_prompted', true], ['nxtk_runs_finished', 40], ['nxtk_total_downloads', 2500]]) {
+    await storageSetLocal(key, value);
+  }
+  installedListeners[0]({ reason: 'update', previousVersion: '4.1.8' });
+  assert.deepEqual(await Promise.all(['nxtk_rating_state', 'nxtk_rating_prompted', 'nxtk_runs_finished', 'nxtk_total_downloads']
+    .map((key) => storageGetLocal(key, null))), [null, null, null, 2500]);
   // Clear on the debug page takes the lines and the problems it lists.
   await context.__STORAGE_HANDLERS.DEBUG_LOG_CLEAR();
   assert.deepEqual([await storageGetLocal(N.DEBUG_LOG_KEY, null), await storageGetLocal(N.ERROR_LOG_KEY, null)], [[], []]);

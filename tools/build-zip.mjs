@@ -63,7 +63,9 @@ const CHECKS = [
   'tests/unit/nexus-pages-test.mjs',
   'tests/unit/debug-view-test.mjs',
   'tests/unit/ux-friendly-test.mjs',
-  'tests/unit/settings-ui-test.mjs'
+  'tests/unit/settings-ui-test.mjs',
+  'tests/unit/collection-ui-test.mjs',
+  'tests/unit/support-test.mjs'
 ];
 const CHECK_TIMEOUT_MS = 5 * 60 * 1000;
 

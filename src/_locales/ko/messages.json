@@ -20,17 +20,8 @@
   "appDesc": {
     "message": "Nexus Mods 다운로드를 자동으로 시작하고, 컬렉션 전체를 Vortex나 브라우저 대기열에 넣으며, 이미 있는 파일은 건너뜁니다."
   },
-  "toggleAutoStart": {
-    "message": "다운로드 자동 시작"
-  },
   "setAutoCloseTabLabel": {
     "message": "추가 Nexus 탭 닫기"
-  },
-  "toggleSkipReq": {
-    "message": "필수 항목 화면 건너뛰기"
-  },
-  "toggleHideUpsells": {
-    "message": "광고 및 Premium 패널 숨기기"
   },
   "setHandleArchivedFilesLabel": {
     "message": "이전 파일 버전 다운로드 버튼"
@@ -40,19 +31,10 @@
     "description": "Settings toggle label: open the Requirements section on a mod page."
   },
   "btnPageSettings": {
-    "message": "페이지 설정"
+    "message": "모든 설정"
   },
   "btnGoNexus": {
     "message": "NexusMods"
-  },
-  "popupFooter": {
-    "message": "Nexus Mods 및 Vortex용 다운로드 도우미"
-  },
-  "ratingStarCta": {
-    "message": "GitHub에서 별 주기"
-  },
-  "ratingPromptCount": {
-    "message": "$1 개의 파일을 내려받았습니다. 짧은 리뷰가 다른 모더들에게 도움이 됩니다."
   },
   "ratingCta": {
     "message": "$1 에서 평가하기"
@@ -68,9 +50,6 @@
   },
   "dlgWhatDoesThisMean": {
     "message": "무슨 뜻인가요?"
-  },
-  "ratingDismiss": {
-    "message": "닫기"
   },
   "welcomeTitle": {
     "message": "NexusMods Bypass 준비 완료!"
@@ -380,14 +359,8 @@
   "deckUpdateCollectionHint": {
     "message": "리비전 비교"
   },
-  "deckProgress": {
-    "message": "다운로드 진행 상황"
-  },
   "deckTimeLeft": {
     "message": "약 $1 남음"
-  },
-  "deckAdaptivePacing": {
-    "message": "적응형 속도 조절"
   },
   "deckLogs": {
     "message": "로그"
@@ -424,6 +397,9 @@
   },
   "logDownloadPartial": {
     "message": "오류와 함께 완료되었습니다. 다시 시도하면 성공한 파일은 건너뜁니다."
+  },
+  "logSentPartial": {
+    "message": "일부 파일이 Vortex로 전송되지 않았습니다. 다시 실행하면 Vortex는 이미 있는 파일을 건너뜁니다."
   },
   "logDownloadStopped": {
     "message": "다운로드를 중지했습니다."
@@ -548,6 +524,12 @@
   },
   "setRestoreConfirm": {
     "message": "기본 설정을 복원하고 이 Nexus 페이지를 새로고침할까요?"
+  },
+  "setRestoreConfirmRun": {
+    "message": "기본 설정을 복원할까요? 이 페이지에서 진행 중인 다운로드는 계속됩니다."
+  },
+  "setChangedFromDefault": {
+    "message": "기본값에서 변경됨"
   },
   "unitSeconds": {
     "message": "초"
@@ -1058,7 +1040,7 @@
     }
   },
   "popupCantOpenPageSettings": {
-    "message": "페이지 설정을 열 수 없습니다: $1",
+    "message": "설정을 열 수 없습니다: $1",
     "placeholders": {
       "a": {
         "content": "$1"
@@ -1156,31 +1138,13 @@
     "message": "브라우저 언어 대신 영어로 확장 프로그램을 표시합니다. 브라우저나 Nexus의 언어는 바꾸지 않습니다. 확장 프로그램 목록의 이름은 계속 브라우저 언어를 따릅니다."
   },
   "supportEntryTitle": {
-    "message": "프로젝트 후원"
+    "message": "후원 및 참여"
   },
-  "supportEntrySubtitle": {
-    "message": "독립적이고 사적이며 광고 없음"
-  },
-  "supportBackAria": {
-    "message": "빠른 설정으로 돌아가기"
+  "supportAbout": {
+    "message": "저는 Thomas(thomasthanos)입니다. 이 확장 프로그램을 만들고 관리합니다. 무료이고 광고가 없으며, 소스 코드는 공개되어 있습니다."
   },
   "supportBack": {
     "message": "뒤로"
-  },
-  "supportBadge": {
-    "message": "커뮤니티의 지원으로"
-  },
-  "supportKicker": {
-    "message": "커뮤니티를 위해 제작"
-  },
-  "supportTitle": {
-    "message": "NexusMods Bypass의 독립성을 지켜 주세요"
-  },
-  "supportDescription": {
-    "message": "이 확장 프로그램이 시간을 아껴 주었다면, 유지 관리와 브라우저 호환성, 향후 개선에 필요한 비용을 후원할 수 있습니다."
-  },
-  "supportValuesAria": {
-    "message": "프로젝트 약속"
   },
   "supportValuePrivate": {
     "message": "비공개"
@@ -1192,19 +1156,16 @@
     "message": "항상 무료"
   },
   "supportFreeTitle": {
-    "message": "무료로도 도울 수 있습니다"
+    "message": "참여하기"
   },
   "supportGithub": {
     "message": "GitHub에서 별 주기"
   },
-  "supportCopy": {
-    "message": "프로젝트 링크 복사"
+  "supportContribute": {
+    "message": "코드나 번역으로 기여하기"
   },
-  "supportCopied": {
-    "message": "프로젝트 링크를 클립보드에 복사했습니다."
-  },
-  "supportCopyFailed": {
-    "message": "프로젝트 링크를 복사하지 못했습니다."
+  "supportMoneyTitle": {
+    "message": "금전적 후원"
   },
   "supportPromise": {
     "message": "후원은 전적으로 선택 사항입니다. 기능을 잠금 해제하거나 제한하지 않습니다."
@@ -1525,12 +1486,6 @@
   "rpCopied": {
     "message": "보고서를 클립보드에 복사했습니다."
   },
-  "ratingPromptRuns": {
-    "message": "컬렉션 $1개를 다운로드했습니다. 시간을 아꼈다면 짧은 리뷰나 GitHub 스타가 큰 도움이 됩니다."
-  },
-  "ratingLater": {
-    "message": "나중에"
-  },
   "setUseOfficialApiLabel": {
     "message": "Nexus 공식 API 사용"
   },
@@ -1772,7 +1727,7 @@
     "message": "실시간"
   },
   "dbOff": {
-    "message": "디버그 로그가 꺼져 있습니다. 페이지 설정에서 \"Debug logs\"를 켜세요."
+    "message": "디버그 로그가 꺼져 있습니다. 켜면 확장 프로그램이 하는 일이 기록됩니다."
   },
   "dbLevel": {
     "message": "수준"
@@ -2169,14 +2124,20 @@
   "historyViewDownloaded": {
     "message": "다운로드됨"
   },
-  "historyViewMissing": {
-    "message": "아직 다운로드 안 됨"
+  "historyViewLeft": {
+    "message": "남음"
+  },
+  "historyViewLastRun": {
+    "message": "마지막으로 완료된 실행: $1. 파일: $2"
   },
   "historyViewHelp": {
-    "message": "\"Vortex로 전송됨\" 파일은 건너뛰지 않습니다. 브라우저는 Vortex가 받았는지 알 수 없기 때문입니다. 다시 보내도 안전하며, Vortex는 이미 있는 파일을 건너뜁니다."
+    "message": "보낸 파일을 Vortex가 받았는지 브라우저는 알 수 없습니다. 다시 보내도 안전합니다. Vortex는 이미 있는 파일을 건너뜁니다."
   },
   "historyViewClear": {
     "message": "기록 지우기"
+  },
+  "historyViewUndo": {
+    "message": "되돌리기"
   },
   "historyViewResend": {
     "message": "누락된 항목 다시 보내기 ($1)",
@@ -2185,6 +2146,9 @@
         "content": "$1"
       }
     }
+  },
+  "historyViewSendAll": {
+    "message": "모두 보내기 ($1)"
   },
   "historyViewResendUnsent": {
     "message": "보낸 파일 건너뛰고 나머지 보내기 ($1)",

@@ -913,7 +913,11 @@ function startPlannedDownload(plan, onStarted = () => {}) {
   });
 }
 
-const RETIRED_STORAGE_KEYS = ['nxtk_managed_downloads', 'nxtk_download_ui_default_reset'];
+const RETIRED_STORAGE_KEYS = [
+  'nxtk_managed_downloads', 'nxtk_download_ui_default_reset',
+  // Counts and dates for the questions about a rating or a star, which are no longer asked.
+  'nxtk_rating_state', 'nxtk_rating_prompted', 'nxtk_runs_finished'
+];
 
 // One user action, one file on disk. Every browser download a page asks for is checked here, in the
 // one place every tab and every (possibly orphaned) content script shares: the same game+file within

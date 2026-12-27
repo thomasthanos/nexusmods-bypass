@@ -20,17 +20,8 @@
   "appDesc": {
     "message": "Auto-start Nexus Mods downloads, queue whole collections to Vortex or your browser, and skip files you already have."
   },
-  "toggleAutoStart": {
-    "message": "Start downloads automatically"
-  },
   "setAutoCloseTabLabel": {
     "message": "Close the extra Nexus tab"
-  },
-  "toggleSkipReq": {
-    "message": "Skip requirement screens"
-  },
-  "toggleHideUpsells": {
-    "message": "Hide ads and premium panels"
   },
   "setHandleArchivedFilesLabel": {
     "message": "Buttons for older file versions"
@@ -40,21 +31,10 @@
     "description": "Settings toggle label: open the Requirements section on a mod page."
   },
   "btnPageSettings": {
-    "message": "Page settings"
+    "message": "All settings"
   },
   "btnGoNexus": {
     "message": "NexusMods"
-  },
-  "popupFooter": {
-    "message": "Download helper for Nexus Mods & Vortex"
-  },
-  "ratingStarCta": {
-    "message": "Star on GitHub",
-    "description": "Second, quieter action next to the store rating: starring the repository."
-  },
-  "ratingPromptCount": {
-    "message": "$1 files downloaded. A short review helps other modders find this.",
-    "description": "Shown at a download milestone. $1 is the number of files downloaded so far."
   },
   "ratingCta": {
     "message": "Rate on $1",
@@ -75,9 +55,6 @@
   "dlgWhatDoesThisMean": {
     "message": "What does this mean?",
     "description": "Error dialog button for blocking errors that are not bugs."
-  },
-  "ratingDismiss": {
-    "message": "Dismiss"
   },
   "welcomeTitle": {
     "message": "NexusMods Bypass is ready!"
@@ -496,17 +473,9 @@
     "message": "Compare revisions",
     "description": "Hint under \"Update collection\"."
   },
-  "deckProgress": {
-    "message": "Download Progress",
-    "description": "Panel label above the progress bar."
-  },
   "deckTimeLeft": {
     "message": "About $1 left",
     "description": "Remaining time for the whole queue, measured from the files already finished. $1 is a duration such as 12:30."
-  },
-  "deckAdaptivePacing": {
-    "message": "Adaptive Pacing",
-    "description": "Badge next to the progress heading."
   },
   "deckLogs": {
     "message": "Logs",
@@ -555,6 +524,10 @@
   "logDownloadPartial": {
     "message": "Download completed with errors. Retrying will skip successful files.",
     "description": "Activity log line after a run with failures."
+  },
+  "logSentPartial": {
+    "message": "Some files were not sent to Vortex. If you run it again, Vortex skips the files it already has.",
+    "description": "Activity log, at the end of a Vortex run in which some files could not be sent. The browser cannot see what Vortex downloads, so this says \"sent\", never \"downloaded\"."
   },
   "logDownloadStopped": {
     "message": "Download stopped.",
@@ -793,6 +766,14 @@
   "setRestoreConfirm": {
     "message": "Restore the default settings and refresh this Nexus page?",
     "description": "Confirm dialog body."
+  },
+  "setRestoreConfirmRun": {
+    "message": "Restore the default settings? The downloads running on this page keep going.",
+    "description": "Asked instead of setRestoreConfirm while a collection or modlist is downloading on the page: the page is then not refreshed."
+  },
+  "setChangedFromDefault": {
+    "message": "Changed from the default",
+    "description": "Settings: tooltip and spoken name of the small dot beside a setting that is not at its default value."
   },
   "unitSeconds": {
     "message": "Seconds",
@@ -1435,7 +1416,7 @@
     }
   },
   "popupCantOpenPageSettings": {
-    "message": "Could not open page settings: $1",
+    "message": "Could not open the settings: $1",
     "description": "Popup status. $1 is the error text.",
     "placeholders": {
       "a": {
@@ -1516,31 +1497,14 @@
     "description": "Setting description."
   },
   "supportEntryTitle": {
-    "message": "Support the project"
+    "message": "Support and take part"
   },
-  "supportEntrySubtitle": {
-    "message": "Independent, private and ad-free"
-  },
-  "supportBackAria": {
-    "message": "Back to quick controls"
+  "supportAbout": {
+    "message": "I'm Thomas (thomasthanos). I make and maintain this extension. It is free, has no ads, and its source code is public.",
+    "description": "Support screen, under the title. Thomas is the author; keep the name and the account name as they are. The source code can be read by everybody, but the licence is not an open-source licence: do not write \"open source\"."
   },
   "supportBack": {
     "message": "Back"
-  },
-  "supportBadge": {
-    "message": "Community supported"
-  },
-  "supportKicker": {
-    "message": "Built for the community"
-  },
-  "supportTitle": {
-    "message": "Keep NexusMods Bypass independent"
-  },
-  "supportDescription": {
-    "message": "If the extension has saved you time, you can help fund maintenance, browser compatibility and future improvements."
-  },
-  "supportValuesAria": {
-    "message": "Project commitments"
   },
   "supportValuePrivate": {
     "message": "Private"
@@ -1552,19 +1516,18 @@
     "message": "Always free"
   },
   "supportFreeTitle": {
-    "message": "You can also help for free"
+    "message": "Take part"
   },
   "supportGithub": {
     "message": "Star on GitHub"
   },
-  "supportCopy": {
-    "message": "Copy project link"
+  "supportContribute": {
+    "message": "Contribute code or translations",
+    "description": "Link on the support screen to the guide for contributors."
   },
-  "supportCopied": {
-    "message": "Project link copied to your clipboard."
-  },
-  "supportCopyFailed": {
-    "message": "The project link could not be copied."
+  "supportMoneyTitle": {
+    "message": "Support with money",
+    "description": "Heading on the support screen, above the services that take money (GitHub Sponsors, Patreon, PayPal and others)."
   },
   "supportPromise": {
     "message": "Support is completely optional. It never unlocks or restricts features."
@@ -1952,12 +1915,6 @@
   "rpCopied": {
     "message": "Report copied to the clipboard."
   },
-  "ratingPromptRuns": {
-    "message": "$1 collections downloaded. If it saved you time, a short review or a GitHub star helps a lot."
-  },
-  "ratingLater": {
-    "message": "Later"
-  },
   "setUseOfficialApiLabel": {
     "message": "Official Nexus connection (API)"
   },
@@ -2202,7 +2159,7 @@
     "description": "Debug log page."
   },
   "dbOff": {
-    "message": "Debug logs are off. Turn on \"Debug logs\" in Page settings to record what the extension does.",
+    "message": "Debug logs are off. Turn them on to record what the extension does.",
     "description": "Debug log page."
   },
   "dbLevel": {
@@ -2652,14 +2609,23 @@
   "historyViewDownloaded": {
     "message": "Downloaded"
   },
-  "historyViewMissing": {
-    "message": "Not downloaded yet"
+  "historyViewLeft": {
+    "message": "Remaining",
+    "description": "Download history, under a number: files of the collection that were neither downloaded nor sent to Vortex. The three numbers (sent, downloaded, remaining) add up to the whole collection."
+  },
+  "historyViewLastRun": {
+    "message": "Last complete run: $1. Files: $2",
+    "description": "Download history. $1 is a date with a time, $2 the number of files of the last run that finished every file."
   },
   "historyViewHelp": {
-    "message": "\"Sent to Vortex\" files are not skipped: the browser cannot see whether Vortex got them. Resending is safe, Vortex skips files it already has."
+    "message": "The browser cannot see whether Vortex got the files it was sent. Sending them again is safe: Vortex skips the ones it has."
   },
   "historyViewClear": {
     "message": "Clear history"
+  },
+  "historyViewUndo": {
+    "message": "Undo",
+    "description": "Download history: replaces the \"Clear history\" button after it was pressed, until the dialog closes. Brings the cleared history back."
   },
   "historyViewResend": {
     "message": "Resend missing ($1)",
@@ -2668,6 +2634,10 @@
         "content": "$1"
       }
     }
+  },
+  "historyViewSendAll": {
+    "message": "Send all ($1)",
+    "description": "Download history button, when files of the collection were already sent to Vortex. $1 is the number of files it sends."
   },
   "historyViewResendUnsent": {
     "message": "Skip sent, send rest ($1)",

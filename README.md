@@ -71,7 +71,7 @@ https://github.com/user-attachments/assets/6803d806-376c-4f35-87ad-aab8d87935e2
 
 ## Usage
 
-On first install, the welcome page asks three setup questions and has a **Test Vortex** button. Sign in to Nexus Mods. On a mod's **Files** tab, download as usual. On a **collection**, pick Vortex or browser download in the collection panel and start the queue (keep the tab open). The toolbar popup has quick switches, **Page settings** and **Help & Bugs**. A collection run ends with a summary (sent / skipped / failed, retry failed, copy list); the collection menu's **Download history** shows what was sent to Vortex and resends what is missing.
+On first install, the welcome page asks how you download, saves your answers and has a **Test Vortex** button. Sign in to Nexus Mods. On a mod's **Files** tab, download as usual. On a **collection**, pick Vortex or browser download in the collection panel and start the queue (keep the tab open). The toolbar popup has quick switches, **All settings** and **Help & Bugs**. A collection run ends with a summary (sent / skipped / failed, retry failed, copy list); the collection menu's **Download history** shows the last complete run, what was sent to Vortex, downloaded or is left, and sends the rest.
 
 <img src="docs/assets/divider.svg" alt="" width="100%" />
 
@@ -80,12 +80,16 @@ On first install, the welcome page asks three setup questions and has a **Test V
 <details>
 <summary><strong>Settings</strong> — Preferences and presets</summary>
 
-- **Quick setup:** presets *Vortex user*, *Browser downloads* and *Minimal* (a mix shows as *Custom*).
-- **Download flow:** auto-start, close the extra tab after sending to Vortex, check that Vortex opens (turn off for another mod manager that handles `nxm://` links), skip requirements, error popups, hide ads and Premium panels, archived file buttons, Wabbajack import, smallest files first.
-- **Files:** browser download folder. **Use collection name and revision as folder name** (off by default) saves Nexus collections in a folder such as `Collection Name (Rev 54)`, using the revision loaded for that run. It replaces the manual folder for collections while keeping its saved value; single mods, Vortex and Wabbajack keep their folders. Optional `.meta` files for Mod Organizer 2 stay beside each archive, so MO2 shows the mod's description and opens its Nexus page (off by default).
-- **Official Nexus API:** use the documented API for collection, mod and file details (on), follow curator update policy (off), endorse and track buttons (on). See <a href="docs/nexus-site-map.md"><kbd>docs/nexus-site-map.md</kbd></a>.
-- **Advanced:** request timeout (at least 15 seconds), close-tab delay, Vortex download speed and pause between files, official API, open a page when Nexus asks for a browser check (on by default, also for collections; turning it off asks first).
-- **Language:** Always use English.
+Open them with **All settings** in the toolbar popup or the settings button on a Nexus page. Changes save by themselves, and a dot marks each setting that is not at its default.
+
+- **Basics:** the presets *Vortex user*, *Browser downloads* and *Minimal* (a mix shows as *Custom*), start downloads automatically, skip requirement screens, hide ads and Premium panels, error popups.
+- **Downloads:** buttons for older file versions.
+  - **Browser downloads:** send links to JDownloader, the browser download folder, a pause between files. **Use collection name and revision as folder name** (off by default) saves Nexus collections in a folder such as `Collection Name (Rev 54)`, using the revision loaded for that run. It replaces the manual folder for collections while keeping its saved value; single mods, Vortex and Wabbajack keep their folders. Optional `.meta` files for Mod Organizer 2 stay beside each archive, so MO2 shows the mod's description and opens its Nexus page (off by default).
+  - **Vortex:** close the extra tab after sending and how long to wait before that, check that Vortex opens (turn off for another mod manager that handles `nxm://` links), download speed shown in Vortex, pause between mods.
+- **Collections & modlists:** Wabbajack import, hide the download popups, smallest files first, the collection's file version rules (off), endorse and track buttons (on).
+- **Appearance & language:** open the Requirements section, always use English.
+- **Privacy & reports:** automatic error reports and the private diagnostics dashboard (both off), report a bug, suggest an idea.
+- **Advanced:** how long to wait for a download link (at least 15 seconds), the official Nexus API for collection, mod and file details (on, see <a href="docs/nexus-site-map.md"><kbd>docs/nexus-site-map.md</kbd></a>), open a page when Nexus asks for a browser check (on by default, also for collections; turning it off asks first).
 </details>
 
 <details>
@@ -123,7 +127,7 @@ Settings, history and logs stay in local extension storage; no analytics or acco
 <details>
 <summary><b>Downloads do not start</b></summary>
 
-Sign in to Nexus Mods and enable **Start downloads automatically** in Page settings.
+Sign in to Nexus Mods and turn on **Start downloads automatically** in the toolbar popup.
 </details>
 
 <details>
@@ -149,11 +153,11 @@ Choose **Skip Downloaded** when the history dialog appears. Cleared history cann
 <details>
 <summary><b>Files are saved in the wrong folder</b></summary>
 
-**Browser download folder** in Page settings is a folder *inside* the browser's download location, such as `NexusMods`; a browser lets an extension save nowhere else, so a full path like `D:\mods` cannot go there. To save to `D:\mods`, choose it as the download location in the browser's own settings and leave **Browser download folder** empty (the default since 3.3.2). Vortex keeps its own download folder.
+**Browser download folder** (All settings → Downloads → Browser downloads) is a folder *inside* the browser's download location, such as `NexusMods`; a browser lets an extension save nowhere else, so a full path like `D:\mods` cannot go there. To save to `D:\mods`, choose it as the download location in the browser's own settings and leave **Browser download folder** empty (the default since 3.3.2). Vortex keeps its own download folder.
 
 **Opera:** a file in a folder set here goes inside the system `Downloads` folder, not the location chosen in Opera's settings. Leave **Browser download folder** empty and Opera saves each file where it saves its own downloads.
 
-**Collection folders:** in Settings → Downloads → Browser downloads, turn on **Use collection name and revision as folder name** to separate collection revisions automatically. These are subfolders of the browser's download location; Opera uses the system `Downloads` folder. To let Opera choose its own location, keep this option off and **Browser download folder** empty.
+**Collection folders:** in All settings → Downloads → Browser downloads, turn on **Use collection name and revision as folder name** to separate collection revisions automatically. These are subfolders of the browser's download location; Opera uses the system `Downloads` folder. To let Opera choose its own location, keep this option off and **Browser download folder** empty.
 </details>
 
 </blockquote>
@@ -172,6 +176,17 @@ See <a href=".github/CONTRIBUTING.md"><kbd>CONTRIBUTING.md</kbd></a>, <a href="d
 
 The independent <a href="workers/diagnostics/README.md"><kbd>private diagnostics service and mobile dashboard</kbd></a> live in `workers/diagnostics/`, with their own dependencies and tests. Deployment and extension-client integration are separate setup steps; the shipped extension continues to use the existing reporting relay and consent settings.
 </details>
+
+<img src="docs/assets/divider.svg" alt="" width="100%" />
+
+<a id="support"></a>
+
+## Support and take part
+
+Everything here is optional. It never unlocks or restricts a feature. The same links are in the toolbar popup, under **Support and take part**.
+
+- **Take part:** <a href="https://github.com/thomasthanos/nexusmods-bypass">star the project on GitHub</a>, <a href="https://github.com/thomasthanos/nexusmods-bypass/issues/new/choose">report a problem</a>, <a href=".github/CONTRIBUTING.md">contribute code or translations</a>, or leave a review on the store you installed from: <a href="https://chromewebstore.google.com/detail/nexusmods-bypass/chfghiknjhpcncpcjopglefnckckdlpj/reviews">Chrome</a>, <a href="https://addons.mozilla.org/en-US/firefox/addon/nexusmods-bypass/reviews/">Firefox</a>, <a href="https://microsoftedge.microsoft.com/addons/detail/hcjpcnajmkanhodhpkoinodjbkeolgaa">Edge</a>.
+- **Support with money:** <a href="https://github.com/sponsors/thomasthanos">GitHub Sponsors</a>, <a href="https://patreon.com/ThomasT2873">Patreon</a>, <a href="https://buymeacoffee.com/thomasthan2">Buy Me a Coffee</a>, <a href="https://ko-fi.com/thomasth">Ko-fi</a>, <a href="https://www.paypal.com/paypalme/Thomasthanos">PayPal</a>, <a href="https://revolut.me/thomas2873">Revolut</a>.
 
 <img src="docs/assets/divider.svg" alt="" width="100%" />
 

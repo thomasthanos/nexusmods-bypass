@@ -88,13 +88,13 @@
   ];
 
   const SETTING_GROUPS = [
-    { name: 'basics', titleKey: 'setSectionBasics', title: 'Basics', keys: ['AutoStartDownload', 'SkipRequirements', 'ShowAlertsOnError'] },
+    { name: 'basics', titleKey: 'setSectionBasics', title: 'Basics', keys: ['AutoStartDownload', 'SkipRequirements', 'HidePremiumUpsells', 'ShowAlertsOnError'] },
     { name: 'downloads', titleKey: 'setSectionFlow', title: 'Downloads', keys: ['HandleArchivedFiles'], sections: [
       { name: 'browser', titleKey: 'presetBrowser', title: 'Browser downloads', keys: ['JDownloaderEnabled', 'JDownloaderAutostart', 'DownloadFolder', 'UseCollectionFolder', 'BrowserQueuePauseSeconds', 'WriteMo2Meta'] },
       { name: 'vortex', titleKey: 'setSectionVortex', title: 'Vortex', keys: ['AutoCloseTab', 'CheckVortexOpens', 'CloseTabDelay', 'NDC_downloadSpeed', 'NDC_pauseBetweenDownload'] }
     ] },
     { name: 'collections', titleKey: 'setSectionPacing', title: 'Collections & modlists', keys: ['WabbajackImport', 'HideDownloadPopup', 'NDC_smallestFirst', 'FollowUpdatePolicy', 'ShowModActions'] },
-    { name: 'appearance', titleKey: 'setSectionLanguage', title: 'Appearance & language', keys: ['HidePremiumUpsells', 'ExpandRequirements', 'ForceEnglish'] },
+    { name: 'appearance', titleKey: 'setSectionLanguage', title: 'Appearance & language', keys: ['ExpandRequirements', 'ForceEnglish'] },
     { name: 'diagnostics', titleKey: 'setSectionDiagnostics', title: 'Privacy & reports', keys: ['AutoErrorReports', 'PrivateDiagnostics'] },
     { name: 'advanced', titleKey: 'setSectionAdvanced', title: 'Advanced', keys: NXTK.ADVANCED_SETTING_KEYS }
   ];
@@ -220,6 +220,7 @@
     const presetsHtml = `<div class="nxtk-settings-section nxtk-settings-presets"><div class="nxtk-settings-section-title">${L('setSectionPresets', 'Quick setup')}</div><div class="nxtk-preset-row" role="group">${presetButtons}</div><div class="nxtk-preset-note" id="nxtk-preset-note">${activePreset ? '' : escapeHtml(NXTK.t('presetCustom', null, 'Custom: your own mix of settings.'))}</div></div>`;
 
     const text = (v) => (typeof v === 'function' ? v() : (v ?? ''));
+    const changedText = L('setChangedFromDefault', 'Changed from the default');
     const buildRow = (s) => {
       const inputId = `nxtk-setting-${s.key}`;
       const summaryId = `${inputId}-summary`;
@@ -227,7 +228,7 @@
       const title = text(s.label);
       const [summaryKey, summaryFallback] = SHORT_COPY[s.key];
       const summary = NXTK.t(summaryKey, null, summaryFallback);
-      const copy = `<div class="nxtk-setting-copy"><div class="nxtk-setting-title-row"><label class="nxtk-setting-title" for="${inputId}">${escapeHtml(title)}</label><button type="button" class="nxtk-setting-help-toggle" data-setting-help="${s.key}" aria-expanded="false" aria-controls="${helpId}" aria-label="${escapeHtml(NXTK.t('setHelpFor', [title], 'More information: ' + title))}">${svgIcon('info')}</button></div><span class="nxtk-setting-desc" id="${summaryId}">${escapeHtml(summary)}</span></div>`;
+      const copy = `<div class="nxtk-setting-copy"><div class="nxtk-setting-title-row"><label class="nxtk-setting-title" for="${inputId}">${escapeHtml(title)}</label><span class="nxtk-setting-changed" data-setting-changed role="img" title="${changedText}" aria-label="${changedText}" hidden></span><button type="button" class="nxtk-setting-help-toggle" data-setting-help="${s.key}" aria-expanded="false" aria-controls="${helpId}" aria-label="${escapeHtml(NXTK.t('setHelpFor', [title], 'More information: ' + title))}">${svgIcon('info')}</button></div><span class="nxtk-setting-desc" id="${summaryId}">${escapeHtml(summary)}</span></div>`;
       const help = `<p class="nxtk-setting-help" id="${helpId}" hidden>${escapeHtml(text(s.desc))}</p>`;
       let control = '';
       let warning = '';
@@ -259,6 +260,7 @@
     const reportActions = `<div class="nxtk-settings-github">
       <button type="button" class="nxtk-settings-report" data-report-issue>${svgIcon('github')}<span data-report-label>${L('setReportOnGithub', 'Report a bug')}</span></button>
       <a class="nxtk-settings-report" data-suggest-idea href="${escapeHtml(NXTK.newDiscussionUrl('idea'))}" target="_blank" rel="noopener noreferrer" title="${L('setSuggestIdeaTip', 'Share an idea or ask a question in GitHub Discussions')}">${svgIcon('bulb')}<span>${L('setSuggestIdea', 'Suggest an idea')}</span></a>
+      <a class="nxtk-settings-support" href="${escapeHtml(NXTK.GITHUB_REPO_URL)}#support" target="_blank" rel="noopener noreferrer">${L('supportEntryTitle', 'Support and take part')}</a>
     </div>`;
     // Firefox only (issue #62): whether newer Nexus files keep Nexus's own names, which needs an optional
     // permission. The page that asks for it shows once; this row says where things stand and asks again.
@@ -280,14 +282,16 @@
     const pendingInputWrites = new Map();
     const savedCfg = { ...cfg };
     const settingRevisions = new Map();
+    // Settings whose newest choice here is not saved yet.
+    const unsaved = new Set();
     let settingWrites = Promise.resolve();
 
     const { modal, close } = openModal({
       id: 'nxtk-settings-modal',
       ariaLabel: NXTK.t('setTitle', null, 'Download Helper Settings'),
-      restoreFocus: true,
       // Flush pending edits before the dialog and its inputs leave the page.
       beforeClose: flushPendingInputs,
+      onClose: () => followStored(false),
       html: `
       <div class="nxtk-modal-header">
         <div>
@@ -426,11 +430,8 @@
         if (el.value !== shown) el.value = shown;
       }
       const save = queueSetting(key, value);
-      syncDiagnosticsControls();
       if (NexusExt.NNW) NexusExt.NNW.updateConfig(cfg);
-      syncPresetState();
-
-      if (key === 'WabbajackImport') syncImportControls();
+      syncControls();
 
       if (key === 'ForceEnglish') {
         const revision = settingRevisions.get(key);
@@ -439,17 +440,58 @@
           flushPendingInputs();
           await settingWrites;
           if (!modal.isConnected || settingRevisions.get(key) !== revision) return;
-          NXTK.setForceEnglish(cfg[key]);
-          const nextView = {
-            category: currentCategory,
-            expanded: [...modal.querySelectorAll('[data-settings-details][open]')].map((section) => section.dataset.settingsDetails),
-            scrollPositions: { ...scrollPositions, [currentCategory]: scroller.scrollTop },
-            focusSetting: currentCategory === 'appearance' ? key : null
-          };
-          close();
-          NexusExt.UI.showSettingsModal(nextView).catch(() => undefined);
+          redraw(currentCategory === 'appearance' ? key : null);
         }).catch(() => undefined);
       }
+    }
+
+    // The language is in every text: the dialog is drawn again, where it was.
+    function redraw(focusSetting = null) {
+      NXTK.setForceEnglish(cfg.ForceEnglish);
+      const nextView = {
+        category: currentCategory,
+        expanded: [...modal.querySelectorAll('[data-settings-details][open]')].map((section) => section.dataset.settingsDetails),
+        scrollPositions: { ...scrollPositions, [currentCategory]: scroller.scrollTop },
+        focusSetting
+      };
+      close();
+      NexusExt.UI.showSettingsModal(nextView).catch(() => undefined);
+    }
+
+    // The popup, the welcome page or another tab can change a setting while this dialog is open. It shows what is
+    // stored now, and never sends the old value back; what is being typed or saved here stays.
+    function onStored(changes, area) {
+      if (area !== 'local' || !changes?.[NXTK.SETTINGS_KEY]) return;
+      const stored = { ...NXTK.DEFAULTS, ...changes[NXTK.SETTINGS_KEY].newValue };
+      const typed = [...pendingInputWrites.keys()].map((input) => input.dataset.setting);
+      const changed = [];
+      for (const key of Object.keys(NXTK.DEFAULTS)) {
+        savedCfg[key] = stored[key];
+        if (cfg[key] === stored[key] || unsaved.has(key) || typed.includes(key)) continue;
+        cfg[key] = stored[key];
+        showValue(key);
+        changed.push(key);
+      }
+      if (!changed.length) return;
+      syncControls();
+      if (changed.includes('ForceEnglish')) redraw();
+    }
+    function followStored(on) {
+      try {
+        chrome.storage.onChanged[on ? 'addListener' : 'removeListener'](onStored);
+      } catch (_) {
+        // The extension was updated under this page; its storage is out of reach.
+      }
+    }
+    followStored(true);
+
+    // Puts a value that was not entered here into its control.
+    function showValue(key) {
+      const input = modal.querySelector(`[data-setting="${key}"]`);
+      if (!input) return;
+      if (input.type === 'checkbox') input.checked = !!cfg[key];
+      else input.value = typeof cfg[key] === 'number' ? String(cfg[key] / (Number(input.dataset.scale) || 1)) : cfg[key];
+      if (input.type === 'text') syncFieldWarning(input);
     }
 
     function showSaveFailure(reset = false) {
@@ -459,7 +501,7 @@
       const { modal: alert } = openModal({
         id: 'nxtk-settings-save-error',
         className: 'nxtk-modal nxtk-modal-sm nxtk-alert-modal',
-        role: 'alertdialog', ariaLabel: title, restoreFocus: true,
+        role: 'alertdialog', ariaLabel: title,
         html: `<div class="nxtk-modal-header"><div class="nxtk-modal-title">${escapeHtml(title)}</div></div>
           <div class="nxtk-alert-body"><div class="nxtk-alert-line">${L('rpSettingFailed', 'The setting could not be saved. Try again.')}</div></div>
           <div class="nxtk-modal-footer"><button type="button" class="nxtk-btn nxtk-btn-primary" data-close>${L('btnOk', 'OK')}</button></div>`
@@ -481,29 +523,23 @@
       for (const [key, value] of Object.entries(patch)) {
         revisions[key] = (settingRevisions.get(key) || 0) + 1;
         settingRevisions.set(key, revisions[key]);
+        unsaved.add(key);
         cfg[key] = value;
       }
       const save = settingWrites.then(async () => {
         let saved = false;
         try { saved = await NexusExt.Storage.patchSettings(patch); } catch (_) { }
+        const newest = Object.keys(patch).filter((key) => settingRevisions.get(key) === revisions[key]);
+        newest.forEach((key) => unsaved.delete(key));
         if (saved) Object.assign(savedCfg, patch);
         else {
-          let rolledBack = false;
-          for (const key of Object.keys(patch)) {
-            if (settingRevisions.get(key) !== revisions[key]) continue;
-            rolledBack = true;
+          for (const key of newest) {
             cfg[key] = savedCfg[key];
-            const input = modal.querySelector(`[data-setting="${key}"]`);
-            if (input?.type === 'checkbox') input.checked = !!cfg[key];
-            else if (input) input.value = typeof cfg[key] === 'number'
-              ? String(cfg[key] / (Number(input.dataset.scale) || 1)) : cfg[key];
-            if (input?.type === 'text') syncFieldWarning(input);
+            showValue(key);
           }
-          if (rolledBack) {
+          if (newest.length) {
             if (NexusExt.NNW) NexusExt.NNW.updateConfig(cfg);
-            syncImportControls();
-            syncDiagnosticsControls();
-            syncPresetState();
+            syncControls();
           }
           showSaveFailure();
         }
@@ -537,7 +573,22 @@
         control.checked = !!cfg.AutoErrorReports && !!cfg.PrivateDiagnostics;
       }
     }
-    syncDiagnosticsControls();
+
+    function syncChangedMarks() {
+      modal.querySelectorAll('[data-setting-changed]').forEach((mark) => {
+        const { key } = mark.closest('[data-key]').dataset;
+        mark.hidden = cfg[key] === NXTK.DEFAULTS[key];
+      });
+    }
+
+    // Everything in the dialog that depends on the settings, beside their own controls.
+    function syncControls() {
+      syncImportControls();
+      syncDiagnosticsControls();
+      syncPresetState();
+      syncChangedMarks();
+    }
+    syncControls();
 
     // Quick setup follows every change live: the matching preset lights up, a mix says "Custom".
     function syncPresetState() {
@@ -641,8 +692,7 @@
       modal.querySelectorAll('input[type="checkbox"][data-setting]').forEach((input) => {
         input.checked = !!cfg[input.dataset.setting];
       });
-      syncImportControls();
-      syncPresetState();
+      syncControls();
       kit.runUiTask(() => Promise.all(saves), { context: 'Applying quick setup', title: NXTK.t('setTitle', null, 'Download Helper Settings') });
     }));
     modal.querySelectorAll('[data-report-issue]').forEach(b => b.addEventListener('click', () => copyReportAndOpenIssue(b)));
@@ -656,14 +706,19 @@
     if (cfg.WabbajackImport) kit.preloadBundle('wabbajack');
 
     let resetting = false;
-    modal.querySelector('[data-reset]').addEventListener('click', async () => {
-      const resetButton = modal.querySelector('[data-reset]');
+    const resetButton = modal.querySelector('[data-reset]');
+    resetButton.addEventListener('click', async () => {
       if (resetting) return;
       resetting = true;
+      let saved = true;
       try {
+        // Refreshing the page would end a run on it. The settings themselves reach the page without that.
+        const running = [...document.querySelectorAll('.nxtk-deck')].some((deck) => kit.collection?.deckRunIsActive(deck));
         const confirmed = await nxtkConfirm({
           title: NXTK.t('setRestoreTitle', null, 'Restore Defaults'),
-          message: NXTK.t('setRestoreConfirm', null, 'Restore the default settings and refresh this Nexus page?'),
+          message: running
+            ? NXTK.t('setRestoreConfirmRun', null, 'Restore the default settings? The downloads running on this page keep going.')
+            : NXTK.t('setRestoreConfirm', null, 'Restore the default settings and refresh this Nexus page?'),
           confirmText: NXTK.t('btnRestore', null, 'Restore'),
           cancelText: NXTK.t('btnCancel', null, 'Cancel')
         });
@@ -673,19 +728,20 @@
         // Block new edits while finishing outstanding saves and applying defaults.
         modal.inert = true;
         await settingWrites;
-        if (!await NexusExt.Storage.resetSettings()) {
-          showSaveFailure(true);
-          return;
+        saved = await NexusExt.Storage.resetSettings();
+        if (saved && !running) {
+          close();
+          location.reload();
         }
-        close();
-        location.reload();
       } catch (_) {
-        showSaveFailure(true);
+        saved = false;
       } finally {
         modal.inert = false;
         resetButton.disabled = false;
         resetting = false;
       }
+      resetButton.focus({ preventScroll: true });
+      if (!saved) showSaveFailure(true);
     });
 
     const initialFocus = viewState.focusSetting
@@ -700,7 +756,6 @@
     return new Promise((resolve) => {
       const { modal } = openModal({
         id: 'nxtk-confirm-modal',
-        restoreFocus: true,
         className: 'nxtk-modal nxtk-modal-sm nxtk-alert-modal',
         backdropClassName: 'nxtk-modal-backdrop nxtk-alert-backdrop',
         // Enter confirms only when no control has focus. On a focused button it has to do what that
@@ -738,7 +793,6 @@
     return new Promise((resolve) => {
       const { modal } = openModal({
         id: 'nxtk-cloudflare-off-modal',
-        restoreFocus: true,
         className: 'nxtk-modal nxtk-modal-sm nxtk-alert-modal',
         backdropClassName: 'nxtk-modal-backdrop nxtk-alert-backdrop',
         onKeyDown: (event, close) => {

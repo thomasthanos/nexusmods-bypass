@@ -20,17 +20,8 @@
   "appDesc": {
     "message": "Nexus Mods のダウンロードを自動で開始し、コレクション全体を Vortex またはブラウザーでキューに入れ、手元にあるファイルはスキップします。"
   },
-  "toggleAutoStart": {
-    "message": "ダウンロードを自動的に開始"
-  },
   "setAutoCloseTabLabel": {
     "message": "追加の Nexus タブを閉じる"
-  },
-  "toggleSkipReq": {
-    "message": "必須MOD画面をスキップ"
-  },
-  "toggleHideUpsells": {
-    "message": "広告と Premium パネルを非表示"
   },
   "setHandleArchivedFilesLabel": {
     "message": "古いファイルのダウンロードボタン"
@@ -40,19 +31,10 @@
     "description": "Settings toggle label: open the Requirements section on a mod page."
   },
   "btnPageSettings": {
-    "message": "ページ設定"
+    "message": "すべての設定"
   },
   "btnGoNexus": {
     "message": "NexusMods"
-  },
-  "popupFooter": {
-    "message": "Nexus Mods と Vortex のためのダウンロード支援ツール"
-  },
-  "ratingStarCta": {
-    "message": "GitHub でスターを付ける"
-  },
-  "ratingPromptCount": {
-    "message": "$1 ファイルをダウンロードしました。短いレビューが他の MOD ユーザーの助けになります。"
   },
   "ratingCta": {
     "message": "$1 で評価する"
@@ -68,9 +50,6 @@
   },
   "dlgWhatDoesThisMean": {
     "message": "これはどういう意味?"
-  },
-  "ratingDismiss": {
-    "message": "閉じる"
   },
   "welcomeTitle": {
     "message": "NexusMods Bypass の準備ができました"
@@ -380,14 +359,8 @@
   "deckUpdateCollectionHint": {
     "message": "リビジョンを比較"
   },
-  "deckProgress": {
-    "message": "ダウンロードの進行状況"
-  },
   "deckTimeLeft": {
     "message": "残り約 $1"
-  },
-  "deckAdaptivePacing": {
-    "message": "自動ペース調整"
   },
   "deckLogs": {
     "message": "ログ"
@@ -424,6 +397,9 @@
   },
   "logDownloadPartial": {
     "message": "エラーありで完了しました。再試行すると成功済みのファイルはスキップされます。"
+  },
+  "logSentPartial": {
+    "message": "一部のファイルは Vortex に送信されませんでした。もう一度実行すると、Vortex は既にあるファイルをスキップします。"
   },
   "logDownloadStopped": {
     "message": "ダウンロードを停止しました。"
@@ -548,6 +524,12 @@
   },
   "setRestoreConfirm": {
     "message": "設定を既定値に戻し、この Nexus ページを再読み込みしますか？"
+  },
+  "setRestoreConfirmRun": {
+    "message": "設定を既定値に戻しますか？このページで進行中のダウンロードはそのまま続きます。"
+  },
+  "setChangedFromDefault": {
+    "message": "既定値から変更済み"
   },
   "unitSeconds": {
     "message": "秒"
@@ -1058,7 +1040,7 @@
     }
   },
   "popupCantOpenPageSettings": {
-    "message": "ページ設定を開けませんでした: $1",
+    "message": "設定を開けませんでした: $1",
     "placeholders": {
       "a": {
         "content": "$1"
@@ -1156,31 +1138,13 @@
     "message": "ブラウザーの言語ではなく英語で拡張機能を表示します。ブラウザーや Nexus の言語は変更しません。拡張機能一覧の名前は引き続きブラウザーの言語に従います。"
   },
   "supportEntryTitle": {
-    "message": "プロジェクトを支援"
+    "message": "支援と参加"
   },
-  "supportEntrySubtitle": {
-    "message": "独立・プライベート・広告なし"
-  },
-  "supportBackAria": {
-    "message": "クイック設定に戻る"
+  "supportAbout": {
+    "message": "Thomas（thomasthanos）です。この拡張機能を開発し、保守しています。無料で広告はなく、ソースコードは公開しています。"
   },
   "supportBack": {
     "message": "戻る"
-  },
-  "supportBadge": {
-    "message": "コミュニティに支えられています"
-  },
-  "supportKicker": {
-    "message": "コミュニティのために"
-  },
-  "supportTitle": {
-    "message": "NexusMods Bypass の独立性を守る"
-  },
-  "supportDescription": {
-    "message": "この拡張機能で時間を節約できたなら、メンテナンスやブラウザー対応、今後の改善の資金を支援できます。"
-  },
-  "supportValuesAria": {
-    "message": "プロジェクトの約束"
   },
   "supportValuePrivate": {
     "message": "プライベート"
@@ -1192,19 +1156,16 @@
     "message": "いつでも無料"
   },
   "supportFreeTitle": {
-    "message": "無料でも力になれます"
+    "message": "参加する"
   },
   "supportGithub": {
     "message": "GitHub でスターを付ける"
   },
-  "supportCopy": {
-    "message": "プロジェクトのリンクをコピー"
+  "supportContribute": {
+    "message": "コードや翻訳で貢献する"
   },
-  "supportCopied": {
-    "message": "プロジェクトのリンクをクリップボードにコピーしました。"
-  },
-  "supportCopyFailed": {
-    "message": "プロジェクトのリンクをコピーできませんでした。"
+  "supportMoneyTitle": {
+    "message": "金銭的な支援"
   },
   "supportPromise": {
     "message": "支援は完全に任意です。機能が解放されたり制限されたりすることは一切ありません。"
@@ -1525,12 +1486,6 @@
   "rpCopied": {
     "message": "レポートをクリップボードにコピーしました。"
   },
-  "ratingPromptRuns": {
-    "message": "$1 件のコレクションをダウンロードしました。時間の節約になったなら、短いレビューや GitHub のスターがとても励みになります。"
-  },
-  "ratingLater": {
-    "message": "後で"
-  },
   "setUseOfficialApiLabel": {
     "message": "Nexus 公式 API を使う"
   },
@@ -1772,7 +1727,7 @@
     "message": "ライブ"
   },
   "dbOff": {
-    "message": "デバッグログはオフです。ページ設定で「Debug logs」をオンにしてください。"
+    "message": "デバッグログはオフです。オンにすると、拡張機能の動作が記録されます。"
   },
   "dbLevel": {
     "message": "レベル"
@@ -2169,14 +2124,20 @@
   "historyViewDownloaded": {
     "message": "ダウンロード済み"
   },
-  "historyViewMissing": {
-    "message": "未ダウンロード"
+  "historyViewLeft": {
+    "message": "残り"
+  },
+  "historyViewLastRun": {
+    "message": "最後に完了した実行：$1。ファイル数：$2"
   },
   "historyViewHelp": {
-    "message": "「Vortex に送信済み」のファイルはスキップされません。ブラウザからは Vortex が受け取ったか分からないためです。再送信しても安全で、Vortex は既にあるファイルをスキップします。"
+    "message": "送信したファイルを Vortex が受け取ったかどうか、ブラウザからは分かりません。もう一度送信しても安全です。Vortex は既にあるファイルをスキップします。"
   },
   "historyViewClear": {
     "message": "履歴を消去"
+  },
+  "historyViewUndo": {
+    "message": "元に戻す"
   },
   "historyViewResend": {
     "message": "未取得分を再送信 ($1)",
@@ -2185,6 +2146,9 @@
         "content": "$1"
       }
     }
+  },
+  "historyViewSendAll": {
+    "message": "すべて送信 ($1)"
   },
   "historyViewResendUnsent": {
     "message": "送信済みをスキップして残りを送信 ($1)",

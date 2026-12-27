@@ -20,17 +20,8 @@
   "appDesc": {
     "message": "Lance seul les téléchargements Nexus Mods, envoie des collections entières à Vortex ou au navigateur et ignore les fichiers déjà là."
   },
-  "toggleAutoStart": {
-    "message": "Démarrer les téléchargements automatiquement"
-  },
   "setAutoCloseTabLabel": {
     "message": "Fermer l’onglet Nexus supplémentaire"
-  },
-  "toggleSkipReq": {
-    "message": "Ignorer les écrans d'exigences"
-  },
-  "toggleHideUpsells": {
-    "message": "Masquer les publicités et encarts premium"
   },
   "setHandleArchivedFilesLabel": {
     "message": "Boutons pour les anciennes versions"
@@ -40,19 +31,10 @@
     "description": "Settings toggle label: open the Requirements section on a mod page."
   },
   "btnPageSettings": {
-    "message": "Réglages de la page"
+    "message": "Tous les réglages"
   },
   "btnGoNexus": {
     "message": "NexusMods"
-  },
-  "popupFooter": {
-    "message": "Assistant de téléchargement pour Nexus Mods & Vortex"
-  },
-  "ratingStarCta": {
-    "message": "Mettre une étoile sur GitHub"
-  },
-  "ratingPromptCount": {
-    "message": "$1 fichiers téléchargés. Un court avis aide les autres moddeurs à le trouver."
   },
   "ratingCta": {
     "message": "Noter sur $1"
@@ -68,9 +50,6 @@
   },
   "dlgWhatDoesThisMean": {
     "message": "Qu'est-ce que cela signifie ?"
-  },
-  "ratingDismiss": {
-    "message": "Fermer"
   },
   "welcomeTitle": {
     "message": "NexusMods Bypass est prêt !"
@@ -380,14 +359,8 @@
   "deckUpdateCollectionHint": {
     "message": "Comparer les révisions"
   },
-  "deckProgress": {
-    "message": "Progression du téléchargement"
-  },
   "deckTimeLeft": {
     "message": "Environ $1 restant"
-  },
-  "deckAdaptivePacing": {
-    "message": "Rythme adaptatif"
   },
   "deckLogs": {
     "message": "Journaux"
@@ -424,6 +397,9 @@
   },
   "logDownloadPartial": {
     "message": "Téléchargement terminé avec des erreurs. Une nouvelle tentative ignorera les fichiers réussis."
+  },
+  "logSentPartial": {
+    "message": "Certains fichiers n’ont pas été envoyés à Vortex. Si vous relancez, Vortex ignore ceux qu’il a déjà."
   },
   "logDownloadStopped": {
     "message": "Téléchargement arrêté."
@@ -618,6 +594,12 @@
   },
   "setRestoreConfirm": {
     "message": "Restaurer les paramètres par défaut et recharger cette page Nexus ?"
+  },
+  "setRestoreConfirmRun": {
+    "message": "Rétablir les réglages par défaut ? Les téléchargements en cours sur cette page continuent."
+  },
+  "setChangedFromDefault": {
+    "message": "Différent de la valeur par défaut"
   },
   "unitSeconds": {
     "message": "Secondes"
@@ -1144,7 +1126,7 @@
     }
   },
   "popupCantOpenPageSettings": {
-    "message": "Impossible d’ouvrir les paramètres de la page : $1",
+    "message": "Impossible d’ouvrir les réglages : $1",
     "placeholders": {
       "a": {
         "content": "$1"
@@ -1215,31 +1197,13 @@
     "message": "Affiche l’extension en anglais plutôt que dans la langue du navigateur. Ne change pas la langue du navigateur ni de Nexus. Le nom dans la liste des extensions suit toujours la langue du navigateur."
   },
   "supportEntryTitle": {
-    "message": "Soutenir le projet"
+    "message": "Soutenir et participer"
   },
-  "supportEntrySubtitle": {
-    "message": "Indépendant, privé et sans publicité"
-  },
-  "supportBackAria": {
-    "message": "Retour aux réglages rapides"
+  "supportAbout": {
+    "message": "Je suis Thomas (thomasthanos). Je crée et maintiens cette extension. Elle est gratuite, sans publicité, et son code source est public."
   },
   "supportBack": {
     "message": "Retour"
-  },
-  "supportBadge": {
-    "message": "Soutenu par la communauté"
-  },
-  "supportKicker": {
-    "message": "Conçu pour la communauté"
-  },
-  "supportTitle": {
-    "message": "Gardez NexusMods Bypass indépendant"
-  },
-  "supportDescription": {
-    "message": "Si l’extension vous a fait gagner du temps, vous pouvez aider à financer la maintenance, la compatibilité navigateur et les améliorations à venir."
-  },
-  "supportValuesAria": {
-    "message": "Engagements du projet"
   },
   "supportValuePrivate": {
     "message": "Privé"
@@ -1251,19 +1215,16 @@
     "message": "Toujours gratuit"
   },
   "supportFreeTitle": {
-    "message": "Vous pouvez aussi aider gratuitement"
+    "message": "Participer"
   },
   "supportGithub": {
     "message": "Mettre une étoile sur GitHub"
   },
-  "supportCopy": {
-    "message": "Copier le lien du projet"
+  "supportContribute": {
+    "message": "Contribuer au code ou aux traductions"
   },
-  "supportCopied": {
-    "message": "Lien du projet copié dans le presse-papiers."
-  },
-  "supportCopyFailed": {
-    "message": "Le lien du projet n’a pas pu être copié."
+  "supportMoneyTitle": {
+    "message": "Soutien financier"
   },
   "supportPromise": {
     "message": "Le soutien est entièrement facultatif. Il ne débloque ni ne limite jamais de fonctionnalités."
@@ -1609,12 +1570,6 @@
   "rpCopied": {
     "message": "Rapport copié dans le presse-papiers."
   },
-  "ratingPromptRuns": {
-    "message": "$1 collections téléchargées. Si cela vous a fait gagner du temps, un court avis ou une étoile sur GitHub aide beaucoup."
-  },
-  "ratingLater": {
-    "message": "Plus tard"
-  },
   "setUseOfficialApiLabel": {
     "message": "Accès officiel à Nexus (API)"
   },
@@ -1856,7 +1811,7 @@
     "message": "En direct"
   },
   "dbOff": {
-    "message": "Les journaux de débogage sont désactivés. Active « Debug logs » dans les paramètres de page."
+    "message": "Les journaux de débogage sont désactivés. Activez-les pour enregistrer ce que fait l’extension."
   },
   "dbLevel": {
     "message": "Niveau"
@@ -2253,14 +2208,20 @@
   "historyViewDownloaded": {
     "message": "Téléchargés"
   },
-  "historyViewMissing": {
-    "message": "Pas encore téléchargés"
+  "historyViewLeft": {
+    "message": "Restants"
+  },
+  "historyViewLastRun": {
+    "message": "Dernière exécution complète : $1. Fichiers : $2"
   },
   "historyViewHelp": {
-    "message": "Les fichiers « Envoyés à Vortex » ne sont pas ignorés : le navigateur ne peut pas voir si Vortex les a reçus. Les renvoyer est sans risque, Vortex ignore ceux qu'il a déjà."
+    "message": "Le navigateur ne peut pas voir si Vortex a reçu les fichiers envoyés. Les renvoyer est sans risque : Vortex ignore ceux qu'il a déjà."
   },
   "historyViewClear": {
     "message": "Effacer l'historique"
+  },
+  "historyViewUndo": {
+    "message": "Rétablir"
   },
   "historyViewResend": {
     "message": "Renvoyer les manquants ($1)",
@@ -2269,6 +2230,9 @@
         "content": "$1"
       }
     }
+  },
+  "historyViewSendAll": {
+    "message": "Tout envoyer ($1)"
   },
   "historyViewResendUnsent": {
     "message": "Ignorer les envoyés, envoyer le reste ($1)",

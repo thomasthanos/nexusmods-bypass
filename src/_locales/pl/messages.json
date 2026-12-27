@@ -20,17 +20,8 @@
   "appDesc": {
     "message": "Sam uruchamia pobieranie z Nexus Mods, kolejkuje całe kolekcje do Vortex lub przeglądarki i pomija pliki, które już masz."
   },
-  "toggleAutoStart": {
-    "message": "Automatycznie rozpoczynaj pobieranie"
-  },
   "setAutoCloseTabLabel": {
     "message": "Zamykaj dodatkową kartę Nexus"
-  },
-  "toggleSkipReq": {
-    "message": "Pomijaj ekrany wymagań"
-  },
-  "toggleHideUpsells": {
-    "message": "Ukryj reklamy i panele Premium"
   },
   "setHandleArchivedFilesLabel": {
     "message": "Przyciski dla starszych wersji plików"
@@ -40,19 +31,10 @@
     "description": "Settings toggle label: open the Requirements section on a mod page."
   },
   "btnPageSettings": {
-    "message": "Ustawienia strony"
+    "message": "Wszystkie ustawienia"
   },
   "btnGoNexus": {
     "message": "NexusMods"
-  },
-  "popupFooter": {
-    "message": "Asystent pobierania dla Nexus Mods i Vortex"
-  },
-  "ratingStarCta": {
-    "message": "Daj gwiazdkę na GitHubie"
-  },
-  "ratingPromptCount": {
-    "message": "Pobrano $1 plików. Krótka opinia pomoże innym modderom to znaleźć."
   },
   "ratingCta": {
     "message": "Oceń w $1"
@@ -68,9 +50,6 @@
   },
   "dlgWhatDoesThisMean": {
     "message": "Co to znaczy?"
-  },
-  "ratingDismiss": {
-    "message": "Zamknij"
   },
   "welcomeTitle": {
     "message": "NexusMods Bypass jest gotowy!"
@@ -380,14 +359,8 @@
   "deckUpdateCollectionHint": {
     "message": "Porównaj wersje"
   },
-  "deckProgress": {
-    "message": "Postęp pobierania"
-  },
   "deckTimeLeft": {
     "message": "Pozostało około $1"
-  },
-  "deckAdaptivePacing": {
-    "message": "Adaptacyjne tempo"
   },
   "deckLogs": {
     "message": "Logi"
@@ -424,6 +397,9 @@
   },
   "logDownloadPartial": {
     "message": "Pobieranie zakończone z błędami. Ponowna próba pominie pliki już pobrane."
+  },
+  "logSentPartial": {
+    "message": "Niektóre pliki nie zostały wysłane do Vortexa. Po ponownym uruchomieniu Vortex pominie te, które już ma."
   },
   "logDownloadStopped": {
     "message": "Pobieranie zatrzymane."
@@ -548,6 +524,12 @@
   },
   "setRestoreConfirm": {
     "message": "Przywrócić ustawienia domyślne i odświeżyć tę stronę Nexus?"
+  },
+  "setRestoreConfirmRun": {
+    "message": "Przywrócić ustawienia domyślne? Pobieranie trwające na tej stronie będzie kontynuowane."
+  },
+  "setChangedFromDefault": {
+    "message": "Inne niż domyślne"
   },
   "unitSeconds": {
     "message": "Sekundy"
@@ -1058,7 +1040,7 @@
     }
   },
   "popupCantOpenPageSettings": {
-    "message": "Nie udało się otworzyć ustawień strony: $1",
+    "message": "Nie udało się otworzyć ustawień: $1",
     "placeholders": {
       "a": {
         "content": "$1"
@@ -1333,31 +1315,13 @@
     "message": "Wyświetla rozszerzenie po angielsku zamiast w języku przeglądarki. Nie zmienia języka przeglądarki ani Nexus. Nazwa na liście rozszerzeń nadal odpowiada językowi przeglądarki."
   },
   "supportEntryTitle": {
-    "message": "Wesprzyj projekt"
+    "message": "Wesprzyj i weź udział"
   },
-  "supportEntrySubtitle": {
-    "message": "Niezależne, prywatne i bez reklam"
-  },
-  "supportBackAria": {
-    "message": "Powrót do szybkich ustawień"
+  "supportAbout": {
+    "message": "Jestem Thomas (thomasthanos). Tworzę i rozwijam to rozszerzenie. Jest darmowe, bez reklam, a jego kod źródłowy jest publiczny."
   },
   "supportBack": {
     "message": "Wstecz"
-  },
-  "supportBadge": {
-    "message": "Wspierane przez społeczność"
-  },
-  "supportKicker": {
-    "message": "Stworzone dla społeczności"
-  },
-  "supportTitle": {
-    "message": "Zachowaj niezależność NexusMods Bypass"
-  },
-  "supportDescription": {
-    "message": "Jeśli rozszerzenie oszczędziło Ci czas, możesz pomóc sfinansować utrzymanie, zgodność z przeglądarkami i przyszłe ulepszenia."
-  },
-  "supportValuesAria": {
-    "message": "Zobowiązania projektu"
   },
   "supportValuePrivate": {
     "message": "Prywatne"
@@ -1369,19 +1333,16 @@
     "message": "Zawsze za darmo"
   },
   "supportFreeTitle": {
-    "message": "Możesz pomóc również za darmo"
+    "message": "Weź udział"
   },
   "supportGithub": {
     "message": "Daj gwiazdkę na GitHubie"
   },
-  "supportCopy": {
-    "message": "Skopiuj link do projektu"
+  "supportContribute": {
+    "message": "Pomóż w kodzie lub tłumaczeniach"
   },
-  "supportCopied": {
-    "message": "Link do projektu skopiowany do schowka."
-  },
-  "supportCopyFailed": {
-    "message": "Nie udało się skopiować linku do projektu."
+  "supportMoneyTitle": {
+    "message": "Wsparcie finansowe"
   },
   "supportPromise": {
     "message": "Wsparcie jest całkowicie dobrowolne. Nigdy nie odblokowuje ani nie ogranicza funkcji."
@@ -1777,12 +1738,6 @@
   "rpCopied": {
     "message": "Raport skopiowany do schowka."
   },
-  "ratingPromptRuns": {
-    "message": "Pobrano $1 kolekcji. Jeśli zaoszczędziło ci to czas, krótka recenzja lub gwiazdka na GitHubie bardzo pomaga."
-  },
-  "ratingLater": {
-    "message": "Później"
-  },
   "setUseOfficialApiLabel": {
     "message": "Oficjalny dostęp do Nexus (API)"
   },
@@ -2024,7 +1979,7 @@
     "message": "Na żywo"
   },
   "dbOff": {
-    "message": "Dzienniki debugowania są wyłączone. Włącz \"Debug logs\" w ustawieniach strony."
+    "message": "Dzienniki debugowania są wyłączone. Włącz je, aby zapisywać, co robi rozszerzenie."
   },
   "dbLevel": {
     "message": "Poziom"
@@ -2421,14 +2376,20 @@
   "historyViewDownloaded": {
     "message": "Pobrane"
   },
-  "historyViewMissing": {
-    "message": "Jeszcze nie pobrane"
+  "historyViewLeft": {
+    "message": "Pozostałe"
+  },
+  "historyViewLastRun": {
+    "message": "Ostatni pełny przebieg: $1. Pliki: $2"
   },
   "historyViewHelp": {
-    "message": "Pliki „Wysłane do Vortex” nie są pomijane: przeglądarka nie widzi, czy Vortex je otrzymał. Ponowne wysłanie jest bezpieczne, Vortex pomija pliki, które już ma."
+    "message": "Przeglądarka nie widzi, czy Vortex otrzymał wysłane pliki. Ponowne wysłanie jest bezpieczne: Vortex pomija te, które już ma."
   },
   "historyViewClear": {
     "message": "Wyczyść historię"
+  },
+  "historyViewUndo": {
+    "message": "Cofnij"
   },
   "historyViewResend": {
     "message": "Wyślij brakujące ponownie ($1)",
@@ -2437,6 +2398,9 @@
         "content": "$1"
       }
     }
+  },
+  "historyViewSendAll": {
+    "message": "Wyślij wszystkie ($1)"
   },
   "historyViewResendUnsent": {
     "message": "Pomiń wysłane, wyślij resztę ($1)",

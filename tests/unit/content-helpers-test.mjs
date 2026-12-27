@@ -704,21 +704,6 @@ function storeListingBehaviour() {
   assert.doesNotMatch(body, /navigator|userAgent|Edg/,
     'no user-agent sniffing is left in the decision');
 
-  // Both surfaces ask through one helper, so the listing and its wording are pinned there once.
-  const prompt = extractFunction(shared, 'prepareRatingPrompt');
-  assert.match(prompt, /getStoreListing\(\)/, 'the ask uses the resolved listing');
-  assert.match(prompt, /ratingCta/, 'and names the store in the link');
-
-  const ui = readUi();
-  const popup = fs.readFileSync('src/popup/popup.js', 'utf8');
-  for (const [label, source] of [['deck', ui], ['popup', popup]]) {
-    assert.match(source, /NXTK\.prepareRatingPrompt\((\{ includeRuns: true \})?\)/, `${label}: asks through the shared helper`);
-    assert.match(source, /prompt\.listing\.reviewUrl/, `${label}: links to the resolved listing`);
-  }
-  assert.match(ui, /stars\.setAttribute\('aria-hidden', 'true'\)/, 'deck: the stars are decoration, not a control');
-  assert.match(fs.readFileSync('src/popup/popup.html', 'utf8'), /id="ratingStars" aria-hidden="true"/,
-    'popup: the stars are decoration, not a control');
-
   for (const locale of fs.readdirSync('src/_locales')) {
     const messages = JSON.parse(fs.readFileSync(`src/_locales/${locale}/messages.json`, 'utf8'));
     assert.match(messages.ratingCta?.message || '', /\$1/, `${locale} keeps the store placeholder`);
