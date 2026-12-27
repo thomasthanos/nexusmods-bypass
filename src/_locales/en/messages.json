@@ -1348,15 +1348,6 @@
       }
     }
   },
-  "logBackingOff": {
-    "message": "Nexus Mods is rate limiting requests. Backing off $1.",
-    "description": "Log line. $1 is the backoff duration.",
-    "placeholders": {
-      "a": {
-        "content": "$1"
-      }
-    }
-  },
   "logRateLimitWaiting": {
     "message": "Nexus Mods is rate limiting requests. Waiting $1...",
     "description": "Countdown line. $1 is the remaining time.",

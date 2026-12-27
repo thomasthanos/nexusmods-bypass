@@ -1163,14 +1163,6 @@
       }
     }
   },
-  "logBackingOff": {
-    "message": "Nexus Mods ограничивает запросы. Пауза $1.",
-    "placeholders": {
-      "a": {
-        "content": "$1"
-      }
-    }
-  },
   "logRateLimitWaiting": {
     "message": "Nexus Mods ограничивает запросы. Ожидание $1…",
     "placeholders": {

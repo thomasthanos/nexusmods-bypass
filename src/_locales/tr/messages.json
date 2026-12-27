@@ -991,14 +991,6 @@
       }
     }
   },
-  "logBackingOff": {
-    "message": "Nexus Mods istekleri sınırlıyor. $1 bekleniyor.",
-    "placeholders": {
-      "a": {
-        "content": "$1"
-      }
-    }
-  },
   "logRateLimitWaiting": {
     "message": "Nexus Mods istekleri sınırlıyor. $1 bekleniyor...",
     "placeholders": {

@@ -69,8 +69,10 @@ window.NexusExt = window.NexusExt || {};
   const MAX_PAUSE_SECONDS = 10 * 60;
 
   const MAX_QUEUE_POLL_FAILURES = 5;
-  // As the browser queue keeps for a file (background.js MAX_NDC_FILE_STEPS).
+  // The browser queue's own limits (background.js): the steps kept of a file, and the waits for Nexus's limit in a
+  // row after which a run pauses.
   const MAX_FILE_STEPS = 12;
+  const MAX_RATE_LIMIT_WAITS = 12;
 
   // A gateway failure is a Nexus outage, not proof that this one file failed. Keep it on the
   // same bounded connection-wait path as the browser queue; a generic HTTP 500 stays per-file.
@@ -594,6 +596,16 @@ window.NexusExt = window.NexusExt || {};
       });
     }
 
+    // The run pauses itself, says why, and goes on from here with Resume.
+    async pauseFor(code) {
+      this.ui.setDownloadStatus?.('paused');
+      this.runStatus = STATUS_PAUSED;
+      this.notePausedFor(code);
+      NXTK.noteStep?.({ level: 'warn', stage: 'run', dest: 'vortex', text: `run paused (${code})` });
+      await this.delayWithPause(0);
+      this.notePausedFor('');
+    }
+
     // A connection failure or Nexus gateway outage holds the run on this file, with a countdown
     // and an early check when the browser goes online, instead of failing every remaining file.
     // False once the bounded waits run out (the run then stops) or the user stopped the run.
@@ -689,16 +701,10 @@ window.NexusExt = window.NexusExt || {};
         }
 
         if (error.code === 'rate_limited') {
-          // The resolve path (getDownloadUrl) passes only the error on, so Retry-After rides on it too.
-          const waitSeconds = this.noteRateLimited(result.rateLimit?.retryAfterSeconds ?? error.retryAfterSeconds);
-          // The shared limit is recorded either way; the next file waits it out (waitOutRateLimit) and
-          // says so. "Backing off" is only logged when this attempt really is about to wait.
-          if (attempt >= attempts) return result;
-          this.ui.logText(TS('logBackingOff', [formatDuration(waitSeconds)],
-            `Nexus Mods is rate limiting requests. Backing off ${formatDuration(waitSeconds)}.`), 'info');
-          await this.waitOutRateLimit();
-          if (this.isStopped()) return result;
-          continue;
+          // The run waits it out (runCollection). The resolve path (getDownloadUrl) passes only the error on, so
+          // Retry-After rides on it too.
+          this.noteRateLimited(result.rateLimit?.retryAfterSeconds ?? error.retryAfterSeconds);
+          return result;
         }
 
         if (attempt >= attempts || !error.retryable || Errors.isBlocking(error)) return result;
@@ -1719,6 +1725,7 @@ window.NexusExt = window.NexusExt || {};
 
         let downloadResult;
         let connectionLost = false;
+        let limitWaits = 0;
         for (;;) {
           downloadResult = await this.fetchFreshLink(mod, {
             onAttemptFailed: (error, attempt) => this.ui.log(
@@ -1727,6 +1734,19 @@ window.NexusExt = window.NexusExt || {};
             )
           }, `[${modNumber}]`);
           if (downloadResult.downloadUrl || this.isStopped()) break;
+          // Nexus's limit is waited out on this file, and after as many waits as in the browser queue the run
+          // pauses. It used to end at the second one, and the next run asked Nexus for every file again.
+          if (this.resolveLinkError(downloadResult).code === 'rate_limited') {
+            limitWaits += 1;
+            if (limitWaits > MAX_RATE_LIMIT_WAITS) {
+              this.recordFileFailure(this.resolveLinkError(downloadResult));
+              await this.pauseFor('rate_limited');
+              limitWaits = 0;
+            }
+            await this.waitOutRateLimit();
+            if (this.isStopped()) break;
+            continue;
+          }
           if (!isQueueConnectionFailure(this.resolveLinkError(downloadResult))) break;
           if (!await this.waitForConnection()) {
             connectionLost = !this.isStopped();
@@ -1832,12 +1852,7 @@ window.NexusExt = window.NexusExt || {};
         // browser queue): the run pauses before it asks for the rest, and Resume gives it as many again.
         failureStreak = failure ? NXTK.nextFailureStreak(failureStreak, failure.code) : null;
         if (failureStreak?.count >= NXTK.FAILURE_STREAK_LIMIT && index < queue.length - 1) {
-          this.ui.setDownloadStatus?.('paused');
-          this.runStatus = STATUS_PAUSED;
-          this.notePausedFor(failureStreak.code);
-          say('run', `run paused (${failureStreak.code})`, { level: 'warn' });
-          await this.delayWithPause(0);
-          this.notePausedFor('');
+          await this.pauseFor(failureStreak.code);
           failureStreak = null;
         }
 

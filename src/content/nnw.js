@@ -2045,11 +2045,14 @@ window.NexusExt = window.NexusExt || {};
       error = Errors.normalize(error);
       if (error.code === 'cloudflare') {
         if (attemptId !== downloadAttemptSequence) {
-
+          step('left', ': a browser check, and a newer download took over', { level: 'warn' });
           restoreButtonState(button);
           return false;
         }
-        if (activateCloudflareFallback({ button, fileId, isNMM, href })) return false;
+        if (activateCloudflareFallback({ button, fileId, isNMM, href })) {
+          step('challenge', ': a browser check, left to the person on Nexus\'s page', { level: 'warn' });
+          return false;
+        }
       }
       const shouldOpenFilePage = openFilePageOnNoUrl && !isNMM && href
         && error.code === 'no_download_url' && isDifferentPage(href)
@@ -2061,6 +2064,7 @@ window.NexusExt = window.NexusExt || {};
             technicalMessage: 'rejected: not a Nexus Mods page URL'
           }), { retry: false });
         }
+        step('page', ': no link, its page is opened instead', { level: 'warn' });
         if (button) setButtonState(button, 'waiting', NXTK.t('btnStateOpeningPage', null, 'Opening file page...'));
         location.assign(href);
         return false;
@@ -2070,6 +2074,7 @@ window.NexusExt = window.NexusExt || {};
       return false;
     }
     if (result.viaRoute && attemptId !== downloadAttemptSequence) {
+      step('left', ': a newer download took over, its download route was not opened', { level: 'warn' });
       statusToast?.dismiss();
       restoreButtonState(button);
       return false;
@@ -2116,6 +2121,7 @@ window.NexusExt = window.NexusExt || {};
     if (isNMM) {
       if (result.viaRoute) Logger.info('Vortex hand-off: opening the download route as the click would have; Nexus sends it on to Vortex');
       if (result.viaRoute && automaticRoute && !rememberNativeVortexAttempt(fileId)) {
+        step('skipped', ': its download route opens by itself only once in a tab', { level: 'warn' });
         allowNativeDownload(fileId, true);
         statusToast?.dismiss();
         return false;

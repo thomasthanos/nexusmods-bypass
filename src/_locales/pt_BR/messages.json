@@ -1077,14 +1077,6 @@
       }
     }
   },
-  "logBackingOff": {
-    "message": "O Nexus Mods está limitando solicitações. Aguardando $1.",
-    "placeholders": {
-      "a": {
-        "content": "$1"
-      }
-    }
-  },
   "logRateLimitWaiting": {
     "message": "O Nexus Mods está limitando solicitações. Aguardando $1...",
     "placeholders": {

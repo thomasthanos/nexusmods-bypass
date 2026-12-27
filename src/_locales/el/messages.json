@@ -1077,14 +1077,6 @@
       }
     }
   },
-  "logBackingOff": {
-    "message": "Το Nexus Mods περιορίζει αιτήματα. Αναμονή $1.",
-    "placeholders": {
-      "a": {
-        "content": "$1"
-      }
-    }
-  },
   "logRateLimitWaiting": {
     "message": "Το Nexus Mods περιορίζει αιτήματα. Αναμονή $1...",
     "placeholders": {

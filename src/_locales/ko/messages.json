@@ -991,14 +991,6 @@
       }
     }
   },
-  "logBackingOff": {
-    "message": "Nexus Mods가 요청을 제한하고 있습니다. $1 대기합니다.",
-    "placeholders": {
-      "a": {
-        "content": "$1"
-      }
-    }
-  },
   "logRateLimitWaiting": {
     "message": "Nexus Mods가 요청을 제한하고 있습니다. $1 대기 중...",
     "placeholders": {

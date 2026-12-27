@@ -1077,14 +1077,6 @@
       }
     }
   },
-  "logBackingOff": {
-    "message": "Nexus Mods drosselt Anfragen. Warte $1.",
-    "placeholders": {
-      "a": {
-        "content": "$1"
-      }
-    }
-  },
   "logRateLimitWaiting": {
     "message": "Nexus Mods drosselt Anfragen. Warte $1 …",
     "placeholders": {

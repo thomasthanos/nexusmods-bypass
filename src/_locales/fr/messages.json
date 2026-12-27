@@ -1077,14 +1077,6 @@
       }
     }
   },
-  "logBackingOff": {
-    "message": "Nexus Mods limite les requêtes. Attente de $1.",
-    "placeholders": {
-      "a": {
-        "content": "$1"
-      }
-    }
-  },
   "logRateLimitWaiting": {
     "message": "Nexus Mods limite les requêtes. Attente $1…",
     "placeholders": {

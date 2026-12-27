@@ -991,14 +991,6 @@
       }
     }
   },
-  "logBackingOff": {
-    "message": "Nexus Mods がリクエストを制限しています。$1 待機します。",
-    "placeholders": {
-      "a": {
-        "content": "$1"
-      }
-    }
-  },
   "logRateLimitWaiting": {
     "message": "Nexus Mods がリクエストを制限しています。$1 待機中...",
     "placeholders": {
