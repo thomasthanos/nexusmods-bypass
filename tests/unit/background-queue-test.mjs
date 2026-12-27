@@ -514,7 +514,8 @@ async function cloudflareCooldownSurvivesAReplacementRun() {
 }
 
 // QA on 2026-11-01: Pause at 10/53, reload, Resume, Stop at 35/53: the summary said 25 downloaded. A page
-// that attaches to a running job starts its summary from what the job did before, not from nothing.
+// that attaches to a running job starts its summary from what the job did before, not from nothing. Stop there
+// ended with "0 skipped" as well, for a run that had passed over files: every other ending named them.
 async function attachingPageGetsTheOutcomesSoFar() {
   const jobId = 'testjob-attach-outcomes';
   const item = (fileId, name) => ({ fileId, historyId: `1704:${fileId}`, gameId: '1704', name,
@@ -529,13 +530,21 @@ async function attachingPageGetsTheOutcomesSoFar() {
       status: 'paused', activeDownloadId: null, createdAt: Date.now(), updatedAt: Date.now()
     }
   });
+  const savedSend = global.chrome.tabs.sendMessage;
+  const told = [];
   try {
     const attached = await NDC_QUEUE_HANDLERS.NDC_QUEUE_ATTACH({ gameId: '1704', collectionId: 'reloaded' }, { tab: { id: 7 } });
     assert.deepEqual([...attached.sent].map((entry) => entry.name), ['One.7z', 'Four.7z'], 'the files it downloaded before the reload');
     assert.equal(attached.sent[0].pageUrl, items[0].pageUrl);
     assert.deepEqual([...attached.failed].map((entry) => [entry.name, entry.code]), [['Two.7z', 'file_not_found']]);
     assert.equal(attached.type, 'all');
+    global.chrome.tabs.sendMessage = (_tabId, message, callback) => { told.push(message); callback?.(); };
+    await NDC_QUEUE_HANDLERS.NDC_QUEUE_STOP({ jobId }, { tab: { id: 7 } });
+    const done = told.find((message) => message.type === 'NXT_NDC_DONE');
+    assert.equal(done?.outcome, 'stopped');
+    assert.deepEqual((done.skipped || []).map((entry) => entry.name), ['Three.7z'], 'a stopped run names the files it passed over');
   } finally {
+    global.chrome.tabs.sendMessage = savedSend;
     await storageSetLocal(NDC_JOBS_KEY, {});
     await storageSetLocal(`nxtk_ndc_items:${jobId}`, null);
   }

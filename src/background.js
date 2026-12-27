@@ -3591,7 +3591,7 @@ async function haltNdcJob(job, { notify = true, notifyTabIds = [] } = {}) {
     pendingTerminalDownloads.delete(activeDownloadId);
     await finishNdcRetirement(job.id, activeDownloadId);
   }
-  if (notify) notifyNdcJob(job, 'NXT_NDC_DONE', { outcome: 'stopped' }, notifyTabIds);
+  if (notify) notifyNdcJob(job, 'NXT_NDC_DONE', { outcome: 'stopped', skipped: jobSkippedList(job) }, notifyTabIds);
   dropNdcJobItems(job.id);
   return job;
 }
