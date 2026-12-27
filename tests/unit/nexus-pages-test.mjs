@@ -95,6 +95,12 @@ async function openCard(inside, { name = 'HeavyRain Greek V1.0.1', large = false
   }
   await wait(15);
   assert.equal(page.requests.length, 0, 'and downloads nothing');
+  // A click for a new tab or window is the browser's there as well.
+  for (const key of ['ctrlKey', 'metaKey', 'shiftKey', 'altKey']) {
+    assert.equal(page.click(modal.shadowRoot.getElementById('own'), { [key]: true }).defaultPrevented, false, `${key}: left to the browser`);
+  }
+  await wait(15);
+  assert.equal(page.requests.length, 0);
   for (const id of ['hash', 'own']) {
     const before = page.requests.length;
     assert.equal(page.click(modal.shadowRoot.getElementById(id)).defaultPrevented, true, `${id}: the window's own button is taken`);

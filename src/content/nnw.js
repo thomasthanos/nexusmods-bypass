@@ -2158,6 +2158,7 @@ window.NexusExt = window.NexusExt || {};
       // The extension's own UI (toasts with "Keep open", dialogs, the deck) is never a Nexus download.
       if (path.some((node) => node?.closest && node.matches?.(OWN_UI_SELECTOR))) return;
       noteFileClick(path);
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 
       if (cfg.SkipRequirements && path.length) {
         const modal = path.find((node) => DOWNLOAD_MODAL_TAGS.has(node?.tagName));
@@ -2183,8 +2184,6 @@ window.NexusExt = window.NexusExt || {};
           }
         }
       }
-
-      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
 
       // The first link or button on the click's path, shadow DOM included (event.target is retargeted
       // to the shadow host, which hid links inside Nexus's file cards from this check).
