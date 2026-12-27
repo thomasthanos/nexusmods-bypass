@@ -50,19 +50,28 @@ async function openCard(inside, { name = 'HeavyRain Greek V1.0.1', large = false
     ['the download route of another game\'s file', `/api/files/${uid(1151, 205)}/download`, false],
     ['the short download route of another game\'s file', '/api/files/206/download?game=1151', false]
   ];
-  for (const [what, href, taken] of cases) {
-    const link = page.add(`<a href="${href.replace(/&/g, '&amp;')}">Get the file</a>`);
+  const press = async (on, what, href, taken, parent) => {
+    const link = on.add(`<a href="${href.replace(/&/g, '&amp;')}">Get the file</a>`, parent);
     let reachedNexus = 0;
     link.addEventListener('click', () => { reachedNexus += 1; });
-    const before = page.requests.length;
-    const event = page.click(link);
+    const before = on.requests.length;
+    const event = on.click(link);
     await wait(15);
     assert.equal(event.defaultPrevented, taken, `${what}: ${taken ? 'the extension takes the click' : 'the browser opens the link'}`);
     assert.equal(reachedNexus, taken ? 0 : 1, `${what}: ${taken ? 'one owner' : 'the page\'s own handlers run'}`);
-    assert.equal(page.requests.length - before, taken ? 1 : 0, `${what}: ${taken ? 'one' : 'no'} request`);
-  }
-
+    assert.equal(on.requests.length - before, taken ? 1 : 0, `${what}: ${taken ? 'one' : 'no'} request`);
+  };
+  for (const [what, href, taken] of cases) await press(page, what, href, taken);
   page.close();
+
+  // Nexus's link by the short id of a file (ModFile.sqid), on the file's own page and inside its download card since
+  // September 2026. Its address has not been seen: none that names no file_id starts a download.
+  const card = await openCard(FREE_CARDS);
+  for (const address of ['/FKtYKraZp', '/files/FKtYKraZp', '/skyrimspecialedition/mods/12604/files/FKtYKraZp', `${MOD_PAGE}?tab=files&sqid=FKtYKraZp`]) {
+    await press(card, `a link by a file's short id, ${address}`, address, false, card.section);
+  }
+  assert.deepEqual([card.commands, card.shown], [[], []], 'nothing is started, and nothing said');
+  card.close();
 }
 
 // Which file a requirements window is for comes from the click that opened it, and only from a click on a file.
