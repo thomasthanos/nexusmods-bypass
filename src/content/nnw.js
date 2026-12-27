@@ -1446,28 +1446,23 @@ window.NexusExt = window.NexusExt || {};
     return best;
   }
 
+  // Puts our text over the button's label and remembers the label, also one Nexus has drawn anew meanwhile. A
+  // button with no text of its own is an icon and stays one: its colour and spoken name say what goes on.
   function applyButtonLabel(button, text) {
     const original = button._nxtkOriginalButtonState;
-    let node = original?.labelNode;
-    if (!node || !node.isConnected) {
-      node = findButtonLabelNode(button);
-      if (original) original.labelNode = node;
-    }
-    if (node) {
-      if (node.nodeValue !== text) node.nodeValue = text;
-    } else {
-      button.textContent = text;
-    }
+    const node = original.labelNode?.isConnected ? original.labelNode : findButtonLabelNode(button);
+    original.labelNode = node;
+    if (node && node.nodeValue !== original.stateText) original.text = node.nodeValue;
+    original.stateText = text;
+    if (node && node.nodeValue !== text) node.nodeValue = text;
     button.setAttribute?.('aria-label', text);
   }
 
   function setButtonState(button, state, message) {
     if (!button._nxtkOriginalButtonState) {
-      const labelNode = findButtonLabelNode(button);
       button._nxtkOriginalButtonState = {
-        labelNode,
-        text: labelNode ? labelNode.nodeValue : button.textContent,
         ariaLabel: button.getAttribute?.('aria-label') ?? null,
+        styled: button.hasAttribute?.('style') === true,
         color: button.style.color
       };
     }
@@ -1479,9 +1474,12 @@ window.NexusExt = window.NexusExt || {};
     };
     const config = stateConfig[state] || stateConfig.error;
     const original = button._nxtkOriginalButtonState;
-    original.stateText = config.text;
     applyButtonLabel(button, config.text);
     button.style.color = config.color;
+    clearTimeout(original.timer);
+    if (state !== 'waiting') {
+      original.timer = setTimeout(() => restoreButtonState(button), state === 'error' ? ERROR_STATE_MS : SENT_STATE_MS);
+    }
     // A framework re-render puts its own label back; keep ours until the state is restored.
     if (!original.observer && typeof MutationObserver === 'function') {
       original.observer = new MutationObserver(() => {
@@ -1501,12 +1499,13 @@ window.NexusExt = window.NexusExt || {};
   function restoreButtonState(button) {
     const original = button?._nxtkOriginalButtonState;
     if (!original) return;
+    clearTimeout(original.timer);
     original.observer?.disconnect();
-    if (original.labelNode?.isConnected) original.labelNode.nodeValue = original.text;
-    else if (!original.labelNode) button.textContent = original.text;
+    if (original.labelNode?.nodeValue === original.stateText) original.labelNode.nodeValue = original.text;
     if (original.ariaLabel === null) button.removeAttribute?.('aria-label');
     else button.setAttribute?.('aria-label', original.ariaLabel);
     button.style.color = original.color;
+    if (!original.styled && !button.getAttribute?.('style')) button.removeAttribute?.('style');
     delete button._nxtkOriginalButtonState;
   }
 
@@ -1871,8 +1870,10 @@ window.NexusExt = window.NexusExt || {};
   // "Open Vortex?" dialog can stay up well past 8 s before it is cancelled.
   const SINGLE_HANDOFF_MAX_MS = NXTK.PROTOCOL_BLUR_OPENED_MS ?? 20000;
 
-  // How long "Sent to Vortex" stays on the button and in the status toast.
+  // How long "Sent to Vortex" stays on the button and in the status toast, and "Downloading!" on the button. The
+  // reason of a failure stays longer, to be read.
   const SENT_STATE_MS = 2500;
+  const ERROR_STATE_MS = 10000;
 
   async function runDownload(given) {
     // Every start goes by the file id: a uid from the modal or the API route is the same file, and was
@@ -2073,14 +2074,7 @@ window.NexusExt = window.NexusExt || {};
       Logger.info('Vortex hand-off: link sent, showing "Sent to Vortex"');
       handoffVerdict = watchSingleHandoff(promptGate);
       handoffVerdict.then((opened) => { if (!opened) options.claim?.release?.(); }, () => undefined);
-      if (button) {
-        setButtonState(button, 'sent');
-        // Per button: a start on another file moments later used to leave "Sent to Vortex" on this one.
-        button._nxtkSentAttempt = attemptId;
-        setTimeout(() => {
-          if (button._nxtkSentAttempt === attemptId && button.isConnected) restoreButtonState(button);
-        }, SENT_STATE_MS);
-      }
+      if (button) setButtonState(button, 'sent');
     } else {
       const managed = await startManagedFileDownload(finalUrl, fileId, isCurrentPage);
       if (!managed.started) {

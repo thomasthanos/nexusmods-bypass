@@ -165,5 +165,57 @@ const uid = (game, file) => game * 2 ** 32 + file;
   assert.deepEqual(await open(file, `${filePage}&__cf_chl_tk=x`), downloads, 'and one opened after a check');
 }
 
+// --- A Nexus button keeps what Nexus put in it -----------------------------------------------------------------
+// A button that is only an icon had the icon replaced by our text, and after a browser download the label was
+// never given back.
+{
+  const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4z"></path></svg>';
+  const row = (own) => `<div class="flex row">
+    <button type="button" class="track">${ICON}</button>${own}<a class="btn" href="/skyrimspecialedition/mods/2347">${ICON} Endorse</a></div>`;
+  const button = (classes, inside, attributes = '') => row(`<a class="${classes}" ${attributes} href="${MOD_PAGE}?tab=files&amp;file_id=101">${inside}</a>`);
+  const press = async (markup, { settings = {}, answer = generatorAnswer, meanwhile = null } = {}) => {
+    const page = openPage({ speed: 10, settings, answer });
+    await page.w.NexusExt.NNW.init();
+    const line = page.add(markup);
+    const own = line.children[1];
+    const [before, icon] = [line.outerHTML, own.querySelector('svg')];
+    page.click(own);
+    await until(() => page.sent('DOWNLOAD_START').length || page.shown.length, 'the click ends in a download or a message');
+    meanwhile?.(own);
+    await wait(20);
+    const during = { text: own.textContent.trim(), spoken: own.getAttribute('aria-label'), icon: own.querySelector('svg') === icon, classes: own.className };
+    await until(() => line.outerHTML === before, `the row is as Nexus left it a moment later:\n${before}\nand not:\n${line.outerHTML}`, 3000);
+    page.close();
+    return during;
+  };
+  assert.deepEqual(await press(button('btn inline-flex z-10', ICON, 'aria-label="Manual download"')),
+    { text: '', spoken: 'Downloading!', icon: true, classes: 'btn inline-flex z-10' }, 'an icon stays an icon');
+  assert.deepEqual(await press(button('z-10 inline-flex btn extra', ICON, 'title="Manual download" style="margin: 0px;"')),
+    { text: '', spoken: 'Downloading!', icon: true, classes: 'z-10 inline-flex btn extra' }, 'with other classes, in another order');
+  const labelled = button('btn', `<span class="icon">${ICON}</span><span>Manual download</span>`);
+  assert.deepEqual(await press(labelled), { text: 'Downloading!', spoken: 'Downloading!', icon: true, classes: 'btn' }, 'a label says what goes on');
+  // Nexus draws the button once more while it says so.
+  const again = (own) => { own.innerHTML = String(own.innerHTML).replace('Downloading!', 'Manual download'); };
+  assert.deepEqual(await press(labelled, { meanwhile: again }), { text: 'Downloading!', spoken: 'Downloading!', icon: false, classes: 'btn' });
+  // What Nexus writes there meanwhile is what it gets back: its countdown, here.
+  {
+    const page = openPage({ speed: 10, answer: generatorAnswer });
+    await page.w.NexusExt.NNW.init();
+    const own = page.add(labelled).children[1];
+    page.click(own);
+    await until(() => own.textContent.trim() === 'Downloading!', 'the label says what goes on');
+    own.lastElementChild.firstChild.nodeValue = 'Manual download (4)';
+    await wait(20);
+    assert.equal(own.textContent.trim(), 'Downloading!');
+    await until(() => own.textContent.trim() === 'Manual download (4)', `not "${own.textContent.trim()}"`, 3000);
+    page.close();
+  }
+  const lost = await press(labelled, { answer: () => ({ status: 404 }) });
+  assert.equal(lost.icon, true);
+  assert.notEqual(lost.text, 'Manual download', 'a failure is named on the button too');
+  const lostIcon = await press(button('btn', ICON), { answer: () => ({ status: 404 }) });
+  assert.deepEqual([lostIcon.text, lostIcon.icon], ['', true], 'and never in place of an icon');
+}
+
 console.log('Nexus page behavior OK');
 process.exit(0);
