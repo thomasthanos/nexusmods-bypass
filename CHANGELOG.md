@@ -52,7 +52,7 @@ commits remain grouped by date with links to the corresponding changes. Pre-spli
 - **A collection to Vortex waits when Nexus says "too many requests".** It ended at the second such answer, and the next run sent every file again.
 - **Retry failed, to Vortex, is a run like any other.** It sent its files one straight after another, without the pause Vortex and the browser need between two links, and beside a run in another tab.
 - **Files Nexus is slow to answer for are no longer lost.** With **Wait for a download link** above 30 seconds, the browser stopped the extension while it was still waiting. The file was asked for again every minute and never came.
-- **The same collection can no longer start in a second tab** when its own tab has been in the background for a while.
+- **The same collection can no longer start in a second tab** when its own tab has been in the background for a while. If the browser had put that tab to sleep and you started the collection elsewhere, the first tab stops when it wakes up, instead of sending every file to Vortex a second time.
 - **Download history says what a finished collection did.** After a complete run it said "0 downloaded, 40 not downloaded yet" and offered to send everything again. It now shows the last complete run with its date. **Clear history** can be undone until you close the dialog.
 - **"Select all" takes only the mods your search shows.** Select all, Deselect all, Invert selection and Shift+click also changed the hidden ones, and they were downloaded.
 - **Links to other mods, other games and other sites open again.** On a mod's page every link to a file was taken as a download of this page's game: a Fallout 4 link on a Skyrim page downloaded the Skyrim file with the same number.

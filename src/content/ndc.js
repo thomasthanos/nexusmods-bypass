@@ -63,6 +63,7 @@ window.NexusExt = window.NexusExt || {};
   const escapeHtml = NXTK.escapeHtml;
   const T = (key, fallback) => NXTK.t(key, null, fallback);
   const TS = (key, subs, fallback) => NXTK.t(key, subs.map(String), fallback);
+  const claimedElsewhereText = () => T('logClaimOtherTab', 'This collection is already downloading in another tab. Stop it there first, or close that tab.');
   const historyEntryId = (mod) => mod.historyId || mod.fileId || mod.file?.fileId;
 
   const DEFAULT_DOWNLOAD_SPEED = 3.2;
@@ -268,12 +269,17 @@ window.NexusExt = window.NexusExt || {};
       if (!reply.value?.granted) return { granted: false, reason: reply.value?.reason || 'lease' };
 
       clearInterval(this.claimTimer);
-      this.claimTimer = setInterval(() => {
-        NexusExt.Storage.sendDownloadCommand('NDC_RUN_CLAIM', {
+      this.claimTimer = setInterval(async () => {
+        const again = await Promise.resolve(NexusExt.Storage.sendDownloadCommand('NDC_RUN_CLAIM', {
           gameId: this.gameId,
           collectionId: this.collectionId,
           method: this.claimMethod()
-        }).catch?.(() => undefined);
+        })).catch(() => null);
+        // The browser had put this tab to sleep for longer than a claim lasts, and another tab has started the
+        // collection since. (A browser queue is the worker's, which runs one of a collection at a time.)
+        if (!again?.ok || again.value?.granted !== false || this.claimMethod() !== 'vortex' || !run || !this.isCurrentRun(run)) return;
+        this.ui?.logText(claimedElsewhereText(), 'error');
+        this.stopDownload();
       }, 15000);
       return { granted: true };
     }
@@ -1516,7 +1522,7 @@ window.NexusExt = window.NexusExt || {};
           this.ui.logText(
             claim.reason === 'background-job'
               ? T('logClaimBackground', 'A background download for this collection is still running. Open its tab and stop it there, or close that tab.')
-              : T('logClaimOtherTab', 'This collection is already downloading in another tab. Stop it there first, or close that tab.'),
+              : claimedElsewhereText(),
             'error'
           );
           return;

@@ -6,6 +6,10 @@ import vm from 'node:vm';
 const shared = vm.createContext({ console, URL, URLSearchParams, Intl, setTimeout, clearTimeout, setInterval, clearInterval });
 vm.runInContext(fs.readFileSync('src/lib/shared.js', 'utf8'), shared, { filename: 'src/lib/shared.js' });
 
+// The page counts its waits down once a second. Here a second takes a tenth of one.
+const everySecond = globalThis.setInterval;
+globalThis.setInterval = (run, ms, ...rest) => everySecond(run, ms >= 1000 ? ms / 10 : ms, ...rest);
+
 global.window = globalThis;
 global.document = {};
 global.NXTK = {
@@ -1087,6 +1091,16 @@ function createHarness(choice) {
       await partly.ndc.downloadMods(files(2), 'all', { partial: true });
       assert.equal(partly.asksHistory, 0, 'some of the files: "start over" would clear a list that has to stay');
       assert.deepEqual(partly.steps, ['limit', 2, 'sent 2']);
+
+      // A browser puts a tab left in the background to sleep (Edge after an hour or two), and the claim runs out
+      // meanwhile. When another tab has started the collection since, the run that wakes up stops: both would
+      // send every file to Vortex.
+      const asleep = collectionRun(() => '');
+      NexusExt.Storage.sendDownloadCommand = async (command) => ({ ok: true, value: command === 'NDC_RUN_CLAIM' && asleep.sentAt.length ? { granted: false, reason: 'lease' } : { granted: true } });
+      await asleep.ndc.downloadMods(files(20), 'all');
+      assert.ok(asleep.sentAt.length > 0 && asleep.sentAt.length < 12, `it does not send the rest (sent ${asleep.sentAt.length} of 20)`);
+      assert.deepEqual(asleep.outcomes, ['stopped']);
+      assert.ok(asleep.logs.some((line) => /already downloading in another tab/.test(line)), 'and the log says why');
 
       // The dialog of one failed file, answered while the run is on the next one.
       const pressed = collectionRun((mod, run) => {
