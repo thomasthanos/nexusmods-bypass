@@ -21,7 +21,7 @@ This is a study of how nexusmods.com is structured and which **official, documen
 
 Nothing here touches Cloudflare protection, Premium gating or authentication. The download-link logic is out of scope and is not changed by this document.
 
-*Observed 2026-10-12. Nexus changes the site often, so treat every selector and field as "true on that date".*
+*Observed 2026-10-12, and later where a row says so. Nexus changes the site often, so treat every selector and field as "true on that date". [Section 10](#10-what-changed-at-nexus-december-2025-to-december-2026) lists what changed at Nexus in the last 12 months.*
 
 ---
 
@@ -32,8 +32,9 @@ Nothing here touches Cloudflare protection, Premium gating or authentication. Th
 | `www.nexusmods.com` | Main site. A Next.js app (`#__next`, `__NEXT_DATA__`, `/_next/static/<buildId>/`) with some legacy server-rendered pages | Content scripts, `GenerateDownloadUrl` form endpoint |
 | `users.nexusmods.com` | Account/sign-in (`/auth/sign_in`), OAuth authorization server | Sign-in redirect detection (`content/auth.js`) |
 | `api.nexusmods.com/v1/*` | Public REST API. Needs an `apikey` header (or OAuth bearer); otherwise **401** | — |
-| `api.nexusmods.com/v2/graphql` | Public GraphQL API (v2). Anonymous reads work; introspection is open; CORS allows the site origin with credentials and `*` without | — |
-| `api-router.nexusmods.com/graphql` | The router the website itself calls. Same schema as v2 | `ndc.js` collection queries |
+| `api.nexusmods.com/v2/graphql` | Public GraphQL API (v2). Anonymous reads work; introspection is open; CORS allows the site origin with credentials and `*` without | `nexus-api.js`: collections, file lists, mod details, game ids (since 2.10.0) |
+| `api.nexusmods.com/v3/*` | REST API in the making (`openapi.yaml` 3.0.0, read 2026-12-27). Needs a key or OAuth, apart from a few reads of mods | — |
+| `api-router.nexusmods.com/graphql` | The router the website itself calls. Same schema as v2 | Fallback of `nexus-api.js`; the collection queries with *Use the official Nexus API* off |
 | `graphql.nexusmods.com` | Human-readable v2 reference | docs only |
 | `wss://sso.nexusmods.com` | Legacy websocket SSO that issues an app-scoped API key | — |
 | `nxm://` | Protocol handler links that mod managers receive | Vortex/NMM download mode (`parseNxmDownloadLink`) |
@@ -60,10 +61,10 @@ Identifiers you can rely on:
 
 | Anchor | Where | Purpose | Fragility | Official-API replacement |
 |---|---|---|---|---|
-| `#mainContent .next-container`, `#mainContent > div > div.relative > div.next-container` | `main.js` `findCollectionHost` | Mount point for the control deck | Medium (layout) | None needed; mounting is a UI concern |
-| `.bg-surface-low.w-full.space-y-3.rounded-lg.p-4.mt-4` | `main.js` legacy host | Old collection layout | **High** (Tailwind utility chain) | Same as above. Keep only as a fallback |
+| `#mainContent > div > div.relative > div.next-container`, else `#mainContent .next-container` | `main.js` `findCollectionHost` | Mount point for the control deck. With several columns it is the only one with the title in it, else the first, and the debug log says so | Medium (layout) | None needed; mounting is a UI concern |
+| `.bg-surface-low.w-full.space-y-3.rounded-lg.p-4.mt-4` | `main.js` `findCollectionHost` | Nexus's download box on an older collection page, which the deck covers and gives back when it goes. Any card can have these classes, so only a single one in `#mainContent` counts, without the title in it. Not known whether a live page still has it | **High** (Tailwind utility chain) | Same as above. Keep only as a fallback |
 | `mod-file-download[file-id]` | `nnw.js` | Web component on the files tab, carrying the file id | Medium | v2 `modFiles(modId, gameId)` gives the full file list |
-| `#slowDownloadButton` | `nnw.js` | Slow-download button | Medium | none (download flow; out of scope) |
+| `#slowDownloadButton` | `nnw.js` `findSlowDownloadButtons` | Slow-download button, known by its id in every language, but not while its label counts down | Medium | none (download flow; out of scope) |
 | `mod-file-download[filesize-bytes][is-managed-download-enabled][is-nmm-download][user-is-logged-in]` | `nnw.js` `offersResumableChoice` | Whether *Slow download* opens Nexus's standard-or-resumable chooser instead of starting (over 500 MB, and `showSaveFilePicker` must exist) | Medium | none (download flow; out of scope) |
 | Chooser `[role="dialog"]`/`.nxm-modal-content` with *Standard download* / *Resumable download*; *Pause*, *Resume Download*, *direct download* buttons on the progress panel | `nnw.js` `largeFileChoiceOf`, `isDirectDownloadControl`, `nexusResumableShown` | Resumable downloads (beta). Labels are English-only on Nexus; kept in `selectors.js` `TEXT` | High (beta UI) | none |
 | Chooser dialog `.nxm-modal` (headlessui `Dialog`) > `.nxm-modal-backdrop` + `.nxm-modal-content` (close: `.nxm-modal-close-button`) | `nnw.js` `nexusChooserOf`, `renderLargeFileChooser` | Where the extension draws its own question: beside Nexus's hidden panel, inside the dialog, so Nexus's focus trap and Escape still apply | High (beta UI) | none |
@@ -73,10 +74,13 @@ Identifiers you can rely on:
 | `/Core/Libs/Common/Managers/Downloads?GenerateDownloadUrl` (checked 2026-11-01) | `nnw.js` `fetchGeneratedDownloadUrl` (browser downloads only), `background.js` `resolveNdcBrowserUrl` | Never answers `nmm=1` with an `nxm://` link: `[]` signed out, a `files.nexus-cdn.com` web link signed in, so Vortex links are read from the card's `download-url` only, as Nexus's own button does. `[]` too for a file that does not exist or a `game_id` given as a name (only the number is sent); another game's id gives that game's file | High | none |
 | `mod-file-download[filename][filesize]`; the `#download-section` child whose text starts with the filename | `nnw.js` `nexusFileRowOf`, `renderFileRow` | The file's name and size line, drawn in the extension's look in place of Nexus's | Medium | v2 `modFiles{ name, sizeInBytes }` |
 | `window.showSaveFilePicker` called by Nexus's resumable download with `suggestedName` = the content-address code of `mod-file-download[file-uri]` (seen 2026-11-08: saved as `<uuid>.txt`) | `content/save-picker.js` (page world), `nnw.js` `answerSaveName` | The save window's name and extension for a resumable download; the finished file's name from its first bytes | Medium (beta UI) | none |
-| `mod-file-download` shadow root `#download-section` (the panel is the child that is not the file row or `#upsell-cards`); panel texts (*Downloading:*, *Download Paused:*, *previous session*, *Something went wrong*…) | `nnw.js` `nexusPanelOf`, `readNexusPanel`, `syncResumableCards` | Where the extension draws its own resumable-download panel and which state it shows. Unknown text shows Nexus's panel again | High (beta UI) | none |
+| `mod-file-download` shadow root `#download-section` (the panel is the child that is not the file row or `#upsell-cards`); panel texts (*Downloading:*, *Download Paused:*, *previous session*, *Something went wrong*…) | `nnw.js` `nexusPanelOf`, `readNexusPanel`, `syncResumableCards` | Where the extension draws its own resumable-download panel and which state it shows. Unknown text shows Nexus's panel again, and the file's own name is not read as a state | High (beta UI) | none |
+| The panel above, and the sign-in box of a signed-out visitor: an `svg` with a `p` beside it, and a link to `https://users.nexusmods.com/register` under them | `nnw.js` `dressNexusBoxes`, `signInBoxesIn` | The only two boxes of Nexus's that get the extension's look, by a class of ours (`nxtk-nexus-panel`, `nxtk-nexus-gate`). No rule goes by Nexus's utility classes, which its other boxes share | Medium | none (cosmetic) |
 | Files tab `dt.file-expander-header[data-id][data-size]` (size in KiB, seen 2026-11-01) | `nnw.js` `listedFileBytes`, `sendToLargeFileChoice` | Whether *Manual download* goes to the file's page, where Nexus asks standard or resumable, instead of starting at once | Medium | v2 `modFiles{ sizeInBytes }` |
 | `mod-file-download[timeout-seconds]`, re-read when `eligible-for-free-trial` changes | `nnw.js` `skipNexusCountdown` | Setting it to 0 skips Nexus's countdown before a large file starts | Medium | none |
-| `.accordion-downloads`, `h3[id^="…"]` | `nnw.js` | File groups on the files tab | High | v2 `modFiles{ category, primary }` |
+| `.accordion-downloads`, `h3[id^="…"]` | `nnw.js` | File groups on the files tab. In a mod's file archive each box keeps Nexus's parts, hidden by a rule on our mark, and gets our two links beside them | High | v2 `modFiles{ category, primary }` |
+| The address of a link: the mod's own page with a `file_id`, or a Nexus download route that names no other game | `nnw.js` `isThisModPage`, `isOwnDownloadLink` | Whether a click is a download of this page. A link to another mod, game or site is the browser's | Low | none |
+| A Cloudflare check: `/cdn-cgi/challenge-platform/h/…/orchestrate/…`, `_cf_chl_opt =`, `#challenge-form`, `.cf-chl-interstitial`, and `cf-mitigated: challenge` on an answer | `response-classifier.js` `isChallengeText`, `isChallengeDocument`; `errors.js` | Automation stops and the person completes the check. Its page is in the browser's language (<a href="https://developers.cloudflare.com/cloudflare-challenges/reference/supported-languages/"><kbd>17 of them</kbd></a>), so the English title counts only on a page with nothing of Nexus in it. The passive `scripts/jsd/main.js`, on every page, is no check | Low | none |
 | `[data-game-id]`, `[game-id]` | `nnw.js getGameId` | Numeric game id | Medium | v2 `game(domainName){ id }`. Cache it per domain; it never changes |
 | `#section .wrap > #featured` | `nnw.js` | Ad/upsell hiding | High | none (cosmetic) |
 | Fixed ad and Premium places (`#nonPremiumBanner`, `.ads-holder`, `.bg-nexus-premium-gradient`, ad-slot ids, Tailwind chains) | `content-styles.css`, under `:root:not([data-nxtk-show-upsells])` | Hidden before the page is drawn; `nnw.js` `syncUpsellStylesheet` sets the attribute when *Hide ads and Premium panels* is off. A selector that stops matching just stops hiding | High | none (cosmetic) |
@@ -98,8 +102,8 @@ Identifiers you can rely on:
 
 | Call | Endpoint | Auth | Status |
 |---|---|---|---|
-| `CollectionRevisionMods` | `api-router.nexusmods.com/graphql` | site cookies | Same schema as public v2 |
-| `CollectionRevisions` | same | site cookies | Same |
+| The operations in `nexus-api.js` `QUERIES` | `api.nexusmods.com/v2/graphql` | site cookies | Public v2, checked every week (§8a) |
+| `CollectionRevisionMods`, `CollectionRevisions` as a fallback, or with *Use the official Nexus API* off | `api-router.nexusmods.com/graphql` | site cookies | Same schema as public v2 |
 | `GenerateDownloadUrl` | `www.nexusmods.com/Core/Libs/Common/Managers/Downloads` | site session | Internal form endpoint; download flow is **out of scope** |
 | `/api/files/…` pages | `www.nexusmods.com` | site session | Internal |
 
@@ -112,7 +116,7 @@ Introspection is public. The top-level queries relevant to the extension:
 | `collection` | `slug, domainName, viewAdultContent` | revisions list, `latestPublishedRevision`, game |
 | `collectionRevision` | `slug, revision, domainName, viewAdultContent` | `revisionNumber, latest, status, modCount, totalSize, modFiles{ fileId optional updatePolicy version file{…} }, externalResources, collectionChangelog, gameVersions, installationInfo` |
 | `mod` | `modId, gameId` | `name, version, updatedAt, status, adultContent, endorsements, downloads, viewerEndorsed, viewerTracked, viewerDownloaded, viewerUpdateAvailable, modRequirements` |
-| `modFiles` | `modId, gameId` | `fileId, name, version, category, scannedV2, primary, size/sizeInBytes, date, changelogText, uri`. A removed file stays in the list with `category: REMOVED`; a new upload is `scannedV2: NOT_SCANNED` for its first minutes; a hidden or unknown mod gives an empty list (checked 2026-12-23). `nnw.js` `fileStanding` asks it when Nexus has no download for a file, to say whether the file was removed or is still being scanned (diagnostics #5, #10) |
+| `modFiles` | `modId, gameId` | `fileId, name, version, category, scannedV2, primary, size/sizeInBytes, date, changelogText, uri, sqid` (the short id at the end of a newer file's name, checked 2026-12-27). A removed file stays in the list with `category: REMOVED`; a new upload is `scannedV2: NOT_SCANNED` for its first minutes; a hidden or unknown mod gives an empty list (checked 2026-12-23). `nnw.js` `fileStanding` asks it when Nexus has no download for a file, to say whether the file was removed or is still being scanned (diagnostics #5, #10) |
 | `legacyModsByDomain` | `ids[{gameDomain, modId}], offset, count` | **batch** mod metadata in one request |
 | `modsByUid` / `modFilesByUid` | `uids, offset, count` | batch by global uid |
 | `fileHash` | `md5` | identify an archive from its hash |
@@ -220,7 +224,7 @@ For a browser extension running *on* nexusmods.com, the lowest-friction legitima
 | Item | Status | Where |
 |---|---|---|
 | Central API module: token bucket (60 burst, 1/s), 429 backoff honouring `Retry-After` (60 s doubling to 15 min otherwise), memory and TTL cache, permanent cache for published revisions (`storage.local`, 20 entries), in-flight dedupe | ✅ | `src/content/nexus-api.js` |
-| Weekly schema watch with Discord alert | ✅ | `tools/schema-watch.mjs`, `.github/workflows/schema-watch.yml`, snapshot `tests/fixtures/nexus-v2-schema.json` |
+| Weekly schema watch with Discord alert | ✅ `tests/unit/nexus-api-test.mjs` also refuses a field Nexus has deprecated | `tools/schema-watch.mjs`, `.github/workflows/schema-watch.yml`, snapshot `tests/fixtures/nexus-v2-schema.json` (2026-12-27) |
 | P1 collection lookups via `api.nexusmods.com/v2/graphql`, router fallback on network/5xx/404/adult-blocked (never on 403/Cloudflare) | ✅ | `ndc.js` `fetchMods`/`fetchRevisions` |
 | P1 game id via `game(domainName)` | ✅ | `nnw.js` `prefetchGameIdFromApi` (DOM is the fallback) |
 | P1 mod-page file list from `modFiles`, DOM only for placement | ✅ (archived view: headers without `data-id` matched by unique name+version) | `nnw.js` `loadApiFileList` |
@@ -239,10 +243,56 @@ Feature flags (in-page settings): **Use the official Nexus API** (default on; of
 - The v2 schema is versioned only implicitly, so the weekly introspection diff (Phase 0.2) is what turns silent breakage into a CI alert.
 - Rate-limit headers are not exposed on anonymous v2 calls, so the client-side bucket is the only guard. Keep it conservative.
 
+## 10. What changed at Nexus, December 2025 to December 2026
+
+Three tables, by how each change is known. `www.nexusmods.com` answers anything but a person's browser with a Cloudflare check, which is never worked around, so its news posts were read only as a search engine's excerpts.
+
+### 10.1 Read at the source
+
+| Date | What changed | Source | What it means here |
+|---|---|---|---|
+| 2026-05-12 | Terms of Service updated. §10: downloading "in a manner that significantly exceeds normal and expected usage is prohibited without our express permission", through the API too. §11: no scraping by robots | <a href="https://help.nexusmods.com/article/18-terms-of-service"><kbd>Terms of Service</kbd></a> | One file at a time. A run waits as long as Nexus asks, and pauses after 8 failures in a row for one reason or 12 such waits in a row. Nothing here copies or indexes the site |
+| 2026-11-18 | Vortex 2.11.0 says "File already downloaded" when the archive is on disk | <a href="https://github.com/Nexus-Mods/Vortex/releases"><kbd>Vortex releases</kbd></a> (no year shown; 2.1.1 is of June 2026) | A file sent a second time may show this in Vortex. Not seen yet |
+| 2026-12-01 | API v3: an upload needs its `md5`. Making uploads and collections is stable; reading mods, files and versions is experimental and "may change significantly or be removed". v1 is called legacy, v2 is not mentioned | <a href="https://api.nexusmods.com/openapi.yaml"><kbd>openapi.yaml</kbd></a> (read 2026-12-27, the first 100,000 of 178,045 characters) | Not used. v2 answers the site's own session without a key. Worth another look when `GET /mods/{id}/files` is stable. Its `download-link` is out of scope, as v1's is (§5.3) |
+| 2026-12-07 | Vortex 2.12.0. Its beta of 3 December fixed "Collection rules skipped on pause and for late-installed members" | <a href="https://github.com/Nexus-Mods/Vortex/releases"><kbd>Vortex releases</kbd></a> | Nothing to change: the collection is added in Vortex, which applies its rules |
+| 2026-12-27 | v2 schema: `Game.preRelease` and `adoptLegacyModFile` are new since 2026-11-01, and nothing the extension asks for is gone. `Mod.adult` is deprecated for `adultContent` | public introspection | `Mod.adult` is no longer asked for. Nothing read it, and once it is removed no collection would have loaded |
+| 2026-12-27 | 6,212 games in the public list | <a href="https://data.nexusmods.com/file/nexus-data/games.json"><kbd>games.json</kbd></a> | The 49 games of the Wabbajack import have the ids given there |
+
+### 10.2 Seen on the site
+
+By people who use the extension, or in a signed-in browser. The changelog of the release named has the details.
+
+| Date | What changed | Release | What was done |
+|---|---|---|---|
+| About 2026-10-24 | The link generator answers `[]` for some files and accounts. By 2026-11-01 it gives no `nxm://` link at all | 3.3.4, 4.0.0 | Vortex links are read from the file page's download card only |
+| 2026-11-01 | For a file over 500 MB Nexus asks *Standard download* or *Resumable download* (beta) | 4.0.0 | The question is the person's to answer; no automatic start goes around it |
+| 2026-11-01 | A third-party notice asks to turn the ad blocker off | 4.0.0 | Closed with its own *Continue with adblock* |
+| 2026-11-02 | A notice stands in place of a file's download card, most often about its virus scan | 4.0.1, 4.1.2 | The person reads which kind it is, and a run passes over that file |
+| 2026-11-03 | The generator gives some newer files a Nexus address that sends on to the file server, a step the browser blocks for a request with cookies | 4.0.2 | Asked once more without cookies |
+| 2026-11-08 | A resumable download is saved under the code in its address, as `<uuid>.txt` | 4.1.0 | The save window offers the file's real name |
+| 2026-12-15 | A newer file's name comes only with the file (`Content-Disposition`): `void_Audi_RSQ 27523 1.0.3 2026-08-12T12-51Z FKtYKraZp.zip`, which is the name, mod id, version, upload time and `ModFile.sqid` | 4.1.6, 4.1.8 | Firefox can ask for that name, and Import knows this form |
+| 2026-12-23 | `modFiles` keeps a removed file and marks a new one as not scanned yet | 4.1.8 | A file without a download says why |
+| 2026-12-26 | A plain request to the site gets HTTP 403 with `cf-mitigated: challenge` | — | Live pages are checked by a signed-in person, not by a tool |
+
+### 10.3 Not confirmed
+
+Read only as excerpts, or with an effect here that nobody has seen.
+
+| Date | What it says | Source | What it may mean here |
+|---|---|---|---|
+| April 2026 | Resumable downloads are tried out, for free accounts, manual downloads and files over 500 MB | <a href="https://www.nexusmods.com/news/15494"><kbd>April roundup</kbd></a> | The start of the question seen on 2026-11-01 |
+| 2026-06-11 | Files uploaded from this day on download under the name on the mod page, without mod id, version and time. A form `{FileName}_{Version}_{UniqueSlug}.{ext}` was planned (`SkyUI_6.11_trg5df.zip`) | <a href="https://www.nexusmods.com/news/15521"><kbd>June roundup</kbd></a>, <a href="https://forums.nexusmods.com/topic/13539100-changes-to-downloaded-file-names/"><kbd>forum</kbd></a> | Import knows the plain name and the form of 2026-12-15. It does not know the planned one, so such a file would be downloaded again. Should one be reported, `ModFile.sqid` says exactly which file it is |
+| July 2026 | Downloads over 500 MB get over a lost connection, and all download questions look alike | <a href="https://www.nexusmods.com/news/15549"><kbd>July roundup</kbd></a> | Fits `RESUMABLE_MIN_BYTES` in `nnw.js` |
+| September 2026 | "Sqid links are now clickable directly on file download pages" | <a href="https://www.nexusmods.com/news/15630"><kbd>September roundup</kbd></a> | A new link on a file's page. Its address and place are not known: a click on it must not start a download, and the extension's own file line must not hide it |
+| October 2026 | Work on the speed of the whole site and on fewer outages | <a href="https://www.nexusmods.com/news/15648"><kbd>October roundup</kbd></a> | Nothing seen |
+| November 2026 | Vortex sends free accounts to the file's page to download; Premium installs with one click | <a href="https://www.nexusmods.com/news/15681"><kbd>November roundup</kbd></a> (no year in its title) | More people reach a file's page from Vortex. Nothing to change |
+
 ## Sources
 
 - node-nexus-api README (auth, SSO, throttling): https://github.com/Nexus-Mods/node-nexus-api
-- v2 reference: https://graphql.nexusmods.com/ and public introspection of `https://api.nexusmods.com/v2/graphql` (2026-10-12)
+- v2 reference: https://graphql.nexusmods.com/ and public introspection of `https://api.nexusmods.com/v2/graphql` (2026-10-12, 2026-12-27)
+- v3 description: https://api.nexusmods.com/openapi.yaml (2026-12-27)
+- Terms of Service: https://help.nexusmods.com/article/18-terms-of-service (2026-12-26)
 - Rate limits: https://help.nexusmods.com/article/105
 - Vortex (nxm handling, OAuth, collections): https://github.com/Nexus-Mods/Vortex
 - NexusMods.App: https://github.com/Nexus-Mods/NexusMods.App
