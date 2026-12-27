@@ -1821,7 +1821,7 @@ test('collection: Download history view shows sent / downloaded / missing and cl
   const modal = page.locator('#nxtk-history-view-modal');
   await expect(modal).toBeVisible({ timeout: 10000 });
   await expect(modal).toContainText(/Sent to Vortex/);
-  await expect(modal).toContainText(/Not downloaded yet/);
+  await expect(modal).toContainText(/Remaining/);
   await expect(modal.locator('[data-history-resend]')).toBeEnabled();
   await assertFits(page, '#nxtk-history-view-modal', 'history view');
   await page.close();
@@ -1867,6 +1867,22 @@ test('collection: skip-sent history action hides when redundant and fits localiz
     await expect(skipSent).toBeDisabled();
     await expect(skipSent).toContainText('(40)');
     await expect(modal.locator('[data-history-resend]')).toBeEnabled();
+
+    // Undo, for as long as the dialog is open: the two sent files are back.
+    await expect(modal.locator('[data-history-clear]')).toHaveText('Undo');
+    await modal.locator('[data-history-clear]').click();
+    await expect(modal.locator('#nxtk-hv-sent')).toHaveText('2');
+    await modal.locator('[data-close]').click();
+
+    // A finished run is a date and a number of files, with nothing left to send again.
+    await worker.evaluate(() => globalThis.chrome.storage.local.set({ nxtk_ndc_history: {
+      skyrimspecialedition: { historyskip: { all: [], lastComplete: { at: Date.UTC(2026, 11, 24, 18, 5), type: 'all', method: 'browser', count: 40 } } }
+    } }));
+    await openHistory();
+    await expect(modal.locator('#nxtk-hv-downloaded')).toHaveText('40');
+    await expect(modal.locator('.nxtk-history-last')).toHaveText(/Last complete run: .*2026.* Files: 40/);
+    await expect(modal.locator('[data-history-resend]')).toBeHidden();
+    await assertFits(page, '#nxtk-history-view-modal', 'history of a finished run');
   } finally {
     await page?.close();
     await worker.evaluate(previous => previous === undefined

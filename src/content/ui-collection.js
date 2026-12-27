@@ -826,18 +826,19 @@
     });
   }
 
-  // Per-collection history: how many files were downloaded, how many only sent to Vortex, with
-  // "Resend missing" and "Clear".
+  // Per-collection history: every file is downloaded, sent to Vortex or left, and counted once. A run that
+  // finished empties its lists and is kept as "last complete run"; idsByType says which files that was.
   async function showHistoryView(ndc, { onResend = null } = {}) {
     const idOf = (mod) => mod.historyId || mod.fileId || mod.file?.fileId;
     const all = ndc.mods?.all || [];
-    const fileIds = all.map(idOf);
+    const idsByType = {};
+    for (const type of ['all', 'mandatory', 'optional']) idsByType[type] = (ndc.mods?.[type] || []).map(idOf);
     const summarize = (history) => NXTK.summarizeCollectionHistory(
-      history?.[ndc.gameId]?.[ndc.collectionId], 'all', fileIds, { includeSubsets: true }
+      history?.[ndc.gameId]?.[ndc.collectionId], 'all', idsByType.all, { includeSubsets: true, idsByType }
     );
-    const resendLabel = (count) => NXTK.t('historyViewResend', [String(count)], `Resend missing (${count})`);
-    const unsentLabel = (count) => NXTK.t('historyViewResendUnsent', [String(count)], `Skip sent, send rest (${count})`);
     let stats = summarize(await NexusExt.Storage.getHistory());
+    // What "Clear history" removed, for "Undo" while the dialog is open.
+    let cleared = null;
     return new Promise((resolve) => {
       const { modal, close } = openModal({
         id: 'nxtk-history-view-modal',
@@ -848,52 +849,73 @@
           <div class="nxtk-modal-title">${L('historyViewTitle', 'Download history for this collection')}</div>
           <button class="nxtk-modal-close" data-close aria-label="${L('ariaClose', 'Close')}">&times;</button>
         </div>
-        <div class="nxtk-history-stats">
-          <div class="nxtk-history-stat"><span class="nxtk-history-stat-num" id="nxtk-hv-sent">${stats.sent}</span><span>${L('historyViewSent', 'Sent to Vortex')}</span></div>
-          <div class="nxtk-history-stat"><span class="nxtk-history-stat-num" id="nxtk-hv-downloaded">${stats.downloaded}</span><span>${L('historyViewDownloaded', 'Downloaded')}</span></div>
-          <div class="nxtk-history-stat"><span class="nxtk-history-stat-num" id="nxtk-hv-missing">${stats.missing.length}</span><span>${L('historyViewMissing', 'Not downloaded yet')}</span></div>
+        <div class="nxtk-history-stats" role="status">
+          <div class="nxtk-history-stat"><span class="nxtk-history-stat-num" id="nxtk-hv-sent"></span><span>${L('historyViewSent', 'Sent to Vortex')}</span></div>
+          <div class="nxtk-history-stat"><span class="nxtk-history-stat-num" id="nxtk-hv-downloaded"></span><span>${L('historyViewDownloaded', 'Downloaded')}</span></div>
+          <div class="nxtk-history-stat"><span class="nxtk-history-stat-num" id="nxtk-hv-missing"></span><span>${L('historyViewLeft', 'Remaining')}</span></div>
         </div>
-        <div class="nxtk-history-text nxtk-history-view-help">${L('historyViewHelp', '"Sent to Vortex" files are not skipped: the browser cannot see whether Vortex got them. Resending is safe, Vortex skips files it already has.')}</div>
+        <div class="nxtk-history-text nxtk-history-last"></div>
+        <div class="nxtk-history-text nxtk-history-view-help">${L('historyViewHelp', 'The browser cannot see whether Vortex got the files it was sent. Sending them again is safe: Vortex skips the ones it has.')}</div>
         <div class="nxtk-modal-footer">
-          <button type="button" class="nxtk-btn nxtk-btn-secondary" data-history-clear>${L('historyViewClear', 'Clear history')}</button>
-          <button type="button" class="nxtk-btn nxtk-btn-secondary" data-history-resend-unsent ${stats.sent ? '' : 'hidden'} ${stats.sent && stats.unsent.length ? '' : 'disabled'} title="${L('historyViewResendUnsentHint', 'Skips files already sent to Vortex. Use it when Vortex got them.')}">${escapeHtml(unsentLabel(stats.unsent.length))}</button>
-          <button type="button" class="nxtk-btn nxtk-btn-primary" data-history-resend ${stats.missing.length ? '' : 'disabled'}>${escapeHtml(resendLabel(stats.missing.length))}</button>
+          <button type="button" class="nxtk-btn nxtk-btn-secondary" data-history-clear></button>
+          <button type="button" class="nxtk-btn nxtk-btn-secondary" data-history-resend-unsent title="${L('historyViewResendUnsentHint', 'Skips files already sent to Vortex. Use it when Vortex got them.')}"></button>
+          <button type="button" class="nxtk-btn nxtk-btn-primary" data-history-resend></button>
         </div>`
       });
-      const clear = modal.querySelector('[data-history-clear]');
-      const resend = modal.querySelector('[data-history-resend]');
-      const resendUnsent = modal.querySelector('[data-history-resend-unsent]');
+      const $ = (selector) => modal.querySelector(selector);
+      const clear = $('[data-history-clear]');
+      const resend = $('[data-history-resend]');
+      const resendUnsent = $('[data-history-resend-unsent]');
+      const show = () => {
+        const { sent, downloaded, missing, unsent, lastComplete } = stats;
+        $('#nxtk-hv-sent').textContent = String(sent);
+        $('#nxtk-hv-downloaded').textContent = String(downloaded);
+        $('#nxtk-hv-missing').textContent = String(unsent.length);
+        const last = $('.nxtk-history-last');
+        last.hidden = !lastComplete;
+        if (lastComplete) {
+          const date = new Date(lastComplete.at).toLocaleString(NXTK.uiLocale(), { dateStyle: 'medium', timeStyle: 'short' });
+          last.textContent = NXTK.t('historyViewLastRun', [date, String(lastComplete.count)],
+            `Last complete run: ${date}. Files: ${lastComplete.count}`);
+        }
+        $('.nxtk-history-view-help').hidden = !sent;
+        clear.textContent = cleared ? NXTK.t('historyViewUndo', null, 'Undo') : NXTK.t('historyViewClear', null, 'Clear history');
+        resendUnsent.hidden = !sent || !unsent.length;
+        resendUnsent.textContent = NXTK.t('historyViewResendUnsent', [String(unsent.length)], `Skip sent, send rest (${unsent.length})`);
+        // Files Vortex was sent may have arrived, so sending them again is not "missing" files.
+        resend.hidden = !missing.length;
+        resend.textContent = sent
+          ? NXTK.t('historyViewSendAll', [String(missing.length)], `Send all (${missing.length})`)
+          : NXTK.t('historyViewResend', [String(missing.length)], `Resend missing (${missing.length})`);
+      };
+      show();
       clear.addEventListener('click', () => runUiTask(async () => {
+        const collection = { gameId: ndc.gameId, collectionId: ndc.collectionId };
         clear.disabled = resend.disabled = resendUnsent.disabled = true;
         try {
-          const types = ['all', 'mandatory', 'optional'];
-          let history;
-          for (const type of [...types, ...types.map((t) => NXTK.vortexSentType(t))]) {
-            history = await NexusExt.Storage.clearHistoryType({ gameId: ndc.gameId, collectionId: ndc.collectionId, type });
+          if (cleared) {
+            stats = summarize(await NexusExt.Storage.mergeCollectionHistory({ ...collection, lists: cleared }));
+            cleared = null;
+          } else {
+            const result = await NexusExt.Storage.clearCollectionHistory(collection);
+            stats = summarize(result.history);
+            cleared = result.cleared;
           }
-          stats = summarize(history);
-          modal.querySelector('#nxtk-hv-sent').textContent = String(stats.sent);
-          modal.querySelector('#nxtk-hv-downloaded').textContent = String(stats.downloaded);
-          modal.querySelector('#nxtk-hv-missing').textContent = String(stats.missing.length);
-          resend.textContent = resendLabel(stats.missing.length);
-          resendUnsent.textContent = unsentLabel(stats.unsent.length);
-          resendUnsent.hidden = !stats.sent;
+          show();
         } finally {
           clear.disabled = false;
-          resend.disabled = !stats.missing.length;
-          resendUnsent.disabled = !stats.sent || !stats.unsent.length;
+          resend.disabled = resend.hidden;
+          resendUnsent.disabled = resendUnsent.hidden;
+          clear.focus();
         }
       }, { context: 'Clearing the download history', title: NXTK.t('dlgCollectionIssue', null, 'Collection download issue') }));
-      resend.addEventListener('click', () => {
-        const missing = new Set(stats.missing);
+      const sendAgain = (ids) => {
+        const wanted = new Set(ids);
         close('resend');
-        onResend?.(all.filter((mod) => missing.has(idOf(mod))));
-      });
-      resendUnsent.addEventListener('click', () => {
-        const unsent = new Set(stats.unsent);
-        close('resend');
-        onResend?.(all.filter((mod) => unsent.has(idOf(mod))));
-      });
+        onResend?.(all.filter((mod) => wanted.has(idOf(mod))));
+      };
+      resend.addEventListener('click', () => sendAgain(stats.missing));
+      resendUnsent.addEventListener('click', () => sendAgain(stats.unsent));
     });
   }
 
