@@ -1020,6 +1020,12 @@
   "errSaveFailedFix": {
     "message": "Geben Sie Speicherplatz frei oder wählen Sie in den Einstellungen einen anderen Download-Ordner und starten Sie den Download erneut. Bereits heruntergeladene Dateien bleiben erhalten."
   },
+  "errFileBlockedMsg": {
+    "message": "Der Browser oder Ihr Virenschutz hat diese Datei blockiert."
+  },
+  "errFileBlockedFix": {
+    "message": "Sehen Sie in der Download-Liste des Browsers nach. Behalten Sie die Datei nur, wenn Sie der Mod vertrauen."
+  },
   "errCanceledInBrowserMsg": {
     "message": "Der Download wurde im Browser abgebrochen: von Ihnen oder von einer anderen Erweiterung, etwa einem Download-Manager."
   },

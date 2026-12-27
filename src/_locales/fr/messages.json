@@ -1020,6 +1020,12 @@
   "errSaveFailedFix": {
     "message": "Libérez de l'espace disque ou choisissez un autre dossier de téléchargement dans les réglages, puis relancez le téléchargement. Les fichiers déjà téléchargés sont conservés."
   },
+  "errFileBlockedMsg": {
+    "message": "Le navigateur ou votre antivirus a bloqué ce fichier."
+  },
+  "errFileBlockedFix": {
+    "message": "Regardez-le dans la liste des téléchargements du navigateur. Ne le gardez que si vous faites confiance au mod."
+  },
   "errCanceledInBrowserMsg": {
     "message": "Le téléchargement a été annulé dans le navigateur, par vous ou par une autre extension, comme un gestionnaire de téléchargement."
   },

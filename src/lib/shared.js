@@ -865,6 +865,15 @@
     return { kind: 'unknown', retries: DOWNLOAD_RETRY_LIMITS.unknown };
   }
 
+  // The error (errors.js) that says it to the person: "NETWORK_FAILED [transient]" is the browser's word for it.
+  // '' for anything that is not one of the browser's reasons.
+  const INTERRUPT_ERRORS = Object.freeze({ transient: 'short_file', link: 'short_file', unknown: 'short_file',
+    disk: 'save_failed', blocked: 'file_blocked', user: 'canceled_in_browser' });
+  function interruptErrorCode(reason, options) {
+    const name = /^[A-Z]+(?:_[A-Z]+)*(?=$|\s|\[)/.exec(String(reason || ''))?.[0];
+    return name ? INTERRUPT_ERRORS[classifyDownloadInterrupt(name, options).kind] || '' : '';
+  }
+
   // Log lines carry a little markup (links to mods, emphasis). Rather than trust every caller to have
   // escaped its input before innerHTML, the markup is parsed inertly and rebuilt from an allowlist:
   // anything else becomes text, and links must point at http(s).
@@ -2019,6 +2028,7 @@
     withJitter,
     setSafeHtml,
     classifyDownloadInterrupt,
+    interruptErrorCode,
     MIN_HANDOFF_GAP_SECONDS,
     VORTEX_STARTUP_GAP_SECONDS,
     SETTING_PRESETS,

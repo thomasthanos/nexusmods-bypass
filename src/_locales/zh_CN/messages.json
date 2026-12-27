@@ -977,6 +977,12 @@
   "errSaveFailedFix": {
     "message": "请释放磁盘空间或在设置中选择其他下载文件夹，然后重新开始下载。已下载的文件会保留。"
   },
+  "errFileBlockedMsg": {
+    "message": "浏览器或杀毒软件阻止了此文件。"
+  },
+  "errFileBlockedFix": {
+    "message": "请在浏览器的下载列表中查看。仅在信任该Mod时才保留。"
+  },
   "errCanceledInBrowserMsg": {
     "message": "下载已在浏览器中取消：由您取消，或由其他扩展（如下载管理器）取消。"
   },

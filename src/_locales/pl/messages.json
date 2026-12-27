@@ -934,6 +934,12 @@
   "errSaveFailedFix": {
     "message": "Zwolnij miejsce na dysku lub wybierz inny folder pobierania w ustawieniach, a potem uruchom pobieranie ponownie. Już pobrane pliki zostają zachowane."
   },
+  "errFileBlockedMsg": {
+    "message": "Przeglądarka lub program antywirusowy zablokowały ten plik."
+  },
+  "errFileBlockedFix": {
+    "message": "Sprawdź go na liście pobranych plików w przeglądarce. Zachowaj go tylko wtedy, gdy ufasz temu modowi."
+  },
   "errCanceledInBrowserMsg": {
     "message": "Pobieranie zostało anulowane w przeglądarce, przez Ciebie lub przez inne rozszerzenie, na przykład menedżer pobierania."
   },

@@ -1020,6 +1020,12 @@
   "errSaveFailedFix": {
     "message": "Libere espaço em disco ou escolha outra pasta de download nas configurações e inicie o download de novo. Os arquivos já baixados são mantidos."
   },
+  "errFileBlockedMsg": {
+    "message": "O navegador ou o seu antivírus bloqueou este arquivo."
+  },
+  "errFileBlockedFix": {
+    "message": "Veja-o na lista de downloads do navegador. Mantenha-o só se você confia no mod."
+  },
   "errCanceledInBrowserMsg": {
     "message": "O download foi cancelado no navegador, por você ou por outra extensão, como um gerenciador de downloads."
   },

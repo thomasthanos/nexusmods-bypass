@@ -1092,17 +1092,18 @@ const DOWNLOAD_HANDLERS = {
         archiveBase: typeof payload?.archiveBase === 'string' ? payload.archiveBase : '',
         opener: sender
       });
-      let metaSaved = () => {};
+      let remembered = () => {};
       const downloadId = await startPlannedDownload(plan, (id) => {
-        // Before anything else runs: the file can be complete before its .meta details are saved.
-        pendingSingleMo2Meta.set(id, new Promise((done) => { metaSaved = done; }));
+        // Before anything else runs: the file can be complete before what is remembered of it is saved.
+        pendingSingleDownloads.set(id, new Promise((done) => { remembered = done; }));
       });
       // A .meta for Mod Organizer 2 is a convenience: if it cannot be set up, the download goes on.
       try {
         await rememberSingleMo2Meta(downloadId, payload, sender, plan.folder).catch((cause) => recordBackgroundError('MO2 meta', cause));
+        await rememberSingleDownload(downloadId, payload, sender).catch((cause) => recordBackgroundError('single download', cause));
       } finally {
-        pendingSingleMo2Meta.delete(downloadId);
-        metaSaved();
+        pendingSingleDownloads.delete(downloadId);
+        remembered();
       }
       const remindFileNames = await shouldRemindCdnNames(plan).catch(() => false);
       return { downloadId, filename: plan.request.filename || urlName, ...(remindFileNames ? { remindFileNames: true } : {}) };
@@ -2651,10 +2652,13 @@ function activeMetaFolder(job) {
 // WriteMo2Meta on it now gets the .meta a collection file gets, once it has finished. What it is for
 // waits in session storage, which outlives a worker stopped during a long download.
 const SINGLE_MO2_META_PREFIX = 'nxtk_mo2_meta:';
+// A single download that stops half-way (a lost connection, a link that ran out) told nobody but the browser's
+// own list. The page it was started from is remembered the same way, and told (singleDownloadEnded).
+const SINGLE_DOWNLOAD_PREFIX = 'nxtk_single_download:';
 const sessionStandIn = new Map();
-// A small file can be complete before what its .meta needs is saved. From the moment the browser hands
+// A small file can be complete before what is remembered of it is saved. From the moment the browser hands
 // back the id until that is saved, its 'complete' (and 'interrupted') wait here.
-const pendingSingleMo2Meta = new Map();
+const pendingSingleDownloads = new Map();
 
 function sessionArea() {
   return chrome.storage?.session || null;
@@ -2748,9 +2752,54 @@ async function rememberSingleMo2Meta(downloadId, payload, sender, folder) {
   });
 }
 
+async function rememberSingleDownload(downloadId, payload, sender) {
+  const tabId = Number(sender?.tab?.id);
+  const fileId = String(payload?.fileId ?? '');
+  if (!Number.isInteger(tabId) || tabId < 0 || !/^\d{1,12}$/.test(fileId)) return;
+  await sessionSet(`${SINGLE_DOWNLOAD_PREFIX}${downloadId}`, { tabId, fileId });
+}
+
+const endingSingleDownloads = new Set();
+
+async function singleDownloadEnded(downloadId, state, reason) {
+  if (endingSingleDownloads.has(downloadId)) return;
+  endingSingleDownloads.add(downloadId);
+  try {
+    await pendingSingleDownloads.get(downloadId);
+    const key = `${SINGLE_DOWNLOAD_PREFIX}${downloadId}`;
+    const entry = await sessionGet(key);
+    if (!entry) return;
+    let record = null;
+    if (state === 'interrupted') {
+      const settled = await settledInterruptedState(downloadId);
+      // The browser goes on with some of them by itself, and says again how that ended.
+      if (settled.state === 'in_progress' || settled.state === 'paused') return;
+      if (settled.state === 'complete') state = 'complete';
+      record = settled.record;
+    }
+    await sessionRemove(key);
+    if (state === 'complete') return;
+    const why = String(record?.error || reason || 'interrupted');
+    const code = NXTK.interruptErrorCode(why) || 'short_file';
+    // Canceled by the person, or by a download manager that takes the file itself.
+    if (code === 'canceled_in_browser') return;
+    const got = Number(record?.bytesReceived) || 0;
+    await appendErrorLogEntry(NXTK.buildErrorEntry({
+      code: 'download_stopped',
+      causeCode: why,
+      context: `Downloading file ${entry.fileId} from its page (${why})`,
+      userMessage: 'A file started from its page did not finish downloading.',
+      technicalMessage: `${why} | got ${got}${Number(record?.totalBytes) > 0 ? ` of ${record.totalBytes}` : ''} bytes | file ${entry.fileId}`
+    }));
+    chrome.tabs.sendMessage(entry.tabId, { type: 'NXT_DOWNLOAD_STOPPED', fileId: entry.fileId, code }, () => void getRuntimeError());
+  } finally {
+    endingSingleDownloads.delete(downloadId);
+  }
+}
+
 // Once per download: the entry is taken before the .meta is written.
 async function writeSingleMo2Meta(downloadId) {
-  await pendingSingleMo2Meta.get(downloadId);
+  await pendingSingleDownloads.get(downloadId);
   const key = `${SINGLE_MO2_META_PREFIX}${downloadId}`;
   const entry = await sessionGet(key);
   if (!entry) return;
@@ -2762,7 +2811,7 @@ async function writeSingleMo2Meta(downloadId) {
 }
 
 async function forgetSingleMo2Meta(downloadId) {
-  await pendingSingleMo2Meta.get(downloadId);
+  await pendingSingleDownloads.get(downloadId);
   return sessionRemove(`${SINGLE_MO2_META_PREFIX}${downloadId}`);
 }
 
@@ -4004,6 +4053,8 @@ if (chrome.downloads?.onChanged) {
     releaseTextDownloadUrl(downloadId);
     (state === 'complete' ? writeSingleMo2Meta(downloadId) : forgetSingleMo2Meta(downloadId))
       .catch((cause) => recordBackgroundError('MO2 meta', cause));
+    singleDownloadEnded(downloadId, state, delta?.error?.current)
+      .catch((cause) => recordBackgroundError('single download', cause));
     handleNdcDownloadTerminal(downloadId, state, delta?.error?.current || null)
       .then((nextJobId) => (nextJobId ? processNdcJob(nextJobId) : undefined))
       .catch((cause) => recordBackgroundError('collection download terminal', cause));

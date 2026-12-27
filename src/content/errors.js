@@ -197,6 +197,11 @@ window.NexusExt = window.NexusExt || {};
       recovery: 'Free up disk space or pick another download folder in settings, then start the download again. Files already downloaded are kept.',
       retryable: false
     },
+    file_blocked: {
+      userMessage: 'The browser or your antivirus blocked this file.',
+      recovery: "Look at it in the browser's Downloads list. Keep it only if you trust the mod.",
+      retryable: false
+    },
     // Why the queue skips a file whose download was canceled in the browser (diagnostics #27). A download
     // manager's extension does that to every download, and fetches the file itself.
     canceled_in_browser: {

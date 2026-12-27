@@ -2244,8 +2244,9 @@ async function singleDownloadGetsMo2Meta() {
   const metas = () => started.filter((options) => options.filename.endsWith('.meta'));
   try {
     await storageSetLocal(N.SETTINGS_KEY, { ...N.DEFAULTS, WriteMo2Meta: false });
+    const waiting = () => Object.keys(session).filter((key) => key.startsWith('nxtk_mo2_meta:'));
     const off = await start('35407');
-    assert.deepEqual(Object.keys(session), [], 'off: nothing is kept for later either');
+    assert.deepEqual(waiting(), [], 'off: nothing is kept for later either');
     onDisk.set(off.downloadId, 'C:\\Users\\me\\Downloads\\Mods\\SkyUI_5_2_SE-12604-5-2SE.7z');
     await context.writeSingleMo2Meta(off.downloadId);
     assert.equal(metas().length, 0, 'off: the file and nothing else');
@@ -2271,9 +2272,9 @@ async function singleDownloadGetsMo2Meta() {
     assert.equal(metas().length, 1, 'no .meta for a request from anywhere else');
     // A download that fails leaves nothing waiting.
     const failed = await start('35410');
-    assert.equal(Object.keys(session).length, 1);
+    assert.equal(waiting().length, 1);
     await context.forgetSingleMo2Meta(failed.downloadId);
-    assert.deepEqual(Object.keys(session), [], 'nothing is left waiting');
+    assert.deepEqual(waiting(), [], 'nothing is left waiting');
   } finally {
     global.chrome.downloads = savedDownloads;
     global.chrome.storage.session = savedSession;
@@ -2304,7 +2305,7 @@ async function fastSingleDownloadStillGetsMo2Meta() {
       const id = 950 + started.length;
       cb(id);
       // The file is already complete: the browser's event arrives before the .meta details are saved.
-      if (!options.filename?.endsWith('.meta')) completions.push(context.writeSingleMo2Meta(id));
+      if (!options.filename?.endsWith('.meta')) completions.push(context.writeSingleMo2Meta(id), context.singleDownloadEnded(id, 'complete'));
     },
     search: (query, cb) => cb([{ id: query.id, state: 'complete', filename: 'C:\\Users\\me\\Downloads\\Mods\\Tiny.7z' }])
   };
@@ -2324,6 +2325,82 @@ async function fastSingleDownloadStillGetsMo2Meta() {
     global.chrome.storage.session = savedSession;
     context.__recentDownloadStarts.clear();
     await storageSetLocal(N.SETTINGS_KEY, { ...N.DEFAULTS });
+  }
+}
+
+// A file started from a mod's page whose connection dropped, or whose link ran out before the browser fetched it,
+// only showed in the browser's own list. The page it came from is told, once, unless the person canceled it.
+async function aStoppedSingleDownloadTellsItsPage() {
+  const N = context.NXTK;
+  const H = context.__DOWNLOAD_HANDLERS;
+  const savedDownloads = global.chrome.downloads;
+  const savedSend = global.chrome.tabs.sendMessage;
+  const savedSession = global.chrome.storage.session;
+  const session = {};
+  const told = [];
+  const records = new Map();
+  let nextId = 970;
+  global.chrome.storage.session = {
+    get: (key, cb) => cb(key in session ? { [key]: structuredClone(session[key]) } : {}),
+    set: (items, cb) => { Object.assign(session, structuredClone(items)); cb?.(); },
+    remove: (key, cb) => { delete session[key]; cb?.(); }
+  };
+  global.chrome.downloads = {
+    ...(savedDownloads || {}),
+    download: (options, cb) => { nextId += 1; records.set(nextId, { id: nextId, state: 'in_progress', url: options.url }); cb(nextId); },
+    search: (query, cb) => cb(records.has(query?.id) ? [records.get(query.id)] : [])
+  };
+  global.chrome.tabs.sendMessage = (tabId, message, cb) => { told.push({ tabId, ...message }); cb?.(); };
+  const start = async (fileId, sender = { url: 'https://www.nexusmods.com/skyrimspecialedition/mods/12604', tab: { id: 3 } }) => {
+    context.__recentDownloadStarts.clear();
+    return (await H.DOWNLOAD_START({ url: `https://cf-files.nexus-cdn.com/1704/12604/File-${fileId}.7z?md5=a`, folder: '', fileId, gameId: '1704' }, sender)).downloadId;
+  };
+  const stop = async (id, record) => {
+    records.set(id, { ...records.get(id), state: 'interrupted', ...record });
+    await context.singleDownloadEnded(id, 'interrupted', record.error);
+  };
+  const log = () => storageGetLocal(N.ERROR_LOG_KEY, []);
+  try {
+    await storageSetLocal(N.ERROR_LOG_KEY, []);
+    await storageSetLocal(N.SETTINGS_KEY, { ...N.DEFAULTS });
+    const dropped = await start('41001');
+    await stop(dropped, { error: 'NETWORK_FAILED', bytesReceived: 100, totalBytes: 900 });
+    assert.deepEqual(told, [{ tabId: 3, type: 'NXT_DOWNLOAD_STOPPED', fileId: '41001', code: 'short_file' }]);
+    let [entry] = await log();
+    assert.deepEqual([entry.code, entry.causeCode], ['download_stopped', 'NETWORK_FAILED'], 'and it is in the error log with the browser\'s reason');
+    assert.match(entry.technicalMessage, /got 100 of 900 bytes/);
+    await stop(dropped, { error: 'NETWORK_FAILED' });
+    assert.equal(told.length, 1, 'once');
+
+    for (const [fileId, error, code] of [['41002', 'SERVER_FORBIDDEN', 'short_file'], ['41003', 'FILE_NO_SPACE', 'save_failed'], ['41004', 'FILE_VIRUS_INFECTED', 'file_blocked']]) {
+      await stop(await start(fileId), { error });
+      assert.equal(told.at(-1).code, code, `${error} is told as ${code}`);
+    }
+    const count = told.length;
+    // Canceled by the person or by a download manager's extension: that is what they wanted.
+    await stop(await start('41005'), { error: 'USER_CANCELED' });
+    assert.equal(told.length, count);
+    // The browser goes on with it by itself, and it finishes; the next time it stops for good.
+    const resumed = await start('41006');
+    await stop(resumed, { state: 'in_progress', error: 'NETWORK_TIMEOUT' });
+    assert.equal(told.length, count, 'nothing is said while the browser still tries');
+    await stop(resumed, { state: 'interrupted', error: 'NETWORK_TIMEOUT' });
+    assert.equal(told.length, count + 1);
+    // Finished, or not from a page: nothing to say, and nothing left waiting.
+    const done = await start('41007');
+    records.set(done, { id: done, state: 'complete' });
+    await context.singleDownloadEnded(done, 'complete');
+    await stop(await start('41008', {}), { error: 'NETWORK_FAILED' });
+    await context.singleDownloadEnded(12345, 'interrupted', 'NETWORK_FAILED');
+    assert.equal(told.length, count + 1);
+    assert.deepEqual(Object.keys(session), []);
+    assert.equal((await log()).length, told.length);
+  } finally {
+    global.chrome.downloads = savedDownloads;
+    global.chrome.tabs.sendMessage = savedSend;
+    global.chrome.storage.session = savedSession;
+    context.__recentDownloadStarts.clear();
+    await storageSetLocal(N.ERROR_LOG_KEY, []);
   }
 }
 
@@ -2667,11 +2744,12 @@ async function newerNexusFilesKeepTheirOwnName() {
     assert.equal(started.at(-1).filename, undefined, 'an unknown kind of file');
     context.fetch = async () => { throw new TypeError('NetworkError when attempting to fetch resource.'); };
     await storageSetLocal(N.SETTINGS_KEY, { ...N.DEFAULTS, WriteMo2Meta: true });
-    const sessionBefore = Object.keys(session).length;
+    const metasWaiting = () => Object.keys(session).filter((key) => key.startsWith('nxtk_mo2_meta:')).length;
+    const waitingBefore = metasWaiting();
     const unread = await single('NexusMods');
     assert.equal(started.at(-1).filename, undefined, 'an answer it could not read');
     assert.equal(unread.filename, '');
-    assert.equal(Object.keys(session).length, sessionBefore, 'no .meta waits for a file whose place the extension does not know');
+    assert.equal(metasWaiting(), waitingBefore, 'no .meta waits for a file whose place the extension does not know');
     const unreadCollection = await context.startNdcDownload({ id: 'job-uuid', folder: 'Collection' }, item, uuid);
     assert.equal(unreadCollection.folder, null);
     const sniffed = sniffs.length;
@@ -2846,6 +2924,7 @@ Promise.resolve()
   .then(mo2MetaBesideCollectionFile)
   .then(mo2MetaInFirefox)
   .then(singleDownloadGetsMo2Meta)
+  .then(aStoppedSingleDownloadTellsItsPage)
   .then(browserPlacesUnnamedDownloads)
   .then(newerNexusFilesKeepTheirOwnName)
   .then(refusedDownloadBehaviour)

@@ -20,6 +20,8 @@
   const LOCAL_INTERRUPT_KINDS = new Set(['blocked', 'disk', 'user']);
 
   function staysLocal(kit, entry) {
+    // A single download the connection dropped says nothing about the extension: its page tells the person.
+    if (entry.code === 'download_stopped') return true;
     const code = entry.causeCode || entry.code;
     if (LOCAL_ONLY.has(code)) return true;
     return /^[A-Z][A-Z_]+$/.test(String(code || ''))

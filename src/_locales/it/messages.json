@@ -934,6 +934,12 @@
   "errSaveFailedFix": {
     "message": "Libera spazio sul disco o scegli un'altra cartella di download nelle impostazioni, poi riavvia il download. I file già scaricati vengono mantenuti."
   },
+  "errFileBlockedMsg": {
+    "message": "Il browser o il tuo antivirus ha bloccato questo file."
+  },
+  "errFileBlockedFix": {
+    "message": "Controllalo nell'elenco dei download del browser. Tienilo solo se ti fidi della mod."
+  },
   "errCanceledInBrowserMsg": {
     "message": "Il download è stato annullato nel browser, da te o da un'altra estensione, come un gestore di download."
   },

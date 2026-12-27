@@ -934,6 +934,12 @@
   "errSaveFailedFix": {
     "message": "Diskte yer açın veya ayarlardan başka bir indirme klasörü seçin, ardından indirmeyi yeniden başlatın. Önceden indirilen dosyalar korunur."
   },
+  "errFileBlockedMsg": {
+    "message": "Tarayıcı ya da antivirüs programınız bu dosyayı engelledi."
+  },
+  "errFileBlockedFix": {
+    "message": "Tarayıcının indirilenler listesinde bakın. Yalnızca moda güveniyorsanız saklayın."
+  },
   "errCanceledInBrowserMsg": {
     "message": "İndirme tarayıcıda iptal edildi: siz ya da indirme yöneticisi gibi başka bir eklenti iptal etti."
   },

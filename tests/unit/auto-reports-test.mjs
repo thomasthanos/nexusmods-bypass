@@ -238,6 +238,8 @@ async function run() {
     for (const causeCode of ['FILE_VIRUS_INFECTED', 'FILE_SECURITY_CHECK_FAILED', 'FILE_BLOCKED', 'FILE_NO_SPACE', 'FILE_ACCESS_DENIED']) {
       assert.equal(await f.reporter.enqueue(f.entry({ code: 'queue_item_failed', causeCode })), false, `${causeCode} stays local`);
     }
+    // A single download the connection dropped is told on its page, and says nothing about the extension.
+    assert.equal(await f.reporter.enqueue(f.entry({ code: 'download_stopped', causeCode: 'NETWORK_FAILED' })), false, 'download_stopped stays local');
     await f.reporter.enqueue(f.entry()); await f.reporter.flush();
     await f.reporter.enqueue(f.entry({ code: 'uncaught_exception' })); await f.reporter.flush();
     assert.equal(f.sent.length, 2, 'distinct bugs send immediately, even seconds apart');
