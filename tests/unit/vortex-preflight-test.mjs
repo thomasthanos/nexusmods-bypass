@@ -688,17 +688,10 @@ function createHarness(choice) {
   await runVortexQueue(threeMods(), (mod) => (mod.fileId === 1 ? 'mod_unavailable' : mod.fileId === 2 ? 'cloudflare' : ''));
   assert.deepEqual(recordedErrors, ['cloudflare']);
 
-  // A Retry from an error dialog that fails again is how that file ends: recorded once.
-  recordedErrors.length = 0;
-  const retrying = createHarness('vortex');
-  retrying.ndc.showAlertsOnError = false;
-  retrying.ndc.fetchDownloadLinkWithRetry = async () => ({ downloadUrl: '', error: { code: 'request_failed' } });
-  await retrying.ndc.retryMod(vortexMod(9, 'Retry.7z', 9));
-  assert.deepEqual(recordedErrors, ['request_failed']);
   // A Stop while the link was being looked up is a cancel, not a failure.
-  retrying.ndc.fetchDownloadLinkWithRetry = async () => ({ downloadUrl: '', error: { code: 'aborted' } });
-  await retrying.ndc.retryMod(vortexMod(9, 'Retry.7z', 9));
-  assert.deepEqual(recordedErrors, ['request_failed'], 'and a cancelled retry records nothing');
+  recordedErrors.length = 0;
+  await runVortexQueue([vortexMod(9, 'Nine.7z', 9)], (mod, ndc) => { ndc.stopDownload(); return 'aborted'; });
+  assert.deepEqual(recordedErrors, [], 'a cancelled lookup records nothing');
   delete NexusExt.Errors.record;
 
   // The attempts themselves are not recorded: the page request and the link lookup it falls back on
@@ -800,7 +793,7 @@ function createHarness(choice) {
     // allowed: "Always allow" was ticked before; tickAt: it is ticked in the nth question; drops: Firefox, not Chrome;
     // front: what Vortex does with a link: '' (stays where it is), 'front' (takes the focus) or 'covers' (hides the page
     // too); backAfterMs: how long the person looks at Vortex before coming back; away: another program is in front.
-    const run = async ({ allowed = false, tickAt = 0, answerMs = 50, askDelayMs = 0, drops = true, front = '', backAfterMs = 80, away = false, memory = { confirmed: true, failStreak: 0 }, stopAt = 0, check = true, count = 4, retries = 0 }) => {
+    const run = async ({ allowed = false, tickAt = 0, answerMs = 50, askDelayMs = 0, drops = true, front = '', backAfterMs = 80, away = false, memory = { confirmed: true, failStreak: 0 }, stopAt = 0, check = true, count = 4 }) => {
       const { ndc } = createHarness('vortex');
       const browser = { asking: 0, waiting: [], questions: 0, delivered: [], lost: [], order: [], notices: 0, open: 0, dialogs: 0 };
       const listeners = new Set();
@@ -869,8 +862,7 @@ function createHarness(choice) {
       NexusExt.Storage.getRateLimit = async () => null;
       ndc.fetchDownloadLinkWithRetry = async (mod) => ({ downloadUrl: `nxm://skyrimspecialedition/mods/1/files/${mod.fileId}?key=k&expires=${Math.floor(Date.now() / 1000) + 3600}&user_id=42` });
       const mods = Array.from({ length: count }, (_, i) => vortexMod(i + 1, `${i + 1}.7z`, 1));
-      if (retries) for (const mod of mods) await ndc.retryMod(mod);
-      else await ndc.runCollection(mods, null);
+      await ndc.runCollection(mods, null);
       for (let n = -1; n !== jobs.length;) { n = jobs.length; await Promise.all(jobs); }
       return { ...browser, sent: summary?.sentMods.length, outcome, noPrompt: memory.noPrompt === true };
     };
@@ -901,8 +893,6 @@ function createHarness(choice) {
       assert.deepEqual([awayAllowed.delivered, awayAllowed.notices], [all, 0], 'a browser that no longer asks sends on with nobody at the page');
       const otherManager = await run({ ...slowly, check: false });
       assert.deepEqual([otherManager.delivered, otherManager.lost], [all, []], 'the question is the browser\'s: also with "Check that Vortex opens" off');
-      const retried = await run({ retries: 1 });
-      assert.deepEqual([retried.delivered, retried.lost], [all, []], '"Retry failed" sends one after another too');
 
       // Vortex comes to the front with every link (its default). Nobody sees then whether the browser asks again, so
       // the run waits for the person until it has seen one link go without a question.
@@ -951,9 +941,127 @@ function createHarness(choice) {
   assert.deepEqual(card?.summary.failed.map((entry) => entry.name), ['A.7z']);
   runNdc.runStatus = 3; // what the deck's endDownload leaves after a run that ended this way
   const retried = [];
-  runNdc.retryMod = async (mod) => { retried.push(mod.file.name); };
+  runNdc.fetchDownloadLinkWithRetry = async (mod) => { retried.push(mod.file.name); return { downloadUrl: 'nxm://game/mods/1/files/1' }; };
+  NexusExt.Storage.sendDownloadCommand = async () => ({ ok: true, value: { granted: true } });
   await card.options.onRetryFailed();
   assert.deepEqual(retried, ['A.7z'], 'the failed file is retried');
+
+  // "Retry failed", and Retry in the dialog of one failed file, sent their files beside or after the run: with no
+  // claim, no gap between two links, no wait for Nexus's limits, and on through a browser check.
+  {
+    const saved = { ui: { ...NexusExt.UI }, normalize: NexusExt.Errors.normalize, storage: { ...NexusExt.Storage }, gap: NXTK.MIN_HANDOFF_GAP_SECONDS };
+    const GAP_MS = 300;
+    NXTK.MIN_HANDOFF_GAP_SECONDS = GAP_MS / 1000;
+    NexusExt.Errors.normalize = (error) => ({ ...error, blocking: BLOCKING_CODES.has(error?.code), retryable: error?.code === 'request_failed' });
+    const collectionRun = (answerFor, { history = {} } = {}) => {
+      const { ndc, calls } = createHarness('vortex');
+      const run = { ndc, calls, steps: [], sentAt: [], logs: [], claims: 0, asksHistory: 0, cleared: 0, completed: 0, outcomes: [], progress: [], cards: [], dialogs: [] };
+      Object.assign(ndc, { pauseBetweenDownload: 0, smallestFirst: false, checkVortexOpens: false });
+      const show = () => run.progress.push(`${ndc.ui.progress}/${ndc.ui.modsCount}`);
+      Object.assign(ndc.ui, {
+        startDownload: (total) => { ndc.ui.progress = 0; ndc.ui.modsCount = total; },
+        incrementProgress: () => { ndc.ui.progress += 1; show(); },
+        setProgress: (done, total) => { ndc.ui.progress = done; ndc.ui.modsCount = total; show(); },
+        endDownload: (outcome) => { run.outcomes.push(outcome); if (outcome !== 'finished') ndc.runStatus = 3; },
+        logText: (text) => { run.logs.push(text); },
+        log: (html) => { run.logs.push(html); }
+      });
+      Object.assign(NexusExt.Storage, {
+        getRateLimit: async () => null,
+        getHistory: async () => JSON.parse(JSON.stringify(history)),
+        clearHistoryType: async () => { run.cleared += 1; return {}; },
+        completeHistoryType: async () => { run.completed += 1; return {}; },
+        addHistoryEntry: async () => ({}),
+        sendDownloadCommand: async (command) => { if (command === 'NDC_RUN_CLAIM') run.claims += 1; return { ok: true, value: { granted: true } }; }
+      });
+      Object.assign(NexusExt.UI, {
+        showHistoryDecisionModal: async () => { run.asksHistory += 1; return 'skip'; },
+        showRunSummary: (summary, options) => run.cards.push({ summary, ...options }),
+        showError: (error, options) => run.dialogs.push({ error, ...options })
+      });
+      const waitOutRateLimit = ndc.waitOutRateLimit.bind(ndc);
+      ndc.waitOutRateLimit = async () => { run.steps.push('limit'); return waitOutRateLimit(); };
+      ndc.fetchDownloadLinkWithRetry = async (mod) => {
+        run.steps.push(mod.fileId);
+        const code = await answerFor(mod, run);
+        return code ? { downloadUrl: '', error: { code } } : { downloadUrl: `nxm://game/mods/1/files/${mod.fileId}` };
+      };
+      ndc.handOffDownload = (mod) => { run.steps.push(`sent ${mod.fileId}`); run.sentAt.push(Date.now()); return true; };
+      run.names = (list) => list.map((entry) => entry.name);
+      // Timers keep to the millisecond only roughly.
+      run.crowded = () => run.sentAt.some((at, i) => i > 0 && at - run.sentAt[i - 1] < GAP_MS - 20);
+      return run;
+    };
+    const files = (count) => Array.from({ length: count }, (_, i) => vortexMod(i + 1, `${i + 1}.7z`, 1));
+    try {
+      const broken = new Set([1, 3, 4]);
+      const after = collectionRun((mod) => (broken.has(mod.fileId) ? 'request_failed' : ''));
+      const revision = { slug: 'collection', revision: 54 };
+      await after.ndc.downloadMods(files(4), 'all', { collection: revision });
+      assert.deepEqual(after.names(after.cards[0].summary.failed), ['1.7z', '3.7z', '4.7z']);
+      broken.clear();
+      Object.assign(after, { steps: [], sentAt: [] });
+      await after.cards[0].onRetryFailed();
+      assert.deepEqual(after.steps, ['limit', 1, 'sent 1', 'limit', 3, 'sent 3', 'limit', 4, 'sent 4'], 'each file waits for Nexus\'s limits and is asked for once');
+      assert.equal(after.crowded(), false, 'with the gap between two links that Vortex and the browser need');
+      assert.equal(after.claims, 2, 'the retry is a run, so no other tab sends beside it');
+      assert.equal(after.calls.handoffModal, 1, '"Send to Vortex?" was answered for these files');
+      assert.deepEqual([after.asksHistory, after.cleared, after.completed], [0, 0, 0], 'the list of what is already here is neither asked about nor touched');
+      assert.deepEqual([after.names(after.cards[1].summary.sent), after.cards[1].summary.failed], [['1.7z', '3.7z', '4.7z'], []], 'and it ends with a card of its own');
+
+      const wall = collectionRun((mod, run) => (run.cards.length ? 'cloudflare' : mod.fileId < 4 ? 'request_failed' : ''));
+      await wall.ndc.downloadMods(files(4), 'all');
+      wall.steps = [];
+      await wall.cards[0].onRetryFailed();
+      assert.deepEqual(wall.steps, ['limit', 1], 'a browser check ends the retry on the file it came for');
+      assert.equal(wall.outcomes[1], 'blocked');
+      wall.ndc.running = true;
+      wall.steps = [];
+      await wall.cards[0].onRetryFailed();
+      assert.deepEqual(wall.steps, [], 'while another run goes on nothing is sent beside it');
+      assert.ok(wall.logs.some((line) => /already running/.test(line)), 'and the log says so');
+
+      const partly = collectionRun(() => '', { history: { game: { collection: { all: [1] } } } });
+      await partly.ndc.downloadMods(files(2), 'all', { partial: true });
+      assert.equal(partly.asksHistory, 0, 'some of the files: "start over" would clear a list that has to stay');
+      assert.deepEqual(partly.steps, ['limit', 2, 'sent 2']);
+
+      // The dialog of one failed file, answered while the run is on the next one.
+      const pressed = collectionRun((mod, run) => {
+        const tries = run.steps.filter((step) => step === mod.fileId).length;
+        if (mod.fileId === 2) { run.dialogs[0].onRetry(); run.dialogs[0].onRetry(); }
+        return mod.fileId === 1 && tries === 1 ? 'request_failed' : '';
+      });
+      await pressed.ndc.downloadMods(files(3), 'all');
+      assert.deepEqual(pressed.steps, ['limit', 1, 'limit', 2, 'sent 2', 'limit', 1, 'sent 1', 'limit', 3, 'sent 3'], 'the file is next in line, once');
+      assert.equal(pressed.crowded(), false, 'after the usual gap, not beside the file the run is on');
+      assert.deepEqual([pressed.names(pressed.cards[0].summary.sent), pressed.cards[0].summary.failed], [['2.7z', '1.7z', '3.7z'], []], 'and the card says what became of it');
+      assert.deepEqual(pressed.progress, ['1/3', '0/3', '1/3', '2/3', '3/3'], 'the deck counts it once');
+      assert.deepEqual([pressed.outcomes, pressed.completed, pressed.claims], [['finished'], 1, 1]);
+      assert.ok(pressed.logs.includes('Next to be tried again: 1.7z'), 'the log says when it is tried again');
+
+      const twice = collectionRun((mod, run) => {
+        if (mod.fileId === 2) run.dialogs[0].onRetry();
+        return mod.fileId === 1 ? 'request_failed' : '';
+      });
+      await twice.ndc.downloadMods(files(2), 'all');
+      assert.deepEqual(twice.names(twice.cards[0].summary.failed), ['1.7z'], 'a file that fails again is listed once');
+      assert.equal(twice.dialogs.length, 2, 'and the person who asked for the retry is told');
+
+      // The dialog outlives the run.
+      twice.steps = [];
+      await twice.dialogs[1].onRetry();
+      assert.deepEqual(twice.steps, ['limit', 1], 'Retry after the run is a run of that file');
+      assert.deepEqual([twice.claims, twice.calls.handoffModal, twice.asksHistory], [2, 1, 0]);
+    } finally {
+      NexusExt.Errors.normalize = saved.normalize;
+      for (const [target, before] of [[NexusExt.UI, saved.ui], [NexusExt.Storage, saved.storage]]) {
+        for (const key of Object.keys(target)) if (!(key in before)) delete target[key];
+        Object.assign(target, before);
+      }
+      if (saved.gap === undefined) delete NXTK.MIN_HANDOFF_GAP_SECONDS; else NXTK.MIN_HANDOFF_GAP_SECONDS = saved.gap;
+    }
+  }
 
   // Nexus re-renders the page mid-run and the deck is mounted again: a Vortex run has no worker job to
   // attach to, so the new deck is set up from the run's own count, with its Stop and Pause.
