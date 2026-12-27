@@ -124,7 +124,7 @@
       if (runs.has(entry.run)) {
         const steps = document.createElement('button');
         steps.type = 'button';
-        steps.className = 'db-btn';
+        steps.className = 'nxtk-btn';
         steps.textContent = T('dbShowSteps', 'Show its steps');
         steps.addEventListener('click', () => showOnlyRun(entry.run));
         item.append(steps);

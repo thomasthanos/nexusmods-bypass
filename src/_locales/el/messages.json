@@ -1590,7 +1590,7 @@
     "message": "Μου αρέσει"
   },
   "btnEndorsed": {
-    "message": "Σου αρέσει"
+    "message": "Σας αρέσει"
   },
   "btnTrack": {
     "message": "Παρακολούθηση"
@@ -1713,7 +1713,7 @@
     "message": "Άλλο"
   },
   "rpNotePlaceholder": {
-    "message": "Τι έκανες και τι πήγε στραβά;"
+    "message": "Τι κάνατε και τι πήγε στραβά;"
   },
   "rpReproduction": {
     "message": "Προσθήκη βημάτων και αναμενόμενου αποτελέσματος"

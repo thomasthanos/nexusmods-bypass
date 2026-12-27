@@ -719,7 +719,7 @@ test('debug log page: problems in words, filters, copying, pause, clear and no o
   await expect(page.locator('.db-problem')).toHaveCount(1);
   await expect(page.locator('.db-problem-text')).toHaveText('A file of a collection was not downloaded. Nexus Mods took too long to respond.');
   await expect(page.locator('.db-problem-fix')).toHaveText('Check your connection, then retry.');
-  await page.locator('.db-problem .db-btn').click();
+  await page.locator('.db-problem .nxtk-btn').click();
   await expect(rows).toHaveCount(1);
   await expect(page.locator('#dbRunFilter')).toHaveValue('A-7K2F');
   await page.selectOption('#dbRunFilter', 'all');
@@ -741,7 +741,7 @@ test('debug log page: problems in words, filters, copying, pause, clear and no o
   await page.keyboard.press('Enter');
   await expect.poll(clipboard).toMatch(/INFO \[mod\] hello <img/);
   // The buttons keep their icons beside their text.
-  await expect(page.locator('.db-actions .db-btn svg:visible')).toHaveCount(5);
+  await expect(page.locator('.db-actions .nxtk-btn svg:visible')).toHaveCount(5);
   // Live: a new entry written by the background appears without reloading; paused, it waits for Continue.
   const append = (text) => page.evaluate((line) => new Promise((r) => globalThis.chrome.storage.local.get('nxtk_debug_log', (o) => globalThis.chrome.storage.local.set({ nxtk_debug_log: [...o.nxtk_debug_log, { at: Date.now(), level: 'warn', page: 'mod', text: line }] }, r))), text);
   await page.locator('#dbPauseFeed').click();

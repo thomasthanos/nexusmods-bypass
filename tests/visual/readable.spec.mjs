@@ -195,6 +195,29 @@ test('welcome page: every text stands out, and the keyboard shows where it is', 
   expect.soft(await hardToRead(page, '.vortex-dialog')).toEqual([]);
 });
 
+test('report and debug pages: every text stands out, and the keyboard shows where it is', async () => {
+  const at = Date.now();
+  const line = (level, text, more) => ({ at, level, page: 'collection', text, ...more });
+  await resetStorage(ctx, {
+    nxtk_settings: { AutoErrorReports: false, DebugLogs: true },
+    nxtk_error_log: [{ at, code: 'queue_item_failed', causeCode: 'timeout', status: 504, run: 'A-7K2F', context: 'Downloading queued file 42 for game 1704 (timeout, all)', technicalMessage: 'page HTTP 504' }],
+    nxtk_debug_log: [line('debug', 'one'), line('info', 'two'), line('warn', 'three'), line('error', 'file 42 failed: timeout', { run: 'A-7K2F', stage: 'failed', ms: 1205, dest: 'browser' })]
+  });
+  const report = await openPage('report-page/report.html', { height: 1500 });
+  await expect(report.locator('.rp-error-context')).toBeVisible();
+  expect.soft(await hardToRead(report, 'body')).toEqual([]);
+  expect.soft(await unmarkedStops(report)).toEqual([]);
+  const debug = await openPage('debug-page/debug.html', { height: 1000 });
+  await expect(debug.locator('.db-row')).toHaveCount(4);
+  expect.soft(await hardToRead(debug, 'body')).toEqual([]);
+  expect.soft(await unmarkedStops(debug)).toEqual([]);
+  // A chosen level and a paused list have colours of their own.
+  await debug.locator('.db-stat-error').click();
+  await debug.locator('.db-stat-warn').click();
+  await debug.locator('#dbPauseFeed').click();
+  expect.soft(await hardToRead(debug, 'body')).toEqual([]);
+});
+
 test('collection panel: every text stands out, and the keyboard shows where it is', async () => {
   const page = await collectionPage();
   const deck = page.locator('#nxtk-control-deck');

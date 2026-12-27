@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title data-i18n="dbTitle">Debug log</title>
+  <link rel="stylesheet" href="../popup/nxtk-shared.css">
   <link rel="stylesheet" href="debug.css">
 </head>
 <body>
@@ -33,13 +34,13 @@
       <div class="db-off-content">
         <span class="db-off-text" data-i18n="dbOff">Debug logs are off. Turn on "Debug logs" in Page settings to record what the extension does.</span>
       </div>
-      <button type="button" id="dbEnable" class="db-btn db-btn-enable" data-i18n="dbEnable">Turn on debug logs</button>
+      <button type="button" id="dbEnable" class="nxtk-btn nxtk-btn-primary" data-i18n="dbEnable">Turn on debug logs</button>
     </div>
 
     <section class="db-problems" id="dbProblems" aria-labelledby="dbProblemsTitle" hidden>
       <div class="db-problems-head">
         <h2 id="dbProblemsTitle"><span data-i18n="dbProblems">Recent problems</span> <span class="db-stat-badge" id="dbProblemCount">0</span></h2>
-        <a class="db-btn" href="../report-page/report.html" data-i18n="btnSendReport">Send bug report</a>
+        <a class="nxtk-btn" href="../report-page/report.html" data-i18n="btnSendReport">Send bug report</a>
       </div>
       <ol class="db-problem-list" id="dbProblemList"></ol>
     </section>
@@ -97,25 +98,25 @@
           <input type="checkbox" id="dbFollow" checked>
           <span data-i18n="dbFollow">Follow new entries</span>
         </label>
-        <button type="button" id="dbPauseFeed" class="db-btn db-btn-toggle">
-          <svg class="db-btn-icon db-icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-          <svg class="db-btn-icon db-icon-resume" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        <button type="button" id="dbPauseFeed" class="nxtk-btn">
+          <svg class="db-icon-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+          <svg class="db-icon-resume" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
           <span id="dbPauseLabel" data-i18n="rdBtnPause">Pause</span>
         </button>
-        <button type="button" id="dbCopyLogs" class="db-btn">
-          <svg class="db-btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1Zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2Zm0 16H8V7h11v14Z"/></svg>
+        <button type="button" id="dbCopyLogs" class="nxtk-btn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1Zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2Zm0 16H8V7h11v14Z"/></svg>
           <span data-i18n="summaryCopy">Copy list</span>
         </button>
-        <button type="button" id="dbExportTxt" class="db-btn">
-          <svg class="db-btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+        <button type="button" id="dbExportTxt" class="nxtk-btn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
           <span data-i18n="dbExportText">Export .txt</span>
         </button>
-        <button type="button" id="dbExportJson" class="db-btn">
-          <svg class="db-btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h2v2H5v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5h2v2H5c-1.1 0-2-.9-2-2v-4a2 2 0 0 0-2-2 2 2 0 0 0 2-2V5c0-1.1.9-2 2-2zm14 0c1.1 0 2 .9 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4c0 1.1-.9 2-2 2h-2v-2h2v-5a2 2 0 0 1 2-2 2 2 0 0 1-2-2V5h-2V3h2z"/></svg>
+        <button type="button" id="dbExportJson" class="nxtk-btn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h2v2H5v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5h2v2H5c-1.1 0-2-.9-2-2v-4a2 2 0 0 0-2-2 2 2 0 0 0 2-2V5c0-1.1.9-2 2-2zm14 0c1.1 0 2 .9 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4c0 1.1-.9 2-2 2h-2v-2h2v-5a2 2 0 0 1 2-2 2 2 0 0 1-2-2V5h-2V3h2z"/></svg>
           <span data-i18n="dbExportJson">Export .json</span>
         </button>
-        <button type="button" id="dbClear" class="db-btn db-btn-danger">
-          <svg class="db-btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 9v10H8V9h8m-1.5-6h-5l-1 1H5v2h14V4h-3.5l-1-1zM18 7H6v12c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7z"/></svg>
+        <button type="button" id="dbClear" class="nxtk-btn">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 9v10H8V9h8m-1.5-6h-5l-1 1H5v2h14V4h-3.5l-1-1zM18 7H6v12c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7z"/></svg>
           <span data-i18n="dbClear">Clear</span>
         </button>
       </div>
