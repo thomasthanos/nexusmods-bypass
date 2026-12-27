@@ -2040,6 +2040,66 @@
   "dbLevelAll": {
     "message": "Wszystkie"
   },
+  "dbErrors": {
+    "message": "Błędy"
+  },
+  "dbWarnings": {
+    "message": "Ostrzeżenia"
+  },
+  "dbInfo": {
+    "message": "Informacje"
+  },
+  "dbDetails": {
+    "message": "Szczegóły"
+  },
+  "dbComponent": {
+    "message": "Strona"
+  },
+  "dbAllComponents": {
+    "message": "Wszystkie strony"
+  },
+  "dbAttempt": {
+    "message": "Próba"
+  },
+  "dbAllAttempts": {
+    "message": "Wszystkie próby"
+  },
+  "dbTime": {
+    "message": "Czas"
+  },
+  "dbMessage": {
+    "message": "Komunikat"
+  },
+  "dbResume": {
+    "message": "Wznów"
+  },
+  "dbCopyEntry": {
+    "message": "Kopiuj ten wiersz"
+  },
+  "dbHint": {
+    "message": "Kliknij wiersz, aby go skopiować. Naciśnij /, aby wyszukać."
+  },
+  "dbClearSearch": {
+    "message": "Wyczyść wyszukiwanie"
+  },
+  "dbNoMatch": {
+    "message": "Nic nie pasuje do filtrów."
+  },
+  "dbProblems": {
+    "message": "Ostatnie problemy"
+  },
+  "dbShowSteps": {
+    "message": "Pokaż kroki"
+  },
+  "dbQueueFile": {
+    "message": "Nie pobrano pliku z kolekcji."
+  },
+  "dbFault": {
+    "message": "Coś poszło nie tak w rozszerzeniu."
+  },
+  "dbFaultFix": {
+    "message": "Jeśli to się powtórzy, wyślij raport o błędzie."
+  },
   "dbSearch": {
     "message": "Szukaj"
   },
@@ -2056,7 +2116,7 @@
     "message": "Wyczyść"
   },
   "dbClearConfirm": {
-    "message": "Wyczyścić dziennik debugowania?"
+    "message": "Wyczyścić dziennik debugowania i ostatnie problemy?"
   },
   "dbEmpty": {
     "message": "Brak wpisów."

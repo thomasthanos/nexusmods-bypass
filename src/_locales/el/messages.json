@@ -1864,13 +1864,73 @@
     "message": "Ζωντανά"
   },
   "dbOff": {
-    "message": "Τα αρχεία αποσφαλμάτωσης είναι απενεργοποιημένα. Ενεργοποίησε το \"Debug logs\" στις Ρυθμίσεις σελίδας."
+    "message": "Τα αρχεία αποσφαλμάτωσης είναι κλειστά. Ανοίξτε το «Debug logs» στις Ρυθμίσεις σελίδας για να καταγράφεται τι κάνει η επέκταση."
   },
   "dbLevel": {
     "message": "Επίπεδο"
   },
   "dbLevelAll": {
     "message": "Όλα"
+  },
+  "dbErrors": {
+    "message": "Σφάλματα"
+  },
+  "dbWarnings": {
+    "message": "Προειδοποιήσεις"
+  },
+  "dbInfo": {
+    "message": "Πληροφορίες"
+  },
+  "dbDetails": {
+    "message": "Λεπτομέρειες"
+  },
+  "dbComponent": {
+    "message": "Σελίδα"
+  },
+  "dbAllComponents": {
+    "message": "Όλες οι σελίδες"
+  },
+  "dbAttempt": {
+    "message": "Προσπάθεια"
+  },
+  "dbAllAttempts": {
+    "message": "Όλες οι προσπάθειες"
+  },
+  "dbTime": {
+    "message": "Ώρα"
+  },
+  "dbMessage": {
+    "message": "Μήνυμα"
+  },
+  "dbResume": {
+    "message": "Συνέχεια"
+  },
+  "dbCopyEntry": {
+    "message": "Αντιγραφή γραμμής"
+  },
+  "dbHint": {
+    "message": "Κάντε κλικ σε μια γραμμή για να την αντιγράψετε. Πατήστε / για αναζήτηση."
+  },
+  "dbClearSearch": {
+    "message": "Καθαρισμός αναζήτησης"
+  },
+  "dbNoMatch": {
+    "message": "Δεν ταιριάζει τίποτα με τα φίλτρα."
+  },
+  "dbProblems": {
+    "message": "Τελευταία προβλήματα"
+  },
+  "dbShowSteps": {
+    "message": "Δείτε τα βήματα"
+  },
+  "dbQueueFile": {
+    "message": "Ένα αρχείο ενός collection δεν κατέβηκε."
+  },
+  "dbFault": {
+    "message": "Κάτι πήγε στραβά μέσα στην επέκταση."
+  },
+  "dbFaultFix": {
+    "message": "Αν ξανασυμβεί, στείλτε αναφορά σφάλματος."
   },
   "dbSearch": {
     "message": "Αναζήτηση"
@@ -1888,7 +1948,7 @@
     "message": "Καθαρισμός"
   },
   "dbClearConfirm": {
-    "message": "Καθαρισμός του αρχείου αποσφαλμάτωσης;"
+    "message": "Να καθαριστούν το αρχείο αποσφαλμάτωσης και τα τελευταία προβλήματα;"
   },
   "dbEmpty": {
     "message": "Δεν υπάρχουν εγγραφές ακόμα."

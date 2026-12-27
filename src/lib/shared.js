@@ -1982,6 +1982,24 @@
     }
   }
 
+  // An extension page of its own (debug log, report): in the person's language, or in English when they chose it.
+  function localizePage(doc = document) {
+    return new Promise((resolve) => {
+      const apply = (result) => {
+        void chrome.runtime.lastError;
+        setForceEnglish((result?.[SETTINGS_KEY] || DEFAULTS).ForceEnglish);
+        applyI18nTo(doc);
+        doc.documentElement.lang = uiLocale();
+        resolve();
+      };
+      try {
+        chrome.storage.local.get(SETTINGS_KEY, apply);
+      } catch (_) {
+        apply(null);
+      }
+    });
+  }
+
   globalThis.NXTK = {
     SETTINGS_KEY,
     ERROR_LOG_KEY,
@@ -2122,7 +2140,8 @@
     t,
     tPlural,
     setForceEnglish,
-    applyI18nTo
+    applyI18nTo,
+    localizePage
   };
 
   // The popup, report, debug-log and setup pages load this file first. Their uncaught errors and unhandled

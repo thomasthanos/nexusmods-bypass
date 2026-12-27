@@ -11,11 +11,10 @@
   --tx: #f3f3f8;
   --tx-bright: #ffffff;
   --mu: #8e94a5;
-  --mu-dim: #646a7c;
+  --mu-dim: #7f8698;
   --ac: #d98f40;
   --ac-hover: #ecaa5a;
   --ac-soft: rgba(217, 143, 64, 0.14);
-  --ac-glow: 0 0 24px rgba(217, 143, 64, 0.25);
   --err: #ff5c5c;
   --err-bg: rgba(255, 92, 92, 0.12);
   --err-border: rgba(255, 92, 92, 0.35);
@@ -36,6 +35,8 @@
 
 body {
   margin: 0;
+  /* Chrome gives the body of an extension page a font and 75% size of its own. */
+  font: inherit;
   background: var(--bg);
   background-image:
     radial-gradient(circle at 50% -10%, rgba(217, 143, 64, 0.08), transparent 45%),
@@ -59,9 +60,7 @@ body {
   justify-content: space-between;
   gap: 16px;
   padding: 12px max(20px, calc((100vw - 1440px) / 2));
-  background: rgba(16, 19, 27, 0.88);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  background: var(--bg-deep);
   border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
@@ -233,6 +232,56 @@ body {
 .db-btn-enable:hover {
   background: linear-gradient(180deg, #f7ba6d, #e3963d);
   box-shadow: 0 0 16px rgba(217, 143, 64, 0.4);
+}
+
+/* Recent problems: what failed, why, and what to do about it */
+.db-problems {
+  margin: 0 0 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--sf-card);
+  overflow: hidden;
+}
+
+.db-problems-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.db-problems-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.db-problems-head a { text-decoration: none; }
+
+.db-problem-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 200px;
+  overflow: auto;
+}
+
+.db-problem {
+  display: grid;
+  grid-template-columns: 92px 1fr auto;
+  gap: 4px 12px;
+  align-items: start;
+  padding: 10px 14px;
+}
+
+.db-problem + .db-problem { border-top: 1px solid var(--line-light); }
+.db-problem time { color: var(--mu); font-size: 12px; line-height: 21px; }
+.db-problem p { margin: 0; font-size: 13.5px; overflow-wrap: anywhere; }
+.db-problem-text { font-weight: 600; }
+.db-problem-fix { color: #c9ccd8; }
+
+.db-problem .db-problem-line {
+  margin-top: 2px;
+  color: var(--mu-dim);
+  font: 11.5px/1.5 ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
 }
 
 /* Quick Filter Stat Pills */
@@ -471,6 +520,9 @@ select:focus, .db-search:focus {
   flex: none;
 }
 
+.db-btn .db-icon-resume, .db-btn.is-paused .db-icon-pause { display: none; }
+.db-btn.is-paused .db-icon-resume { display: block; }
+
 .db-btn-toggle.is-paused {
   background: rgba(245, 158, 11, 0.15);
   border-color: rgba(245, 158, 11, 0.4);
@@ -499,17 +551,8 @@ select:focus, .db-search:focus {
 }
 
 .db-hint {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--mu-dim);
-}
-
-.db-hint kbd {
-  font-family: inherit;
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid var(--line);
-  color: var(--mu);
 }
 
 /* Log Card & Viewer */
@@ -572,11 +615,38 @@ select:focus, .db-search:focus {
   border-bottom: 1px solid rgba(255, 255, 255, 0.035);
   transition: background 0.12s ease;
   position: relative;
+  cursor: pointer;
 }
 
 .db-row:hover {
   background: rgba(255, 255, 255, 0.03);
 }
+
+.db-row:focus-visible { outline-offset: -2px; }
+
+.db-day {
+  margin: 0;
+  padding: 6px 14px;
+  color: var(--mu);
+  background: var(--sf-card);
+  border-bottom: 1px solid var(--line);
+  font: 600 12px/1.5 -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+}
+
+/* The attempt a line belongs to, and the step it reached */
+.db-run, .db-step {
+  display: inline-block;
+  margin-right: 7px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--mu);
+  background: transparent;
+  font: 11px/17px ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+}
+
+.db-run { color: var(--ac-hover); border-color: var(--line-strong); cursor: pointer; }
+.db-run:hover { color: #1a1208; background: var(--ac); }
 
 .db-row time {
   color: var(--mu-dim);
@@ -661,19 +731,8 @@ select:focus, .db-search:focus {
   font-weight: 600;
 }
 
-.db-row-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  opacity: 0;
-  transition: opacity 0.15s ease;
-}
-
-.db-row:hover .db-row-actions {
-  opacity: 1;
-}
-
 .db-row-copy {
+  opacity: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -687,6 +746,8 @@ select:focus, .db-search:focus {
   cursor: pointer;
   transition: all 0.15s ease;
 }
+
+.db-row:hover .db-row-copy, .db-row:focus .db-row-copy { opacity: 1; }
 
 .db-row-copy:hover {
   background: var(--ac);
@@ -719,17 +780,15 @@ select:focus, .db-search:focus {
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%) translateY(0);
-  background: rgba(18, 22, 32, 0.95);
+  background: var(--sf-elevated);
   border: 1px solid var(--ac);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), 0 0 20px var(--ac-glow);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
   color: var(--tx-bright);
   padding: 8px 16px;
   border-radius: 999px;
   font-size: 12.5px;
   font-weight: 500;
   z-index: 9999;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   animation: db-toast-in 0.2s cubic-bezier(0.32, 0.72, 0.24, 1);
   pointer-events: none;
 }
@@ -747,20 +806,24 @@ select:focus, .db-search:focus {
   }
   .db-filters, .db-actions {
     width: 100%;
+    flex: none;
   }
 }
 
 @media (max-width: 720px) {
   .db { padding: 12px 14px; }
+  .db-brand-text, .db-brand-sep { display: none; }
   .db-log-head {
     grid-template-columns: 78px 50px 1fr;
   }
-  .db-col-page, .db-col-actions { display: none; }
+  .db-th-page, .db-th-copy, .db-hint { display: none; }
   .db-row {
     grid-template-columns: 78px 50px 1fr;
   }
   .db-page { display: none; }
-  .db-row-actions { display: none; }
+  .db-row-copy { display: none; }
+  .db-problem { grid-template-columns: 1fr; }
+  .db-problem .db-btn { justify-self: start; }
   .db-btn { flex: 1 1 auto; }
   .db-search-wrap { width: 100%; flex-basis: 100%; }
 }

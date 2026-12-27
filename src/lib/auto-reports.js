@@ -55,7 +55,16 @@
       return settings?.AutoErrorReports === true && settings?.PrivateDiagnostics !== true;
     }
 
-    async prepareDelivery(item) { return item.payload; }
+    // Cleaned once more on its way out: it can have waited since an older version stored it by its own rules.
+    async prepareDelivery({ payload }) {
+      const clean = (value, max) => this.kit.sanitizeDiagnosticText(value, max);
+      const { error = {}, diagnostics } = payload;
+      return { ...payload,
+        error: { ...error, context: clean(error.context, 160), message: clean(error.message, 300), action: clean(error.action, 160) },
+        ...(diagnostics ? { diagnostics: { ...diagnostics,
+          logs: (diagnostics.logs || []).map((line) => ({ ...line, text: clean(line.text, 400) })) } } : {}) };
+    }
+
     deliveryAllowed() { return true; }
     deliveryAccepted(result) { return result?.ok === true; }
 

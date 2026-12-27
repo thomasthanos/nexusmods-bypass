@@ -555,6 +555,11 @@ window.NexusExt = window.NexusExt || {};
     };
   }
 
+  // Whether a code has a text of its own here; displayText says "the download failed" for any other.
+  function hasText(code) {
+    return Object.hasOwn(DEFINITIONS, String(code || ''));
+  }
+
   function toLogMessage(error) {
     const { message, recovery } = displayText(error);
     return `${message} ${recovery}`.trim();
@@ -594,6 +599,7 @@ window.NexusExt = window.NexusExt || {};
     isBlocking,
     toLogMessage,
     displayText,
+    hasText,
     openReportIssue
   };
 })();

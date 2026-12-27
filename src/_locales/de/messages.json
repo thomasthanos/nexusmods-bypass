@@ -1872,6 +1872,66 @@
   "dbLevelAll": {
     "message": "Alle"
   },
+  "dbErrors": {
+    "message": "Fehler"
+  },
+  "dbWarnings": {
+    "message": "Warnungen"
+  },
+  "dbInfo": {
+    "message": "Info"
+  },
+  "dbDetails": {
+    "message": "Details"
+  },
+  "dbComponent": {
+    "message": "Seite"
+  },
+  "dbAllComponents": {
+    "message": "Alle Seiten"
+  },
+  "dbAttempt": {
+    "message": "Versuch"
+  },
+  "dbAllAttempts": {
+    "message": "Alle Versuche"
+  },
+  "dbTime": {
+    "message": "Uhrzeit"
+  },
+  "dbMessage": {
+    "message": "Meldung"
+  },
+  "dbResume": {
+    "message": "Fortsetzen"
+  },
+  "dbCopyEntry": {
+    "message": "Diese Zeile kopieren"
+  },
+  "dbHint": {
+    "message": "Klicken Sie auf eine Zeile, um sie zu kopieren. Mit / suchen Sie."
+  },
+  "dbClearSearch": {
+    "message": "Suche leeren"
+  },
+  "dbNoMatch": {
+    "message": "Nichts entspricht den Filtern."
+  },
+  "dbProblems": {
+    "message": "Letzte Probleme"
+  },
+  "dbShowSteps": {
+    "message": "Schritte anzeigen"
+  },
+  "dbQueueFile": {
+    "message": "Eine Datei einer Collection wurde nicht heruntergeladen."
+  },
+  "dbFault": {
+    "message": "In der Erweiterung ist etwas schiefgelaufen."
+  },
+  "dbFaultFix": {
+    "message": "Wenn es wieder passiert, senden Sie einen Fehlerbericht."
+  },
   "dbSearch": {
     "message": "Suchen"
   },
@@ -1888,7 +1948,7 @@
     "message": "Leeren"
   },
   "dbClearConfirm": {
-    "message": "Debug-Protokoll leeren?"
+    "message": "Debug-Protokoll und letzte Probleme löschen?"
   },
   "dbEmpty": {
     "message": "Noch keine Einträge."

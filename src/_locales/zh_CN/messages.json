@@ -1788,6 +1788,66 @@
   "dbLevelAll": {
     "message": "全部"
   },
+  "dbErrors": {
+    "message": "错误"
+  },
+  "dbWarnings": {
+    "message": "警告"
+  },
+  "dbInfo": {
+    "message": "信息"
+  },
+  "dbDetails": {
+    "message": "详细"
+  },
+  "dbComponent": {
+    "message": "页面"
+  },
+  "dbAllComponents": {
+    "message": "所有页面"
+  },
+  "dbAttempt": {
+    "message": "尝试"
+  },
+  "dbAllAttempts": {
+    "message": "所有尝试"
+  },
+  "dbTime": {
+    "message": "时间"
+  },
+  "dbMessage": {
+    "message": "消息"
+  },
+  "dbResume": {
+    "message": "继续"
+  },
+  "dbCopyEntry": {
+    "message": "复制此行"
+  },
+  "dbHint": {
+    "message": "点击一行即可复制。按 / 键搜索。"
+  },
+  "dbClearSearch": {
+    "message": "清除搜索"
+  },
+  "dbNoMatch": {
+    "message": "没有符合筛选条件的内容。"
+  },
+  "dbProblems": {
+    "message": "最近的问题"
+  },
+  "dbShowSteps": {
+    "message": "查看步骤"
+  },
+  "dbQueueFile": {
+    "message": "合集中的一个文件未能下载。"
+  },
+  "dbFault": {
+    "message": "扩展内部出现问题。"
+  },
+  "dbFaultFix": {
+    "message": "如果再次出现，请发送错误报告。"
+  },
   "dbSearch": {
     "message": "搜索"
   },
@@ -1804,7 +1864,7 @@
     "message": "清除"
   },
   "dbClearConfirm": {
-    "message": "清除调试日志？"
+    "message": "清除调试日志和最近的问题？"
   },
   "dbEmpty": {
     "message": "暂无条目。"

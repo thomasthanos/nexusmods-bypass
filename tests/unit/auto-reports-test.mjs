@@ -238,6 +238,19 @@ async function run() {
     for (const causeCode of ['FILE_VIRUS_INFECTED', 'FILE_SECURITY_CHECK_FAILED', 'FILE_BLOCKED', 'FILE_NO_SPACE', 'FILE_ACCESS_DENIED']) {
       assert.equal(await f.reporter.enqueue(f.entry({ code: 'queue_item_failed', causeCode })), false, `${causeCode} stays local`);
     }
+    // A report that waited since an older version, with weaker rules, is cleaned once more on its way out.
+    {
+      const old = fixture();
+      old.enable();
+      old.store[old.kit.SETTINGS_KEY].AutoReportDiagnostics = true;
+      old.store[old.KEY] = { pending: [{ fingerprint: 'x', createdAt: Date.UTC(2026, 9, 14, 11, 59), nextAt: 0, attempts: 0, payload: { schema: 1, kind: 'auto', version: '4.1.8', occurrences: 1,
+        error: { code: 'request_failed', context: 'saved to D:\\Jane\\mods', message: 'key=abcdefghijklmnop1234567890', action: '' },
+        diagnostics: { consent: 'extended-v1', logs: [{ at: new Date().toISOString(), level: 'info', page: 'mod', text: 'opened /mnt/Jane/x' }] } } }] };
+      await old.reporter.flush();
+      const body = JSON.stringify(old.sent[0]?.payload || {});
+      assert.match(body, /request_failed.*opened \[path\]/, 'the report and its lines are sent');
+      assert.doesNotMatch(body, /Jane|abcdefghij/, 'nothing private leaves with them');
+    }
     // A single download the connection dropped is told on its page, and says nothing about the extension.
     assert.equal(await f.reporter.enqueue(f.entry({ code: 'download_stopped', causeCode: 'NETWORK_FAILED' })), false, 'download_stopped stays local');
     await f.reporter.enqueue(f.entry()); await f.reporter.flush();

@@ -168,6 +168,16 @@ async function claimAutoReportPrompt(_payload, sender) {
   });
 }
 
+// What an older version stored was cleaned by its own rules; an update cleans it once more by these.
+async function cleanStoredLogs() {
+  const rewrite = (key, clean) => enqueueStorageTask(key, async () => {
+    const log = await storageGetLocal(key, [], { strict: true });
+    if (Array.isArray(log) && log.length) await storageSetLocal(key, log.map(clean));
+  });
+  await rewrite(NXTK.DEBUG_LOG_KEY, (line) => ({ ...line, text: NXTK.sanitizeDiagnosticText(line?.text, 400) }));
+  await rewrite(NXTK.ERROR_LOG_KEY, (entry) => ({ ...entry, ...NXTK.buildErrorEntry(entry) }));
+}
+
 function appendErrorLogEntry(entry) {
   return enqueueStorageTask(NXTK.ERROR_LOG_KEY, async () => {
     const stored = await storageGetLocal(NXTK.ERROR_LOG_KEY, [], { strict: true });
@@ -190,6 +200,7 @@ function appendErrorLogEntry(entry) {
         action: entry.action || candidate.action,
         url: entry.url || candidate.url
       };
+      if (entry.run) log[index].run = entry.run;
       if (entry.fileIdentity) log[index].fileIdentity = entry.fileIdentity;
       else delete log[index].fileIdentity;
       await storageSetLocal(NXTK.ERROR_LOG_KEY, log);
@@ -353,11 +364,11 @@ const STORAGE_HANDLERS = {
     });
   },
 
+  // The debug page's Clear: its lines, and the recent problems it lists above them.
   async DEBUG_LOG_CLEAR() {
-    return enqueueStorageTask(NXTK.DEBUG_LOG_KEY, async () => {
-      await storageSetLocal(NXTK.DEBUG_LOG_KEY, []);
-      return { ok: true };
-    });
+    await Promise.all([NXTK.DEBUG_LOG_KEY, NXTK.ERROR_LOG_KEY]
+      .map((key) => enqueueStorageTask(key, () => storageSetLocal(key, []))));
+    return { ok: true };
   },
 
   async NDC_HISTORY_ADD(payload) {
@@ -4465,7 +4476,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 chrome.runtime.onInstalled.addListener((details) => {
   // An update or reload mid-run restarts the worker with no memory of the download-popup state.
   syncDownloadUi({ immediate: true });
-  if (details?.reason === 'update') armAutoReportPrompt().catch(() => undefined);
+  if (details?.reason === 'update') {
+    armAutoReportPrompt().catch(() => undefined);
+    cleanStoredLogs().catch((cause) => recordBackgroundError('clean stored logs', cause));
+  }
   if (details?.reason === 'install') {
     createBrowserTab({ url: chrome.runtime.getURL('onboarding/welcome.html') })
       .catch((error) => recordBackgroundError('onInstalled welcome', error.message));

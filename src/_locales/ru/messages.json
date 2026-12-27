@@ -2040,6 +2040,66 @@
   "dbLevelAll": {
     "message": "Все"
   },
+  "dbErrors": {
+    "message": "Ошибки"
+  },
+  "dbWarnings": {
+    "message": "Предупреждения"
+  },
+  "dbInfo": {
+    "message": "Сведения"
+  },
+  "dbDetails": {
+    "message": "Подробности"
+  },
+  "dbComponent": {
+    "message": "Страница"
+  },
+  "dbAllComponents": {
+    "message": "Все страницы"
+  },
+  "dbAttempt": {
+    "message": "Попытка"
+  },
+  "dbAllAttempts": {
+    "message": "Все попытки"
+  },
+  "dbTime": {
+    "message": "Время"
+  },
+  "dbMessage": {
+    "message": "Сообщение"
+  },
+  "dbResume": {
+    "message": "Продолжить"
+  },
+  "dbCopyEntry": {
+    "message": "Копировать эту строку"
+  },
+  "dbHint": {
+    "message": "Нажмите на строку, чтобы скопировать её. Клавиша / открывает поиск."
+  },
+  "dbClearSearch": {
+    "message": "Очистить поиск"
+  },
+  "dbNoMatch": {
+    "message": "Нет строк, подходящих под фильтры."
+  },
+  "dbProblems": {
+    "message": "Последние проблемы"
+  },
+  "dbShowSteps": {
+    "message": "Показать шаги"
+  },
+  "dbQueueFile": {
+    "message": "Один файл коллекции не скачался."
+  },
+  "dbFault": {
+    "message": "Что-то пошло не так внутри расширения."
+  },
+  "dbFaultFix": {
+    "message": "Если это повторится, отправьте отчёт об ошибке."
+  },
   "dbSearch": {
     "message": "Поиск"
   },
@@ -2056,7 +2116,7 @@
     "message": "Очистить"
   },
   "dbClearConfirm": {
-    "message": "Очистить журнал отладки?"
+    "message": "Очистить журнал отладки и последние проблемы?"
   },
   "dbEmpty": {
     "message": "Записей пока нет."

@@ -1788,6 +1788,66 @@
   "dbLevelAll": {
     "message": "すべて"
   },
+  "dbErrors": {
+    "message": "エラー"
+  },
+  "dbWarnings": {
+    "message": "警告"
+  },
+  "dbInfo": {
+    "message": "情報"
+  },
+  "dbDetails": {
+    "message": "詳細"
+  },
+  "dbComponent": {
+    "message": "ページ"
+  },
+  "dbAllComponents": {
+    "message": "すべてのページ"
+  },
+  "dbAttempt": {
+    "message": "試行"
+  },
+  "dbAllAttempts": {
+    "message": "すべての試行"
+  },
+  "dbTime": {
+    "message": "時刻"
+  },
+  "dbMessage": {
+    "message": "メッセージ"
+  },
+  "dbResume": {
+    "message": "再開"
+  },
+  "dbCopyEntry": {
+    "message": "この行をコピー"
+  },
+  "dbHint": {
+    "message": "行をクリックするとコピーします。/ キーで検索できます。"
+  },
+  "dbClearSearch": {
+    "message": "検索をクリア"
+  },
+  "dbNoMatch": {
+    "message": "フィルターに一致する行はありません。"
+  },
+  "dbProblems": {
+    "message": "最近の問題"
+  },
+  "dbShowSteps": {
+    "message": "手順を表示"
+  },
+  "dbQueueFile": {
+    "message": "コレクションのファイルを1つダウンロードできませんでした。"
+  },
+  "dbFault": {
+    "message": "拡張機能の内部で問題が発生しました。"
+  },
+  "dbFaultFix": {
+    "message": "再び起きる場合は、バグレポートを送信してください。"
+  },
   "dbSearch": {
     "message": "検索"
   },
@@ -1804,7 +1864,7 @@
     "message": "消去"
   },
   "dbClearConfirm": {
-    "message": "デバッグログを消去しますか？"
+    "message": "デバッグログと最近の問題を消去しますか？"
   },
   "dbEmpty": {
     "message": "まだ項目がありません。"

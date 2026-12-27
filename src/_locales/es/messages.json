@@ -1872,6 +1872,66 @@
   "dbLevelAll": {
     "message": "Todos"
   },
+  "dbErrors": {
+    "message": "Errores"
+  },
+  "dbWarnings": {
+    "message": "Advertencias"
+  },
+  "dbInfo": {
+    "message": "Información"
+  },
+  "dbDetails": {
+    "message": "Detalles"
+  },
+  "dbComponent": {
+    "message": "Página"
+  },
+  "dbAllComponents": {
+    "message": "Todas las páginas"
+  },
+  "dbAttempt": {
+    "message": "Intento"
+  },
+  "dbAllAttempts": {
+    "message": "Todos los intentos"
+  },
+  "dbTime": {
+    "message": "Hora"
+  },
+  "dbMessage": {
+    "message": "Mensaje"
+  },
+  "dbResume": {
+    "message": "Continuar"
+  },
+  "dbCopyEntry": {
+    "message": "Copiar esta línea"
+  },
+  "dbHint": {
+    "message": "Haz clic en una línea para copiarla. Pulsa / para buscar."
+  },
+  "dbClearSearch": {
+    "message": "Borrar la búsqueda"
+  },
+  "dbNoMatch": {
+    "message": "Nada coincide con los filtros."
+  },
+  "dbProblems": {
+    "message": "Problemas recientes"
+  },
+  "dbShowSteps": {
+    "message": "Ver sus pasos"
+  },
+  "dbQueueFile": {
+    "message": "No se descargó un archivo de una colección."
+  },
+  "dbFault": {
+    "message": "Algo falló dentro de la extensión."
+  },
+  "dbFaultFix": {
+    "message": "Si vuelve a pasar, envía un informe de error."
+  },
   "dbSearch": {
     "message": "Buscar"
   },
@@ -1888,7 +1948,7 @@
     "message": "Borrar"
   },
   "dbClearConfirm": {
-    "message": "¿Borrar el registro de depuración?"
+    "message": "¿Borrar el registro de depuración y los problemas recientes?"
   },
   "dbEmpty": {
     "message": "Aún no hay entradas."

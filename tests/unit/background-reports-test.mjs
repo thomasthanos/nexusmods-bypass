@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {
-  messageListeners, context, NXTK, storageSetLocal, storageGetLocal, appendErrorLogEntry, NDC_JOBS_KEY,
+  messageListeners, installedListeners, context, NXTK, storageSetLocal, storageGetLocal, appendErrorLogEntry, NDC_JOBS_KEY,
   recordQueueItemFailure
 } from './helpers/background-harness.mjs';
 
@@ -327,6 +327,29 @@ async function queueFailureLogKeepsDistinctFaults() {
   }
 }
 
+// Lines and errors stored by 4.1.8 were cleaned by its rules, which left a path's folders and a profile name in
+// them. The update to a version with stricter rules cleans them once, and keeps what the log needs.
+async function anUpdateCleansWhatIsStored() {
+  const N = context.NXTK;
+  const at = Date.now() - 1000;
+  await storageSetLocal(N.DEBUG_LOG_KEY, [{ at, level: 'warn', page: 'mod', run: 'A-7K2F', text: 'saved to D:\\Jane\\mods\\SkyUI.7z' }]);
+  await storageSetLocal(N.ERROR_LOG_KEY, [{ at, lastAt: at + 5, count: 3, code: 'request_failed', status: 500,
+    technicalMessage: 'from https://www.nexusmods.com/profile/JaneDoe at D:\\Jane\\x', stack: '', userMessage: '', context: 'Loading', url: '' }]);
+  installedListeners[0]({ reason: 'chrome_update' });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.match((await storageGetLocal(N.DEBUG_LOG_KEY, []))[0].text, /Jane/, 'a browser update changes no rules');
+  installedListeners[0]({ reason: 'update', previousVersion: '4.1.8' });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const [line] = await storageGetLocal(N.DEBUG_LOG_KEY, []);
+  const [entry] = await storageGetLocal(N.ERROR_LOG_KEY, []);
+  assert.doesNotMatch(JSON.stringify([line, entry]), /Jane/);
+  assert.deepEqual([line.at, line.level, line.run], [at, 'warn', 'A-7K2F']);
+  assert.deepEqual([entry.at, entry.lastAt, entry.count, entry.code, entry.status], [at, at + 5, 3, 'request_failed', 500]);
+  // Clear on the debug page takes the lines and the problems it lists.
+  await context.__STORAGE_HANDLERS.DEBUG_LOG_CLEAR();
+  assert.deepEqual([await storageGetLocal(N.DEBUG_LOG_KEY, null), await storageGetLocal(N.ERROR_LOG_KEY, null)], [[], []]);
+}
+
 Promise.resolve()
   .then(reportDetailsOpenInSourceWindow)
   .then(errorLogCollapsing)
@@ -334,5 +357,6 @@ Promise.resolve()
   .then(debugLogAndAutoReports)
   .then(debugClearWaitsForPendingAppends)
   .then(queueFailureLogKeepsDistinctFaults)
+  .then(anUpdateCleansWhatIsStored)
   .then(() => console.log('background.js report behavior OK'))
   .catch((error) => { console.error(error); process.exitCode = 1; });

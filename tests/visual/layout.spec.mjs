@@ -693,26 +693,64 @@ test('report workspace: responsive layout and Greek text fit without overflow', 
   await page.close();
 });
 
-test('debug log page: live view, level filter, safe text, clear and no overflow', async () => {
+test('debug log page: problems in words, filters, copying, pause, clear and no overflow', async () => {
   const worker = await serviceWorker(context);
   const id = new URL(worker.url()).host;
   const page = await context.newPage();
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(`chrome-extension://${id}/debug-page/debug.html`);
-  await page.evaluate(() => new Promise((r) => globalThis.chrome.storage.local.set({ nxtk_debug_log: [
+  // What is copied is noted here: a test may not read the clipboard of an extension page.
+  await page.evaluate(() => { navigator.clipboard.writeText = async (text) => { window.copied = text; }; });
+  await page.evaluate(() => new Promise((r) => globalThis.chrome.storage.local.set({ nxtk_error_log: [
+    { at: Date.now() - 3000, code: 'queue_item_failed', causeCode: 'timeout', status: 504, run: 'A-7K2F', context: 'Downloading queued file 42 for game 1704 (timeout, all)', technicalMessage: 'page HTTP 504' }
+  ], nxtk_debug_log: [
     { at: Date.now(), level: 'info', page: 'mod', text: 'hello <img src=x onerror=alert(1)>' },
-    { at: Date.now(), level: 'error', page: 'worker', text: 'request_failed 503' }
+    { at: Date.now(), level: 'debug', page: 'mod', text: 'saved to C:\\Users\\Jane\\Downloads\\x.zip' },
+    { at: Date.now(), level: 'error', page: 'collection', text: 'file 42 failed: timeout', run: 'A-7K2F', stage: 'failed', ms: 1205, dest: 'browser' }
   ] }, r)));
-  await expect(page.locator('.db-row')).toHaveCount(2);
+  const rows = page.locator('.db-row');
+  await expect(rows).toHaveCount(3);
   await expect(page.locator('.db-log img')).toHaveCount(0);
-  await page.selectOption('#dbLevelFilter', 'error');
-  await expect(page.locator('.db-row')).toHaveCount(1);
-  await page.selectOption('#dbLevelFilter', 'all');
-  // Live: a new entry written by the background appears without reloading.
-  await page.evaluate(() => new Promise((r) => globalThis.chrome.storage.local.get('nxtk_debug_log', (o) => globalThis.chrome.storage.local.set({ nxtk_debug_log: [...o.nxtk_debug_log, { at: Date.now(), level: 'warn', page: 'mod', text: 'later' }] }, r))));
-  await expect(page.locator('.db-row')).toHaveCount(3);
+  await expect(page.locator('#dbLog'), 'a line an older version stored is cleaned before it is shown').not.toContainText('Jane');
+  // What went wrong is said in words, with what to do, and leads to its own steps.
+  await expect(page.locator('.db-problem')).toHaveCount(1);
+  await expect(page.locator('.db-problem-text')).toHaveText('A file of a collection was not downloaded. Nexus Mods took too long to respond.');
+  await expect(page.locator('.db-problem-fix')).toHaveText('Check your connection, then retry.');
+  await page.locator('.db-problem .db-btn').click();
+  await expect(rows).toHaveCount(1);
+  await expect(page.locator('#dbRunFilter')).toHaveValue('A-7K2F');
+  await page.selectOption('#dbRunFilter', 'all');
+  // A level shows that level; two of them show both.
+  await page.locator('.db-stat-debug').click();
+  await expect(rows).toHaveCount(1);
+  await page.locator('.db-stat-error').click();
+  await expect(rows).toHaveCount(2);
+  await expect(page.locator('.db-stat-error')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('.db-stat-pill[data-level="all"]').click();
+  await expect(rows).toHaveCount(3);
+  // A click on a line copies it, and so does Enter once the arrow keys are on it.
+  const clipboard = () => page.evaluate(() => window.copied);
+  await rows.nth(2).locator('time').click();
+  await expect(page.locator('#dbToast')).toBeVisible();
+  expect(await clipboard()).toMatch(/Z ERROR \[collection\] \[A-7K2F failed 1205ms browser\] file 42 failed: timeout$/);
+  await page.locator('#dbLog').focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect.poll(clipboard).toMatch(/INFO \[mod\] hello <img/);
+  // The buttons keep their icons beside their text.
+  await expect(page.locator('.db-actions .db-btn svg:visible')).toHaveCount(5);
+  // Live: a new entry written by the background appears without reloading; paused, it waits for Continue.
+  const append = (text) => page.evaluate((line) => new Promise((r) => globalThis.chrome.storage.local.get('nxtk_debug_log', (o) => globalThis.chrome.storage.local.set({ nxtk_debug_log: [...o.nxtk_debug_log, { at: Date.now(), level: 'warn', page: 'mod', text: line }] }, r))), text);
+  await page.locator('#dbPauseFeed').click();
+  await expect(page.locator('#dbPauseLabel')).toHaveText('Continue');
+  await append('later');
+  await expect(rows).toHaveCount(3);
+  await page.locator('#dbPauseFeed').click();
+  await expect(rows).toHaveCount(4);
   await page.fill('#dbSearch', 'later');
-  await expect(page.locator('.db-row')).toHaveCount(1);
+  await expect(rows).toHaveCount(1);
+  await page.fill('#dbSearch', 'no such line');
+  await expect(page.locator('#dbEmpty')).toHaveText('Nothing matches the filters.');
   await page.fill('#dbSearch', '');
   const download = page.waitForEvent('download');
   await page.click('#dbExportJson');
@@ -725,8 +763,9 @@ test('debug log page: live view, level filter, safe text, clear and no overflow'
   }
   page.once('dialog', (d) => d.accept());
   await page.click('#dbClear');
-  await expect(page.locator('.db-row')).toHaveCount(0);
-  await expect(page.locator('#dbEmpty')).toBeVisible();
+  await expect(rows).toHaveCount(0);
+  await expect(page.locator('#dbEmpty')).toHaveText('No entries yet.');
+  await expect(page.locator('#dbProblems')).toBeHidden();
   await page.close();
 });
 

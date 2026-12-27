@@ -1872,6 +1872,66 @@
   "dbLevelAll": {
     "message": "Tümü"
   },
+  "dbErrors": {
+    "message": "Hatalar"
+  },
+  "dbWarnings": {
+    "message": "Uyarılar"
+  },
+  "dbInfo": {
+    "message": "Bilgi"
+  },
+  "dbDetails": {
+    "message": "Ayrıntılar"
+  },
+  "dbComponent": {
+    "message": "Sayfa"
+  },
+  "dbAllComponents": {
+    "message": "Tüm sayfalar"
+  },
+  "dbAttempt": {
+    "message": "Deneme"
+  },
+  "dbAllAttempts": {
+    "message": "Tüm denemeler"
+  },
+  "dbTime": {
+    "message": "Saat"
+  },
+  "dbMessage": {
+    "message": "Mesaj"
+  },
+  "dbResume": {
+    "message": "Devam et"
+  },
+  "dbCopyEntry": {
+    "message": "Bu satırı kopyala"
+  },
+  "dbHint": {
+    "message": "Kopyalamak için bir satıra tıklayın. Aramak için / tuşuna basın."
+  },
+  "dbClearSearch": {
+    "message": "Aramayı temizle"
+  },
+  "dbNoMatch": {
+    "message": "Filtrelerle eşleşen bir şey yok."
+  },
+  "dbProblems": {
+    "message": "Son sorunlar"
+  },
+  "dbShowSteps": {
+    "message": "Adımları göster"
+  },
+  "dbQueueFile": {
+    "message": "Bir koleksiyondaki bir dosya indirilemedi."
+  },
+  "dbFault": {
+    "message": "Eklentinin içinde bir sorun oluştu."
+  },
+  "dbFaultFix": {
+    "message": "Tekrar olursa hata raporu gönderin."
+  },
   "dbSearch": {
     "message": "Ara"
   },
@@ -1888,7 +1948,7 @@
     "message": "Temizle"
   },
   "dbClearConfirm": {
-    "message": "Hata ayıklama günlüğü temizlensin mi?"
+    "message": "Hata ayıklama günlüğü ve son sorunlar temizlensin mi?"
   },
   "dbEmpty": {
     "message": "Henüz kayıt yok."

@@ -278,9 +278,8 @@
     }
   }
 
-  document.addEventListener('DOMContentLoaded', () => {
-    NXTK.applyI18nTo?.(document);
-    document.documentElement.lang = chrome.i18n.getUILanguage();
+  document.addEventListener('DOMContentLoaded', async () => {
+    await NXTK.localizePage(document);
     $('rpVersion').textContent = `v${chrome.runtime.getManifest().version}`;
     applyRelayState();
     $('rpForm').addEventListener('submit', (event) => { event.preventDefault(); send(); });

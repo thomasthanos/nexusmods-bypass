@@ -1788,6 +1788,66 @@
   "dbLevelAll": {
     "message": "전체"
   },
+  "dbErrors": {
+    "message": "오류"
+  },
+  "dbWarnings": {
+    "message": "경고"
+  },
+  "dbInfo": {
+    "message": "정보"
+  },
+  "dbDetails": {
+    "message": "세부 정보"
+  },
+  "dbComponent": {
+    "message": "페이지"
+  },
+  "dbAllComponents": {
+    "message": "모든 페이지"
+  },
+  "dbAttempt": {
+    "message": "시도"
+  },
+  "dbAllAttempts": {
+    "message": "모든 시도"
+  },
+  "dbTime": {
+    "message": "시간"
+  },
+  "dbMessage": {
+    "message": "메시지"
+  },
+  "dbResume": {
+    "message": "계속"
+  },
+  "dbCopyEntry": {
+    "message": "이 줄 복사"
+  },
+  "dbHint": {
+    "message": "줄을 클릭하면 복사됩니다. / 키로 검색하세요."
+  },
+  "dbClearSearch": {
+    "message": "검색 지우기"
+  },
+  "dbNoMatch": {
+    "message": "필터와 일치하는 항목이 없습니다."
+  },
+  "dbProblems": {
+    "message": "최근 문제"
+  },
+  "dbShowSteps": {
+    "message": "단계 보기"
+  },
+  "dbQueueFile": {
+    "message": "컬렉션의 파일 하나를 다운로드하지 못했습니다."
+  },
+  "dbFault": {
+    "message": "확장 프로그램 내부에서 문제가 발생했습니다."
+  },
+  "dbFaultFix": {
+    "message": "다시 발생하면 버그 보고서를 보내 주세요."
+  },
   "dbSearch": {
     "message": "검색"
   },
@@ -1804,7 +1864,7 @@
     "message": "지우기"
   },
   "dbClearConfirm": {
-    "message": "디버그 로그를 지울까요?"
+    "message": "디버그 로그와 최근 문제를 지울까요?"
   },
   "dbEmpty": {
     "message": "아직 항목이 없습니다."

@@ -1872,6 +1872,66 @@
   "dbLevelAll": {
     "message": "Tous"
   },
+  "dbErrors": {
+    "message": "Erreurs"
+  },
+  "dbWarnings": {
+    "message": "Avertissements"
+  },
+  "dbInfo": {
+    "message": "Infos"
+  },
+  "dbDetails": {
+    "message": "Détails"
+  },
+  "dbComponent": {
+    "message": "Page"
+  },
+  "dbAllComponents": {
+    "message": "Toutes les pages"
+  },
+  "dbAttempt": {
+    "message": "Tentative"
+  },
+  "dbAllAttempts": {
+    "message": "Toutes les tentatives"
+  },
+  "dbTime": {
+    "message": "Heure"
+  },
+  "dbMessage": {
+    "message": "Message"
+  },
+  "dbResume": {
+    "message": "Reprendre"
+  },
+  "dbCopyEntry": {
+    "message": "Copier cette ligne"
+  },
+  "dbHint": {
+    "message": "Cliquez sur une ligne pour la copier. Appuyez sur / pour rechercher."
+  },
+  "dbClearSearch": {
+    "message": "Effacer la recherche"
+  },
+  "dbNoMatch": {
+    "message": "Rien ne correspond aux filtres."
+  },
+  "dbProblems": {
+    "message": "Problèmes récents"
+  },
+  "dbShowSteps": {
+    "message": "Voir les étapes"
+  },
+  "dbQueueFile": {
+    "message": "Un fichier d'une collection n'a pas été téléchargé."
+  },
+  "dbFault": {
+    "message": "Un problème est survenu dans l'extension."
+  },
+  "dbFaultFix": {
+    "message": "Si cela se reproduit, envoyez un rapport de bug."
+  },
   "dbSearch": {
     "message": "Rechercher"
   },
@@ -1888,7 +1948,7 @@
     "message": "Effacer"
   },
   "dbClearConfirm": {
-    "message": "Effacer le journal de débogage ?"
+    "message": "Effacer le journal de débogage et les problèmes récents ?"
   },
   "dbEmpty": {
     "message": "Aucune entrée pour l’instant."

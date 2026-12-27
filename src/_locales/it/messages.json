@@ -1872,6 +1872,66 @@
   "dbLevelAll": {
     "message": "Tutti"
   },
+  "dbErrors": {
+    "message": "Errori"
+  },
+  "dbWarnings": {
+    "message": "Avvisi"
+  },
+  "dbInfo": {
+    "message": "Informazioni"
+  },
+  "dbDetails": {
+    "message": "Dettagli"
+  },
+  "dbComponent": {
+    "message": "Pagina"
+  },
+  "dbAllComponents": {
+    "message": "Tutte le pagine"
+  },
+  "dbAttempt": {
+    "message": "Tentativo"
+  },
+  "dbAllAttempts": {
+    "message": "Tutti i tentativi"
+  },
+  "dbTime": {
+    "message": "Ora"
+  },
+  "dbMessage": {
+    "message": "Messaggio"
+  },
+  "dbResume": {
+    "message": "Riprendi"
+  },
+  "dbCopyEntry": {
+    "message": "Copia questa riga"
+  },
+  "dbHint": {
+    "message": "Fai clic su una riga per copiarla. Premi / per cercare."
+  },
+  "dbClearSearch": {
+    "message": "Cancella la ricerca"
+  },
+  "dbNoMatch": {
+    "message": "Nessun risultato con questi filtri."
+  },
+  "dbProblems": {
+    "message": "Problemi recenti"
+  },
+  "dbShowSteps": {
+    "message": "Mostra i passaggi"
+  },
+  "dbQueueFile": {
+    "message": "Un file di una collection non è stato scaricato."
+  },
+  "dbFault": {
+    "message": "Qualcosa è andato storto nell'estensione."
+  },
+  "dbFaultFix": {
+    "message": "Se succede di nuovo, invia una segnalazione."
+  },
   "dbSearch": {
     "message": "Cerca"
   },
@@ -1888,7 +1948,7 @@
     "message": "Cancella"
   },
   "dbClearConfirm": {
-    "message": "Cancellare il log di debug?"
+    "message": "Cancellare il log di debug e i problemi recenti?"
   },
   "dbEmpty": {
     "message": "Nessuna voce."

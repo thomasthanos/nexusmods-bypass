@@ -2222,6 +2222,86 @@
     "message": "All",
     "description": "Debug log page."
   },
+  "dbErrors": {
+    "message": "Errors",
+    "description": "Debug page: filter button for lines of level error."
+  },
+  "dbWarnings": {
+    "message": "Warnings",
+    "description": "Debug page: filter button for warnings."
+  },
+  "dbInfo": {
+    "message": "Info",
+    "description": "Debug page: filter button for ordinary lines."
+  },
+  "dbDetails": {
+    "message": "Details",
+    "description": "Debug page: filter button for lines of level debug, the finest ones."
+  },
+  "dbComponent": {
+    "message": "Page",
+    "description": "Debug page: the page or part of the extension a line came from."
+  },
+  "dbAllComponents": {
+    "message": "All pages",
+    "description": "Debug page: no filter by page."
+  },
+  "dbAttempt": {
+    "message": "Attempt",
+    "description": "Debug page: one start of a download, a file or a whole collection, with a short code such as A-7K2F."
+  },
+  "dbAllAttempts": {
+    "message": "All attempts",
+    "description": "Debug page: no filter by attempt."
+  },
+  "dbTime": {
+    "message": "Time",
+    "description": "Debug page: column heading."
+  },
+  "dbMessage": {
+    "message": "Message",
+    "description": "Debug page: column heading."
+  },
+  "dbResume": {
+    "message": "Continue",
+    "description": "Debug page: the button that shows new lines again after Pause."
+  },
+  "dbCopyEntry": {
+    "message": "Copy this line",
+    "description": "Debug page: button on a line."
+  },
+  "dbHint": {
+    "message": "Click a line to copy it. Press / to search.",
+    "description": "Debug page: hint above the lines. Keep the / as it is: it is a key."
+  },
+  "dbClearSearch": {
+    "message": "Clear the search",
+    "description": "Debug page: button inside the search field."
+  },
+  "dbNoMatch": {
+    "message": "Nothing matches the filters.",
+    "description": "Debug page: there are lines, and the filters hide them all."
+  },
+  "dbProblems": {
+    "message": "Recent problems",
+    "description": "Debug page: heading of the list of recorded errors in plain words."
+  },
+  "dbShowSteps": {
+    "message": "Show its steps",
+    "description": "Debug page: button on a problem; shows only the log lines of that attempt."
+  },
+  "dbQueueFile": {
+    "message": "A file of a collection was not downloaded.",
+    "description": "Debug page: a file of a collection failed. The reason follows as a sentence of its own."
+  },
+  "dbFault": {
+    "message": "Something went wrong inside the extension.",
+    "description": "Debug page: an error in the extension's own code."
+  },
+  "dbFaultFix": {
+    "message": "If it happens again, send a bug report.",
+    "description": "Debug page: what to do about an error in the extension's own code."
+  },
   "dbSearch": {
     "message": "Search",
     "description": "Debug log page."
@@ -2243,7 +2323,7 @@
     "description": "Debug log page."
   },
   "dbClearConfirm": {
-    "message": "Clear the debug log?",
+    "message": "Clear the debug log and the recent problems?",
     "description": "Debug log page."
   },
   "dbEmpty": {
