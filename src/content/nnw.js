@@ -3613,9 +3613,9 @@ div.nxtk-nexus-panel{position:relative;isolation:isolate;box-sizing:border-box;w
   function upsellBlocker() {
     syncDownloadModals();
     if (!cfg.HidePremiumUpsells) return;
+    startPremiumObserver();
     applyUpsellHiding(document);
     document.querySelectorAll('mod-file-download').forEach(hideCardUpsells);
-    startPremiumObserver();
   }
 
   const UPSELL_FLUSH_DEBOUNCE_MS = 100;
@@ -3665,7 +3665,14 @@ div.nxtk-nexus-panel{position:relative;isolation:isolate;box-sizing:border-box;w
     premiumObserver = new MutationObserver((mutations) => {
       let queued = false;
       for (const mutation of mutations) {
-        for (const node of mutation.addedNodes) {
+        let nodes = mutation.addedNodes;
+        // Nexus wrote the classes of a hidden element anew and ours went with them: it is looked at again.
+        if (mutation.type === 'attributes') {
+          if (!mutation.target.dataset.nxtkUpsellHidden || mutation.target.matches('.nxtk-upsell-hidden, .nxtk-ad-hidden')) continue;
+          giveBackUpsellElement(mutation.target);
+          nodes = [mutation.target];
+        }
+        for (const node of nodes) {
           if (node.nodeType !== 1) continue;
           if (node.closest && node.closest("[id^=\"nxtk-\"], .nxtk-deck")) continue;
 
@@ -3710,6 +3717,18 @@ div.nxtk-nexus-panel{position:relative;isolation:isolate;box-sizing:border-box;w
     });
     el.classList.add(className);
     el.setAttribute("aria-hidden", "true");
+    premiumObserver?.observe(el, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  function giveBackUpsellElement(el) {
+    let saved = null;
+    try { saved = JSON.parse(el.dataset.nxtkUpsellHidden || 'null'); } catch (_) { }
+    el.classList.remove('nxtk-upsell-hidden');
+    el.classList.remove('nxtk-ad-hidden');
+    if (!saved?.hadClass && !el.classList.length) el.removeAttribute('class');
+    if (typeof saved?.ariaHidden === 'string') el.setAttribute('aria-hidden', saved.ariaHidden);
+    else el.removeAttribute('aria-hidden');
+    delete el.dataset.nxtkUpsellHidden;
   }
 
   function resetUpsellBlocker() {
@@ -3724,16 +3743,7 @@ div.nxtk-nexus-panel{position:relative;isolation:isolate;box-sizing:border-box;w
     pendingUpsellNeedsFullScan = false;
 
     const hidden = '.nxtk-upsell-hidden, .nxtk-ad-hidden, [data-nxtk-upsell-hidden]';
-    [document, ...downloadModalRoots()].flatMap((root) => [...root.querySelectorAll(hidden)]).forEach((el) => {
-      let saved = null;
-      try { saved = JSON.parse(el.dataset.nxtkUpsellHidden || 'null'); } catch (_) { }
-      el.classList.remove('nxtk-upsell-hidden');
-      el.classList.remove('nxtk-ad-hidden');
-      if (!saved?.hadClass && !el.classList.length) el.removeAttribute('class');
-      if (typeof saved?.ariaHidden === 'string') el.setAttribute('aria-hidden', saved.ariaHidden);
-      else el.removeAttribute('aria-hidden');
-      delete el.dataset.nxtkUpsellHidden;
-    });
+    [document, ...downloadModalRoots()].flatMap((root) => [...root.querySelectorAll(hidden)]).forEach(giveBackUpsellElement);
 
     document.querySelectorAll('mod-file-download').forEach((host) => {
       host.shadowRoot?.querySelectorAll('.nxtk-shadow-style').forEach((style) => {

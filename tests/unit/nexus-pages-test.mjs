@@ -314,5 +314,25 @@ for (const name of ['Preparing for Winter', 'Reconnecting Whiterun', 'Download c
   signedOut.close();
 }
 
+// --- A hidden panel whose classes Nexus writes anew ----------------------------------------------------------------
+{
+  const page = openPage({ settings: { HidePremiumUpsells: true } });
+  await page.w.NexusExt.NNW.init();
+  const banner = page.add('<div class="premium-banner" aria-hidden="false">Go Premium</div>', page.d.getElementById('section'));
+  const state = () => [banner.classList.contains('nxtk-upsell-hidden'), banner.getAttribute('aria-hidden')];
+  await until(() => state()[0], 'the panel is hidden');
+  for (const classes of ['premium-banner is-wide', 'premium-banner']) {
+    banner.className = classes;
+    await until(() => state()[0], `hidden again as "${classes}"`);
+    assert.equal(banner.className, `${classes} nxtk-upsell-hidden`);
+  }
+  // React uses the element for something else.
+  banner.className = 'mod-notes';
+  await until(() => state()[1] === 'false', 'an element that is no panel any more is given back as it was');
+  await wait(150);
+  assert.equal(banner.outerHTML, '<div class="mod-notes" aria-hidden="false">Go Premium</div>');
+  page.close();
+}
+
 console.log('Nexus page behavior OK');
 process.exit(0);
