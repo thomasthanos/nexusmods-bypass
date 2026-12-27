@@ -49,7 +49,9 @@ export function openPage({ html = fixture('file-page-signed-in.html'), url = `${
   Object.defineProperty(w.document, 'readyState', { configurable: true, value: 'complete' });
   Object.defineProperty(w.navigator, 'onLine', { configurable: true, get: () => online });
   if (speed !== 1) {
-    const [setTimer, setTicker, now, opened] = [w.setTimeout.bind(w), w.setInterval.bind(w), w.Date.now.bind(w.Date), Date.now()];
+    const [setTimer, setTicker, opened] = [w.setTimeout.bind(w), w.setInterval.bind(w), Date.now()];
+    // Finer than a millisecond, which is seconds of the page's time.
+    const now = () => performance.timeOrigin + performance.now();
     w.setTimeout = (run, ms = 0, ...rest) => setTimer(run, ms / speed, ...rest);
     w.setInterval = (run, ms = 0, ...rest) => setTicker(run, ms / speed, ...rest);
     w.Date.now = () => opened + Math.round((now() - opened) * speed);
@@ -72,7 +74,7 @@ export function openPage({ html = fixture('file-page-signed-in.html'), url = `${
     return [{}];
   };
   w.fetch = async (address, init = {}) => {
-    page.requests.push({ url: String(address), method: init.method || 'GET', body: String(init.body || '') });
+    page.requests.push({ url: String(address), method: init.method || 'GET', body: String(init.body || ''), at: w.Date.now() });
     const aborted = new Promise((_resolve, reject) => {
       init.signal?.addEventListener('abort', () => reject(new w.DOMException('The operation was aborted.', 'AbortError')), { once: true });
     });

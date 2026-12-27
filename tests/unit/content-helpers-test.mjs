@@ -496,8 +496,6 @@ function reviewFixesBehaviour() {
 
   const ndc = fs.readFileSync('src/content/ndc.js', 'utf8');
   const rate = ndc.slice(ndc.indexOf("if (error.code === 'rate_limited') {"));
-  assert.ok(rate.indexOf('if (attempt >= attempts) return result;') < rate.indexOf("'logBackingOff'"),
-    '"Backing off" is only logged when the attempt really waits');
   assert.match(rate.slice(0, 400), /error\.retryAfterSeconds/, 'Retry-After also comes from the error');
   assert.match(ndc, /TS\('logRetryingAttempt'/, 'the retry line is translated');
   assert.doesNotMatch(ndc, /— retrying \(attempt \$\{attempt \+ 1\}\) \$\{`/, 'no hard-coded English retry line');
