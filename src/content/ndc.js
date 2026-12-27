@@ -1389,9 +1389,15 @@ window.NexusExt = window.NexusExt || {};
       // no Stop or Pause for the rest of the run.
       if (this.running && this.vortexRunProgress) {
         const { done, total } = this.vortexRunProgress;
+        // Setting up the deck marks the run as going on, which resumed one that was paused.
+        const { runStatus, pausedFor } = this;
         this.ui.startDownload(total, { resumed: true });
         this.ui.setProgress(done, total);
-        if (this.runStatus === STATUS_PAUSED) this.ui.setDownloadStatus?.('paused');
+        if (runStatus === STATUS_PAUSED) {
+          this.ui.setDownloadStatus?.('paused');
+          this.pausedFor = '';
+          this.notePausedFor(pausedFor);
+        }
         return true;
       }
       const alreadyWatching = this.running;
@@ -1622,6 +1628,7 @@ window.NexusExt = window.NexusExt || {};
         const sentMods = [];
         let forceStop = false;
         let failureAlerted = false;
+        let failureStreak = null;
         this.networkStrikes = 0;
 
         // Retry in the dialog of a failed file, which can be answered at any time. While the run goes on the file
@@ -1646,6 +1653,7 @@ window.NexusExt = window.NexusExt || {};
         const fileName = escapeHtml(mod.file.name);
         const fileUrl = escapeHtml(this.fileLinkFor(mod));
         let handedOff = false;
+        let failure = null;
 
         if (this.isStopped()) {
           outcome = 'stopped';
@@ -1744,6 +1752,7 @@ window.NexusExt = window.NexusExt || {};
             }
           } else {
             this.advanceVortexRun();
+            failure = downloadError;
             failedDownload.push({ mod, error: downloadError });
             // One dialog per run: each failure replaced the one before, so a run with many failures
             // flashed a dialog per file and left only the last file's Retry. The rest are in the log
@@ -1758,6 +1767,7 @@ window.NexusExt = window.NexusExt || {};
           }
         } else if (!this.handOffDownload(mod, downloadResult.downloadUrl, `[${modNumber}]`)) {
           this.advanceVortexRun();
+          failure = this.handOffError;
           failedDownload.push({ mod, error: this.handOffError });
         } else {
           this.advanceVortexRun();
@@ -1778,6 +1788,18 @@ window.NexusExt = window.NexusExt || {};
         if (forceStop) {
           this.ui.logText(T('logCollectionPaused', 'Collection paused. Completed files remain in history, so you can safely retry after resolving the issue.'), 'info');
           break;
+        }
+
+        // The same reason for this many files in a row is not about the files (NXTK.nextFailureStreak, as in the
+        // browser queue): the run pauses before it asks for the rest, and Resume gives it as many again.
+        failureStreak = failure ? NXTK.nextFailureStreak(failureStreak, failure.code) : null;
+        if (failureStreak?.count >= NXTK.FAILURE_STREAK_LIMIT && index < queue.length - 1) {
+          this.ui.setDownloadStatus?.('paused');
+          this.runStatus = STATUS_PAUSED;
+          this.notePausedFor(failureStreak.code);
+          await this.delayWithPause(0);
+          this.notePausedFor('');
+          failureStreak = null;
         }
 
         if (handedOff && index < queue.length - 1) {

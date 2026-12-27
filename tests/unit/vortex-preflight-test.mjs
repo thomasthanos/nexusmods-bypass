@@ -926,6 +926,44 @@ function createHarness(choice) {
   assert.deepEqual(askedWhilePaused, [], 'nothing past the skipped file is asked for while paused');
   assert.deepEqual(pausing.handed, ['Two.7z', 'Three.7z'], 'and the run carries on after Resume');
 
+  // One reason failing file after file is not about the files: a collection Nexus answers 403 was asked for to its
+  // last file. The run pauses itself, says why, and goes on from the next file with Resume.
+  {
+    const LIMIT = shared.NXTK.FAILURE_STREAK_LIMIT;
+    const many = (count) => Array.from({ length: count }, (_, i) => vortexMod(i + 1, `Mod ${i + 1}.7z`, i + 1));
+    const pausedRun = async (count, answerFor, { pauses }) => {
+      const askedAt = [];
+      let ndc = null;
+      let asked = 0;
+      let quiet = 0;
+      // Resume, then Stop after the last pause this case expects.
+      const watcher = setInterval(() => {
+        if (!ndc || ndc.runStatus !== STATUS_PAUSED) return;
+        if (askedAt[askedAt.length - 1] !== asked) { askedAt.push(asked); return; } // look twice: nothing goes on while paused
+        if ((quiet += 1) < 15) return;
+        quiet = 0;
+        if (askedAt.length > pauses) ndc.stopDownload(); else ndc.runStatus = 0;
+      }, 10);
+      const run = await runVortexQueue(many(count), (mod, given) => { ndc = given; asked += 1; return answerFor(mod); });
+      clearInterval(watcher);
+      return { ...run, askedAt, reasons: run.logs.filter((line) => /^Paused:/.test(line)), pausedFor: ndc.pausedFor };
+    };
+    const denied = await pausedRun(LIMIT * 3, () => 'access_denied', { pauses: 1 });
+    assert.deepEqual(denied.askedAt, [LIMIT, LIMIT * 2], 'it stops asking after so many in a row, and after Resume gives it as many again');
+    assert.equal(denied.asked.length, LIMIT * 2, 'each file once');
+    assert.deepEqual(denied.reasons, Array(2).fill(shared.NXTK.pausedReasonText('access_denied')), 'and says why each time');
+    assert.equal(denied.outcome, 'stopped', 'Stop ends a run that paused itself');
+
+    const mixed = await pausedRun(LIMIT * 3, (mod) => (mod.fileId % LIMIT === 0 ? (mod.fileId === LIMIT ? '' : 'mod_unavailable') : 'access_denied'), { pauses: 0 });
+    assert.deepEqual([mixed.askedAt, mixed.reasons], [[], []], 'a file that was sent, or one that is gone from Nexus, ends the streak');
+    const two = await pausedRun(LIMIT * 2, (mod) => (mod.fileId % 2 ? 'access_denied' : 'no_nmm_link'), { pauses: 0 });
+    assert.deepEqual(two.askedAt, [], 'as does another reason');
+    const last = await pausedRun(LIMIT, () => 'access_denied', { pauses: 0 });
+    assert.deepEqual([last.askedAt, last.outcome], [[], 'partial'], 'with no file left there is nothing to pause');
+    const resumed = await pausedRun(LIMIT + 1, (mod) => (mod.fileId > LIMIT ? '' : 'access_denied'), { pauses: 1 });
+    assert.deepEqual([resumed.handed, resumed.pausedFor], [[`Mod ${LIMIT + 1}.7z`], ''], 'the reason is gone once the run goes on');
+  }
+
   // "Retry failed" on the summary of a run that ended on a sign-in (or stopped, or blocked) retries:
   // the run left the status at Stopped, which used to skip every retry without a word.
   let card = null;
@@ -1082,6 +1120,22 @@ function createHarness(choice) {
   await new Promise((resolve) => setTimeout(resolve, 20));
   assert.deepEqual(remounted, [['start', 3, true], ['progress', 1, 3], ['attached', true]],
     'the new deck shows the run, one file in, without asking the worker');
+
+  // A paused run stays paused: setting up the new deck marked it as running, and it went on by itself.
+  {
+    const { ndc } = createHarness('vortex');
+    const shown = [];
+    Object.assign(ndc, { running: true, runStatus: STATUS_PAUSED, vortexRunProgress: { done: 8, total: 20 }, pausedFor: 'access_denied' });
+    Object.assign(ndc.ui, {
+      startDownload: () => { ndc.runStatus = 0; }, // as the deck does
+      setProgress: () => {},
+      setDownloadStatus: (status) => { shown.push(status); ndc.runStatus = status === 'paused' ? STATUS_PAUSED : 0; },
+      logText: (text) => { shown.push(text); }
+    });
+    assert.equal(await ndc.resumeBackgroundRun(), true);
+    assert.equal(ndc.runStatus, STATUS_PAUSED, 'the run is still paused');
+    assert.deepEqual(shown, ['paused', shared.NXTK.pausedReasonText('access_denied')], 'and the new deck says so, and why');
+  }
 
   // The second file waits for a Vortex the first link may have started (a link that arrives while
   // Vortex is still loading is dropped); the files after it do not.
