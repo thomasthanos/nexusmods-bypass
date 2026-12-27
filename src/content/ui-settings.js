@@ -295,7 +295,7 @@
       html: `
       <div class="nxtk-modal-header">
         <div>
-          <div class="nxtk-settings-heading"><div class="nxtk-modal-title">${L('setTitle', 'Download Helper Settings')}</div><span class="nxtk-settings-version-tag">v${escapeHtml(chrome.runtime.getManifest().version)}</span></div>
+          <div class="nxtk-modal-heading"><div class="nxtk-modal-title">${L('setTitle', 'Download Helper Settings')}</div><span class="nxtk-settings-version-tag">v${escapeHtml(chrome.runtime.getManifest().version)}</span></div>
           <div class="nxtk-modal-subtitle">${L('setSubtitle', 'Changes save automatically.')}</div>
         </div>
         <button class="nxtk-modal-close" data-close aria-label="${L('ariaClose', 'Close')}">&times;</button>

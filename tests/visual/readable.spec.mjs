@@ -340,3 +340,35 @@ test('forced colours: on and off, chosen and not chosen still look different', a
   await looksDifferent(page, page.locator('#nxtk-settings-modal .nxtk-preset').nth(1));
   await looksDifferent(page, page.locator('[data-settings-tab="downloads"]'));
 });
+
+// A title can hold a file's name. The close button used to wrap under it, to the left.
+test('dialogs: the close button stays at the top right, beside a title of any length', async () => {
+  for (const width of [320, 360, 560, 1280]) {
+    const page = await collectionPage({ width, height: 800 });
+    for (const [buttons, dialog] of [
+      [['#nxtk-menu-toggle', '#nxtk-history-view'], '#nxtk-history-view-modal'],
+      [['#nxtk-menu-toggle', '#nxtk-select-mods'], '#nxtk-select-modal'],
+      [['#nxtk-menu-toggle', '#nxtk-update-collection'], '#nxtk-update-modal'],
+      [['#nxtk-settings-fab', '#nxtk-settings-modal [data-reset]'], '#nxtk-confirm-modal']
+    ]) {
+      for (const button of buttons) await page.locator(button).click();
+      const title = page.locator(`${dialog} .nxtk-modal-title`);
+      await expect(title).toBeVisible();
+      await title.evaluate((el) => { el.textContent = 'Particle_Patch_for_ENB_with_a_really_long_file_name_that_never_ends-1.4.12-2026.7z did not finish'; });
+      await settle(page);
+      const at = await page.locator(dialog).evaluate((el) => {
+        const box = (selector) => { const { left, right, top } = el.querySelector(selector).getBoundingClientRect(); return { left, right, top }; };
+        return { title: box('.nxtk-modal-title'), close: box('.nxtk-modal-close'), modal: box('.nxtk-modal'), over: el.querySelector('.nxtk-modal').scrollWidth - el.querySelector('.nxtk-modal').clientWidth };
+      });
+      const where = `${dialog} at ${width}px`;
+      expect.soft(at.close.top, `${where}: beside the first line of the title`).toBeLessThanOrEqual(at.title.top + 6);
+      expect.soft(at.close.left, `${where}: right of the title`).toBeGreaterThanOrEqual(at.title.right - 1);
+      expect.soft(at.modal.right - at.close.right, `${where}: at the right edge`).toBeLessThan(34);
+      expect.soft(at.title.right - at.title.left, `${where}: the title keeps room to read`).toBeGreaterThan(110);
+      expect.soft(at.over, `${where}: nothing sticks out`).toBeLessThanOrEqual(0);
+      await page.keyboard.press('Escape');
+      await expect(page.locator(dialog)).toHaveCount(0);
+    }
+    await page.close();
+  }
+});

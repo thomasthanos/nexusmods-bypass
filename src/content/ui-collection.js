@@ -1690,9 +1690,11 @@
       className: 'nxtk-modal',
       html: `
       <div class="nxtk-modal-header">
-        <div class="nxtk-modal-title">${L('dlgSelectTitle', 'Select Mods')}</div>
-        <div class="nxtk-modal-header-actions">
+        <div class="nxtk-modal-heading">
+          <div class="nxtk-modal-title">${L('dlgSelectTitle', 'Select Mods')}</div>
           <span class="nxtk-badge nxtk-badge-accent" id="nxtk-sel-count"></span>
+        </div>
+        <div class="nxtk-modal-header-actions">
           <div class="nxtk-dropdown">
             <button type="button" class="nxtk-btn nxtk-btn-secondary nxtk-btn-icon" id="nxtk-sel-opts-toggle" aria-label="${L('ariaSelectionOptions', 'Selection options')}">${svgIcon('dots')}</button>
             <div class="nxtk-dropdown-menu" id="nxtk-sel-opts-menu">

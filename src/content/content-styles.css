@@ -582,6 +582,9 @@
 .nxtk-modal.nxtk-dropdown-active .nxtk-modal-header {
   z-index: 80;
 }
+/* The title wraps on its own, whatever its length; the close button keeps its place at the top right. */
+.nxtk-modal-header > :first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.nxtk-modal-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .nxtk-modal-header-actions { display: flex; align-items: center; gap: 8px; }
 .nxtk-modal-title {
   font: 700 19px/1.25 "SF Pro Display", "Inter", sans-serif;
@@ -593,6 +596,7 @@
   color: var(--nxtk-text-muted);
 }
 .nxtk-modal-close {
+  flex: none;
   width: 34px; height: 34px;
   display: inline-flex; align-items: center; justify-content: center;
   font: inherit;
@@ -783,12 +787,9 @@ a.nxtk-settings-report { text-decoration: none; }
 }
 #nxtk-settings-modal .nxtk-modal-header,
 #nxtk-settings-modal .nxtk-modal-footer { flex-shrink: 0; }
-#nxtk-settings-modal .nxtk-modal-header { flex-wrap: nowrap; gap: 12px; margin-bottom: 0; padding-bottom: 16px; }
-#nxtk-settings-modal .nxtk-modal-header > div { flex: 1; min-width: 0; }
-#nxtk-settings-modal .nxtk-settings-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-#nxtk-settings-modal .nxtk-modal-title { font-size: 20px; overflow-wrap: anywhere; }
+#nxtk-settings-modal .nxtk-modal-header { gap: 12px; margin-bottom: 0; padding-bottom: 16px; }
+#nxtk-settings-modal .nxtk-modal-title { font-size: 20px; }
 #nxtk-settings-modal .nxtk-modal-subtitle { margin-top: 4px; font-size: 13px; }
-#nxtk-settings-modal .nxtk-modal-close { flex: none; }
 #nxtk-settings-modal .nxtk-settings-layout { display: flex; flex: 1; min-height: 0; gap: 24px; padding-top: 20px; }
 #nxtk-settings-modal .nxtk-settings-nav {
   display: flex; flex-direction: column; align-self: flex-start; gap: 4px;
@@ -1128,7 +1129,7 @@ a.nxtk-settings-report { text-decoration: none; }
 
 .nxtk-alert-backdrop { z-index: 9999999; }
 .nxtk-alert-modal { width: min(440px, 100%); padding: 22px; }
-.nxtk-alert-header-inner { display: flex; align-items: center; gap: 10px; }
+.nxtk-alert-header-inner { display: flex; align-items: flex-start; gap: 10px; }
 .nxtk-alert-icon {
   display: inline-flex;
   width: 32px; height: 32px; align-items: center; justify-content: center;
@@ -1146,9 +1147,8 @@ a.nxtk-settings-report { text-decoration: none; }
 .nxtk-alert-footer { justify-content: flex-end; }
 /* A narrow window (a phone, or a small one at browser zoom): an alert's title and its answers wrap instead
    of running past the dialog's edge. "Να απενεργοποιηθεί;" and "Оставить включённым" did at 180px. */
-.nxtk-alert-header-inner { flex: 1 1 auto; min-width: 0; }
 .nxtk-alert-header-inner .nxtk-alert-icon { flex: 0 0 auto; }
-.nxtk-alert-header-inner .nxtk-modal-title { min-width: 0; overflow-wrap: anywhere; }
+.nxtk-alert-header-inner .nxtk-modal-title { min-width: 0; padding-top: 4px; }
 .nxtk-alert-footer .nxtk-btn { max-width: 100%; white-space: normal; line-height: 1.25; overflow-wrap: anywhere; text-align: center; }
 @media (max-width: 260px) {
   .nxtk-alert-modal { padding: 14px; }
@@ -1538,7 +1538,6 @@ a.nxtk-settings-report { text-decoration: none; }
 }
 .nxtk-modal-sm { width: min(clamp(620px, 34vw, 860px), 100%); }
 .nxtk-modal.nxtk-dropdown-active { overflow: visible; }
-.nxtk-modal-header { flex-wrap: wrap; }
 .nxtk-modal-footer { flex-wrap: wrap; gap: 10px; }
 
 /* Mod picker and lists: heights follow the viewport so a 720p/150% screen keeps the footer visible. */
