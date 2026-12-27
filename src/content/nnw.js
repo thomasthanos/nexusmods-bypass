@@ -2422,6 +2422,8 @@ window.NexusExt = window.NexusExt || {};
     return buttons.filter((button) => {
       const Sel = globalThis.NexusSelectors;
       const buttonText = normalizeText(button.textContent);
+      // Nexus's id says what the button is in any language. A label with a number in it still counts down.
+      if (button.id === 'slowDownloadButton' && buttonText && !/\p{N}/u.test(buttonText)) return true;
       const isSlow = Sel ? Sel.textMatches(buttonText, 'slowDownload') : buttonText.includes('slow download');
       if (!isSlow) return false;
       if (button.id === 'slowDownloadButton') return true;

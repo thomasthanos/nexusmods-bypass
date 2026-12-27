@@ -334,5 +334,22 @@ for (const name of ['Preparing for Winter', 'Reconnecting Whiterun', 'Download c
   page.close();
 }
 
+// --- Nexus's slow download in a language the extension has no words for ------------------------------------------
+// Its label was read before its id. In Finnish or Vietnamese the file's line, which stands in for the hidden
+// Free/Premium cards, got no Download button, and a large file's question was not opened.
+{
+  const cards = (label) => `<div id="upsell-cards"><div><button id="slowDownloadButton" type="button">${label}</button></div></div>`;
+  for (const [label, ready] of [['Hidas lataus', true], ['Tải xuống chậm', true], ['Odota 5', false], ['', false]]) {
+    const page = await openCard(cards(label));
+    const stand = page.shadow.querySelector('.nxtk-rd-file-download');
+    assert.equal(!!stand, ready, ready ? `"${label}" is the button` : `"${label}" is not ready yet`);
+    if (ready) {
+      page.click(stand);
+      await until(() => page.requests.length === 1, `"${label}": one press asks for the file, once`);
+    }
+    page.close();
+  }
+}
+
 console.log('Nexus page behavior OK');
 process.exit(0);
