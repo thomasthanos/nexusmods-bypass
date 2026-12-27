@@ -172,10 +172,19 @@ function quietLinksTests() {
   }
 }
 
+// U15: everybody can read the source, but the licence is no open-source licence ("source-available, NOT open source").
+function licenceTests() {
+  const pictures = fs.readdirSync('docs/assets').map((file) => `docs/assets/${file}`);
+  for (const file of ['README.md', 'src/popup/popup.html', 'src/onboarding/welcome.html', ...pictures]) {
+    assert.doesNotMatch(read(file), /open[\s-]source/i, `${file} does not call the project open source`);
+  }
+}
+
 await nothingIsAskedTests();
 await supportScreenTests();
 await reviewLinkTests();
 sameAddressesTests();
 quietLinksTests();
+licenceTests();
 console.log('support is offered, never asked for: OK');
 process.exit(0);

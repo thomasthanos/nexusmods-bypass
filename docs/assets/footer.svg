@@ -146,5 +146,5 @@
 
   <!-- Bottom Divider & Legal Strip -->
   <path d="M 44 122 H 1156" stroke="#ffffff" stroke-opacity=".08" stroke-width="1"/>
-  <text x="46" y="141" font-size="13" font-weight="500" fill="#8892a6" letter-spacing="0.2">NexusMods Bypass is an independent open-source project. Not affiliated with, endorsed by, or connected to Nexus Mods.</text>
+  <text x="46" y="141" font-size="13" font-weight="500" fill="#8892a6" letter-spacing="0.2">NexusMods Bypass is an independent project with public source code. Not affiliated with, endorsed by, or connected to Nexus Mods.</text>
 </svg>
