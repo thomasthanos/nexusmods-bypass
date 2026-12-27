@@ -328,6 +328,10 @@ test('forced colours: on and off, chosen and not chosen still look different', a
   await popup.emulateMedia({ forcedColors: 'active' });
   await looksDifferent(popup, popup.locator('.nxtk-toggle').first());
   await looksDifferent(popup, popup.locator('#tabHelp'));
+  const welcome = await openPage('onboarding/welcome.html');
+  await welcome.emulateMedia({ forcedColors: 'active' });
+  await looksDifferent(welcome, welcome.locator('.setup-check'));
+  await looksDifferent(welcome, welcome.locator('.setup-choice').nth(1));
   const page = await collectionPage({ width: 1280, height: 900 });
   await page.emulateMedia({ forcedColors: 'active' });
   await looksDifferent(page, page.locator('.nxtk-radio-label').nth(1));
